@@ -1,6 +1,6 @@
 {
   "name": "stealth-vault-app",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "AEGIS VAULT (가칭) — Zero-Knowledge 프라이빗 숨김 금고 (계산기 위장, Android APK)",
   "scripts": {

@@ -104,6 +104,47 @@ function makeTinyPng() {
   return Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 }
 
+/* ---------- 3x3 pattern pad test helpers ---------- */
+// canvas logical dot centers: (60|150|240, 60|150|240), index = row*3 + col
+function drawPattern(app, dots, opts = {}) {
+  const canvas = opts.canvas || app.byId('patternPad') || app.byId('patternSetupPad');
+  if (!canvas) throw new Error('drawPattern: no canvas');
+  const pt = (i) => ({ x: 60 + (i % 3) * 90, y: 60 + Math.floor(i / 3) * 90 });
+  const down = pt(dots[0]);
+  canvas.dispatchEvent(new app.window.MouseEvent('pointerdown', { bubbles: true, clientX: down.x, clientY: down.y }));
+  for (let k = 1; k < dots.length; k++) {
+    const p = pt(dots[k]);
+    app.window.dispatchEvent(new app.window.MouseEvent('pointermove', { bubbles: true, clientX: p.x, clientY: p.y }));
+  }
+  const up = pt(dots[dots.length - 1]);
+  app.window.dispatchEvent(new app.window.MouseEvent('pointerup', { bubbles: true, clientX: up.x, clientY: up.y }));
+}
+async function registerPatternViaUI(app, dots) {
+  app.switchTab('security');
+  await waitFor(() => app.byId('patternSetupPad'), 3000, 'pattern setup pad');
+  drawPattern(app, dots, { canvas: app.byId('patternSetupPad') });
+  await waitFor(() => app.byId('patternSetupMsg') && app.byId('patternSetupMsg').textContent.includes('한 번 더'), 3000, 'pattern confirm stage');
+  drawPattern(app, dots, { canvas: app.byId('patternSetupPad') });
+  await waitFor(() => app.byId('patternChangeBtn'), 12000, 'pattern registered');
+}
+async function longPressEquals(app) {
+  const eq = app.document.querySelector('.calc-key[data-key="="]');
+  eq.dispatchEvent(new app.window.MouseEvent('pointerdown', { bubbles: true }));
+  try {
+    await waitFor(() => !app.byId('lockScreen').classList.contains('hidden'), 3000, 'lock screen (long press =)');
+  } finally {
+    eq.dispatchEvent(new app.window.MouseEvent('pointerup', { bubbles: true }));
+  }
+}
+async function clickLockPin(app, pin) {
+  for (const ch of String(pin)) app.clickEl(app.document.querySelector('.pin-key[data-pkey="' + ch + '"]'));
+  app.clickEl(app.document.querySelector('.pin-key[data-pkey="ok"]'));
+}
+function localStorageKeyNames(dump) { return Object.keys(dump.local || {}).join(','); }
+function uiPrefOf(app) { try { return JSON.parse(app.window.localStorage.getItem('av_ui') || 'null'); } catch (e) { return null; } }
+function trigOf(app) { try { return JSON.parse(app.window.localStorage.getItem('av_trig') || 'null'); } catch (e) { return null; } }
+function ptnOf(app) { try { return JSON.parse(app.window.localStorage.getItem('av_ptn') || 'null'); } catch (e) { return null; } }
+
 /* ============================================================ */
 async function main() {
   const results = [];
@@ -736,8 +777,8 @@ async function main() {
     assert(strings.includes('<string name="title_activity_main">계산기</string>'), 'activity label = 계산기');
     const gradle = fs.readFileSync(path.join(PROJECT, 'android/app/build.gradle'), 'utf8');
     assert(gradle.includes('applicationId "com.aegisvault.app"'), 'applicationId com.aegisvault.app');
-    assert(gradle.includes('versionName "1.0.0"'), 'versionName 1.0.0');
-    assert(gradle.includes('versionCode 1'), 'versionCode 1');
+    assert(gradle.includes('versionName "1.0.1"'), 'versionName 1.0.1');
+    assert(gradle.includes('versionCode 2'), 'versionCode 2');
     const capCfg = JSON.parse(fs.readFileSync(path.join(PROJECT, 'capacitor.config.json'), 'utf8'));
     assertEq(capCfg.appId, 'com.aegisvault.app', 'capacitor appId');
     assertEq(capCfg.appName, '계산기', 'capacitor appName 계산기');
@@ -753,9 +794,9 @@ async function main() {
     assert(!/<script[^>]+src=/i.test(html), 'no external script src');
 
     // APK checks
-    const apkPath = path.join(PROJECT, 'apk/프라이빗-숨김-금고-테스트-v1.0.0.apk');
+    const apkPath = path.join(PROJECT, 'apk/stealth-vault-v1.0.1.apk');
     assert(fs.existsSync(apkPath), 'APK exists at project apk/ path: ' + apkPath);
-    const dlApk = '/workspace/downloads/프라이빗-숨김-금고-테스트-v1.0.0.apk';
+    const dlApk = '/workspace/downloads/프라이빗-숨김-금고-테스트-v1.0.1.apk';
     assert(fs.existsSync(dlApk), 'APK exists at downloads path');
     const sha = (p) => cp.execSync('sha256sum "' + p + '"').toString().split(' ')[0];
     assertEq(sha(apkPath), sha(dlApk), 'project APK and downloads APK are byte-identical');
@@ -765,7 +806,7 @@ async function main() {
     assert(verify.includes('Verifies'), 'apksigner verify: Verifies');
     assert(/Verified using v1 scheme \(JAR signing\): true|Verified using v2 scheme/.test(verify), 'apksigner reports v1/v2 scheme verified');
     const badging = cp.execSync(path.join(bt, 'aapt') + ' dump badging "' + apkPath + '" 2>&1', { env: envJ }).toString();
-    assert(badging.includes("package: name='com.aegisvault.app' versionCode='1' versionName='1.0.0'"), 'aapt badging package/version correct');
+    assert(badging.includes("package: name='com.aegisvault.app' versionCode='2' versionName='1.0.1'"), 'aapt badging package/version correct');
     assert(badging.includes("application-label:'계산기'"), "aapt badging application-label = '계산기'");
     assert(!badging.includes("uses-permission: name='android.permission.INTERNET'"), 'APK requests no INTERNET permission');
     // embedded index.html hash vs www/index.html
@@ -777,6 +818,563 @@ async function main() {
     // APK 내부에 평문 PIN/메모 없음 (www/index.html에는 코드만)
     assert(verify.includes('Signer #1 certificate SHA-256 digest:'), 'apksigner certificate SHA-256 digest present');
     assert(/Verified using v1 scheme \(JAR signing\): true/.test(verify) && /Verified using v2 scheme \(APK Signature Scheme v2\): true/.test(verify), 'APK signed with both v1 and v2 schemes');
+  });
+
+  /* ---------- 9. 3x3 pattern lock: register, zero-plaintext, triggers, drag unlock ---------- */
+  await test('9. 3×3 패턴 등록·저장소 평문 0바이트·= 길게 누르기·패턴 드래그 복호화·비밀 수식 트리거·비밀번호 전환', async () => {
+    const app = bootApp();
+    try {
+      await app.createVault(PIN);
+      const NOTE_TITLE = '패턴 테스트 비밀 메모';
+      const NOTE_BODY = 'PATTERN_SECRET_BODY_e4b7';
+      await app.addNote(NOTE_TITLE, NOTE_BODY);
+      const PAT = [0, 1, 2, 5, 8];
+      const PAT_STR = '0-1-2-5-8';
+
+      // 등록 1차: 3점 패턴은 최소 4점 규칙으로 거부
+      app.switchTab('security');
+      await waitFor(() => app.byId('patternSetupPad'), 3000, 'pattern setup pad');
+      drawPattern(app, [0, 1, 2], { canvas: app.byId('patternSetupPad') });
+      await waitFor(() => app.byId('patternSetupMsg').textContent.includes('4개 이상'), 3000, 'min 4 dots rejected');
+      assert(headersOf(app).length === 2, '3-dot pattern not registered (headers still 2)');
+      assertEq(ptnOf(app), null, 'no pattern count entry for rejected short pattern');
+
+      // 정상 등록: 두 번 그려 확인
+      drawPattern(app, PAT, { canvas: app.byId('patternSetupPad') });
+      await waitFor(() => app.byId('patternSetupMsg').textContent.includes('한 번 더'), 3000, 'confirm stage');
+      drawPattern(app, PAT, { canvas: app.byId('patternSetupPad') });
+      await waitFor(() => app.byId('patternChangeBtn'), 12000, 'pattern registered UI');
+      assert(app.byId('patternRemoveBtn'), 'pattern remove button shown when registered');
+
+      // 헤더 구조: pin + recovery + pattern = 3, 각기 독립 랜덤 salt/IV, 저장 필드는 불투명 5개뿐
+      const headers = headersOf(app);
+      assertEq(headers.length, 3, 'headers = pin + recovery + pattern (3)');
+      const salts = new Set(headers.map(h => h.salt));
+      const ivs = new Set(headers.map(h => h.iv));
+      assertEq(salts.size, 3, 'pattern header has its own random salt');
+      assertEq(ivs.size, 3, 'pattern header has its own random IV');
+      for (const h of headers) {
+        assertEq(h.kdf, 'PBKDF2-SHA256', 'all headers kdf PBKDF2-SHA256');
+        assertEq(h.it, 310000, 'pattern header iterations = 310,000');
+        assertEq(Object.keys(h).sort().join(','), 'ct,it,iv,kdf,salt', 'header fields are opaque (no pattern stored)');
+        assertEq(b64(h.salt).length, 16, 'pattern header salt = 16 bytes');
+        assertEq(b64(h.iv).length, 12, 'pattern header iv = 12 bytes');
+      }
+      assertEq(ptnOf(app).count, 1, 'av_ptn pattern count = 1');
+
+      // 저장소 평문 0바이트: 패턴 문자열·변형·base64 인코딩 모두 부재
+      const dump = await app.dumpStorage();
+      const hay = app.storageSearchText(dump);
+      const patVariants = [PAT_STR, '0-1-2-5', '0,1,2,5,8', '01258', Buffer.from(PAT_STR, 'utf8').toString('base64'), Buffer.from('01258', 'utf8').toString('base64')];
+      for (const v of patVariants) assert(!hay.includes(v), 'raw storage does NOT contain pattern plaintext/encoding: ' + v);
+      assert(!JSON.stringify(dump.local).includes(PAT_STR), 'localStorage has no pattern string');
+      assert(!localStorageKeyNames(dump).toLowerCase().includes('pattern'), 'no pattern-named localStorage key exposes pattern data');
+
+      // 잠금 → = 길게 누르기 → 패턴 패드 기본 표시 + [비밀번호로 풀기] 전환 버튼
+      app.lock();
+      await longPressEquals(app);
+      assert(!app.byId('lockScreen').classList.contains('hidden'), 'long-press = opens lock screen');
+      assert(!app.byId('patternPane').classList.contains('hidden'), 'pattern pad shown by default when pattern registered');
+      assert(app.byId('pinPane').classList.contains('hidden'), 'PIN pad hidden by default');
+      assertEq(app.byId('lockModeToggle').textContent, '비밀번호로 풀기', 'toggle button says 비밀번호로 풀기');
+      assertEq(app.byId('calcMain').textContent, '0', 'long-press = does not evaluate as calculator equals');
+      app.clickEl(app.byId('lockModeToggle'));
+      assert(app.byId('patternPane').classList.contains('hidden') && !app.byId('pinPane').classList.contains('hidden'), 'toggle switches to PIN pad');
+      assertEq(app.byId('lockModeToggle').textContent, '패턴으로 풀기', 'toggle text flips to 패턴으로 풀기');
+      app.clickEl(app.byId('lockModeToggle'));
+      assert(!app.byId('patternPane').classList.contains('hidden'), 'toggle back to pattern pad');
+
+      // 패턴 숨기기(선 안 보이기) 토글 옵션
+      app.byId('hideLineToggle').checked = true;
+      app.byId('hideLineToggle').dispatchEvent(new app.window.Event('change', { bubbles: true }));
+      assertEq(uiPrefOf(app).hidePatternLine, true, 'hide-line option persisted ON');
+      app.byId('hideLineToggle').checked = false;
+      app.byId('hideLineToggle').dispatchEvent(new app.window.Event('change', { bubbles: true }));
+      assertEq(app.window.localStorage.getItem('av_ui'), null, 'hide-line option OFF clears preference');
+
+      // 오패턴 1회 → 거부·공유 카운트·침입 로그(점 개수만)
+      drawPattern(app, [0, 3, 6, 7]);
+      await waitFor(() => guardOf(app).pfails === 1, 8000, 'pfails=1');
+      assert(app.byId('vaultScreen').classList.contains('hidden'), 'wrong pattern does not unlock');
+      assert(!app.byId('lockScreen').classList.contains('hidden'), 'lock screen stays open after wrong pattern');
+      let g = guardOf(app);
+      assertEq(g.fails, 1, 'wrong pattern increments shared fail counter');
+      assertEq(g.fails, g.pfails, 'shared fails and pfails in sync');
+      assertEq(g.lockUntil, 0, 'no cooldown on first wrong pattern');
+      let intr = intrusionsOf(app);
+      assertEq(intr[intr.length - 1].r, 'pfail', 'wrong pattern logged as pfail');
+      assertEq(intr[intr.length - 1].len, 4, 'pattern log stores dot count only');
+      assertEq(Object.keys(intr[intr.length - 1]).sort().join(','), 'len,r,t', 'pattern log fields = t/len/r only');
+      assert(!JSON.stringify(intr).includes('0-3-6-7'), 'intrusion log never stores the pattern');
+      assert(app.byId('lockStatus').textContent.includes('일치하지 않습니다'), 'lock screen shows mismatch notice');
+
+      // 올바른 패턴 드래그 → 손 떼면 즉시 검증·복호화
+      drawPattern(app, PAT);
+      await waitFor(() => !app.byId('vaultScreen').classList.contains('hidden'), 15000, 'vault opens via pattern');
+      assert(app.byId('lockScreen').classList.contains('hidden'), 'lock screen closed after pattern unlock');
+      assert(app.byId('vaultMain').textContent.includes(NOTE_TITLE), 'note title decrypted after pattern unlock');
+      g = guardOf(app);
+      assertEq(g.fails, 0, 'pattern success resets shared failure counter');
+      assertEq(g.pfails, 0, 'pattern success resets pattern failure counter');
+
+      // 독립 암호학 검증: pattern KEK(별도 salt, PBKDF2 310,000)가 같은 DEK를 래핑
+      app.lock();
+      const dump2 = await app.dumpStorage();
+      const headers2 = JSON.parse(dump2.local.av_hdrs).list;
+      let patMeta = null;
+      let patHdrIdx = -1;
+      for (let hi = 0; hi < headers2.length; hi++) {
+        const h = headers2[hi];
+        try {
+          const baseKey = await subtle.importKey('raw', enc.encode(PAT_STR), 'PBKDF2', false, ['deriveKey']);
+          const kek = await subtle.deriveKey({ name: 'PBKDF2', salt: new Uint8Array(b64(h.salt)), iterations: h.it, hash: 'SHA-256' }, baseKey, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+          const pt = await subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b64(h.iv)) }, kek, new Uint8Array(b64(h.ct)));
+          patMeta = JSON.parse(dec.decode(pt));
+          patHdrIdx = hi;
+          break;
+        } catch (e) { /* not the pattern header */ }
+      }
+      assert(!!patMeta, 'pattern KEK (derived from "0-1-2-5-8" with own salt, 310k) decrypts its header');
+      assertEq(patMeta.type, 'pattern', 'pattern header payload type = pattern');
+      assertEq(patMeta.kindId, 'real', 'pattern header kindId = real');
+      assertEq(patMeta.magic, 'AEGIS_VAULT_V1', 'pattern header payload magic');
+      assertEq(patMeta.dek.length, 44, 'pattern header wraps the same 32-byte DEK (base64)');
+      const pinMap = await cryptoMapForPin(app, PIN);
+      assertEq(pinMap.meta.dek, patMeta.dek, 'pattern KEK and master PIN KEK wrap the SAME DEK');
+      // 같은 DEK로 실제 아이템 복호화 가능
+      const dekKey = await subtle.importKey('raw', new Uint8Array(b64(patMeta.dek)), { name: 'AES-GCM' }, false, ['decrypt']);
+      let foundNote = false;
+      for (const rec of dump2.idb) {
+        try {
+          const pt = await subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(Buffer.from(rec.ivB64, 'base64')) }, dekKey, new Uint8Array(Buffer.from(rec.ctB64, 'base64')));
+          const obj = JSON.parse(dec.decode(pt));
+          if (obj.kind === 'note' && obj.body === NOTE_BODY) foundNote = true;
+        } catch (e) {}
+      }
+      assert(foundNote, 'pattern-wrapped DEK decrypts vault records (note plaintext intact)');
+      // 다른 패턴("0-1-2-5-6")으로는 어떤 헤더도 열리지 않음
+      let otherOpened = false;
+      for (const h of headers2) {
+        try {
+          const baseKey = await subtle.importKey('raw', enc.encode('0-1-2-5-6'), 'PBKDF2', false, ['deriveKey']);
+          const kek = await subtle.deriveKey({ name: 'PBKDF2', salt: new Uint8Array(b64(h.salt)), iterations: h.it, hash: 'SHA-256' }, baseKey, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+          await subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b64(h.iv)) }, kek, new Uint8Array(b64(h.ct)));
+          otherOpened = true;
+        } catch (e) {}
+      }
+      assert(!otherOpened, 'different pattern cannot decrypt any header');
+      assert(patHdrIdx >= 0, 'pattern header located at an index');
+
+      // 마스터 PIN 직접 입력(=) 잠금 해제는 패턴 등록 후에도 유지
+      assertEq(await app.unlockWithPin(PIN), true, 'PIN direct unlock still works with pattern registered');
+
+      // 비밀 수식 트리거 설정
+      app.switchTab('security');
+      await waitFor(() => app.byId('triggerInput'), 3000, 'trigger form');
+      app.setValue(app.byId('triggerInput'), '815327');
+      app.clickEl(app.byId('triggerSetBtn'));
+      await waitFor(() => app.byId('triggerMsg').textContent.includes('숫자만으로는'), 3000, 'numeric-only trigger rejected');
+      assertEq(trigOf(app), null, 'numeric-only trigger not stored');
+      app.setValue(app.byId('triggerInput'), '12345');
+      app.clickEl(app.byId('triggerSetBtn'));
+      await sleep(100);
+      assertEq(trigOf(app), null, 'plain number trigger rejected');
+      app.setValue(app.byId('triggerInput'), '12+34');
+      app.clickEl(app.byId('triggerSetBtn'));
+      await waitFor(() => trigOf(app) && trigOf(app).hash && trigOf(app).hash.length === 64, 4000, 'trigger stored');
+      const trig = trigOf(app);
+      assert(b64(trig.salt).length === 16, 'trigger has a random 16-byte salt');
+      assertEq(Object.keys(trig).sort().join(','), 'hash,salt,v', 'trigger record fields = hash/salt/v only');
+      assert(/^[0-9a-f]{64}$/.test(trig.hash) && !app.window.localStorage.getItem('av_trig').includes('12+34'), 'trigger stores only salted SHA-256 hash (no formula plaintext)');
+      assertEq(app.byId('triggerInput').value, '', 'trigger input cleared after saving');
+
+      // 잘못된 수식 + = 는 잠금 화면을 열지 않음
+      app.lock();
+      app.clickKey('AC');
+      for (const k of '12+35') app.clickKey(k);
+      app.clickKey('=');
+      await sleep(250);
+      assert(app.byId('lockScreen').classList.contains('hidden'), 'non-matching formula does not open lock screen');
+      assertEq(app.byId('calcMain').textContent, '47', 'non-matching formula evaluates as normal calculator');
+
+      // 설정한 비밀 수식 + = → 계산기 결과 표시(위장 유지) + 잠금 화면(패턴 기본)
+      app.clickKey('AC');
+      for (const k of '12+34') app.clickKey(k);
+      app.clickKey('=');
+      await waitFor(() => !app.byId('lockScreen').classList.contains('hidden'), 4000, 'lock screen via secret formula');
+      assertEq(app.byId('calcMain').textContent, '46', 'secret formula still evaluates on calculator (disguise)');
+      assert(!app.byId('patternPane').classList.contains('hidden'), 'secret formula opens pattern pad first');
+
+      // [비밀번호로 풀기] → PIN 패드로 마스터 PIN 해제
+      app.clickEl(app.byId('lockModeToggle'));
+      assert(!app.byId('pinPane').classList.contains('hidden'), 'PIN pad shown after toggle');
+      for (const ch of PIN) app.clickEl(app.document.querySelector('.pin-key[data-pkey="' + ch + '"]'));
+      assertEq(app.byId('pinDots').textContent, '●●●●●●', 'PIN pad masks 6 digits');
+      app.clickEl(app.document.querySelector('.pin-key[data-pkey="ok"]'));
+      await waitFor(() => !app.byId('vaultScreen').classList.contains('hidden'), 15000, 'vault opens via lock-screen PIN pad');
+      assert(app.byId('lockScreen').classList.contains('hidden'), 'lock screen closed after PIN fallback');
+      assert(app.byId('vaultMain').textContent.includes(NOTE_TITLE), 'note visible after PIN pad unlock');
+      assertEq(guardOf(app).fails, 0, 'successful PIN pad unlock resets fail counters');
+      assertEq(app.errors.length, 0, 'no runtime errors in pattern flow test');
+    } finally { app.cleanup(); }
+  });
+
+  /* ---------- 10. wrong pattern x5 -> pattern lock, shared cooldown, master PIN fallback ---------- */
+  await test('10. 오패턴 5회 연속 → 패턴 일시 잠금·공유 쿨다운·마스터 비밀번호 폴백 해제·패턴 재사용', async () => {
+    const app = bootApp();
+    try {
+      await app.createVault(PIN);
+      const NOTE_TITLE = '패턴 잠금 테스트 메모';
+      await app.addNote(NOTE_TITLE, 'PATTERN_LOCK_SECRET_91d2');
+      const PAT = [0, 1, 2, 5, 8];
+      const WRONG = [0, 3, 6, 7];
+      await registerPatternViaUI(app, PAT);
+      app.lock();
+      await longPressEquals(app);
+      assert(!app.byId('patternPane').classList.contains('hidden'), 'pattern pad default when locked');
+
+      // 5회 연속 오패턴
+      for (let i = 1; i <= 5; i++) {
+        if (guardOf(app).lockUntil > Date.now()) clearLockout(app);
+        drawPattern(app, WRONG);
+        if (i < 5) {
+          await waitFor(() => guardOf(app).pfails === i, 8000, 'pfails=' + i);
+          const gg = guardOf(app);
+          assertEq(gg.fails, i, 'shared fails=' + i + ' after pattern failure ' + i);
+          assertEq(gg.fails, gg.pfails, 'fails and pfails in sync at ' + i);
+          assert(!gg.lockUntil || gg.lockUntil < Date.now(), 'no cooldown before 5th pattern failure');
+        } else {
+          await waitFor(() => guardOf(app).patternLockUntil > Date.now(), 8000, 'pattern locked after 5th failure');
+        }
+      }
+      let g = guardOf(app);
+      assertEq(g.fails, 5, '5th pattern failure counts toward shared fails (5)');
+      const cd5 = g.lockUntil - Date.now();
+      assert(cd5 > 25000 && cd5 <= 30000, '5th pattern failure triggers shared 30s cooldown (got ' + cd5 + 'ms)');
+      const plock = g.patternLockUntil - Date.now();
+      assert(plock > 4.5 * 60 * 1000 && plock <= 5 * 60 * 1000, '5th pattern failure locks pattern ~5 minutes (got ' + plock + 'ms)');
+      assertEq(g.pfails, 0, 'pattern fail streak resets when pattern lock engages');
+      // 자동으로 PIN 패드로 전환 + 안내
+      assert(app.byId('patternPane').classList.contains('hidden') && !app.byId('pinPane').classList.contains('hidden'), 'PIN pad shown when pattern is locked');
+      assert(app.byId('lockStatus').textContent.includes('마스터 비밀번호'), 'lock status tells to use master PIN');
+      // 침입 로그: pfail 5건, 패턴 값 없음
+      const intr = intrusionsOf(app);
+      assertEq(intr.filter(e => e.r === 'pfail').length, 5, '5 pfail entries recorded');
+      assert(!JSON.stringify(intr).includes('0-3-6-7'), 'intrusion log never stores the wrong pattern');
+
+      // 잠금 중 패턴 패드로 전환하면 비활성화 + 안내 (올바른 패턴도 차단)
+      app.clickEl(app.byId('lockModeToggle'));
+      assert(!app.byId('patternPane').classList.contains('hidden'), 'toggle back to pattern pane while locked');
+      assert(app.byId('patternPad').classList.contains('disabled'), 'pattern pad disabled while pattern-locked');
+      assert(app.byId('lockStatus').textContent.includes('마스터 비밀번호'), 'pattern pane shows master-PIN notice');
+      drawPattern(app, PAT);
+      await sleep(300);
+      assert(app.byId('vaultScreen').classList.contains('hidden'), 'pattern blocked during pattern lock');
+      assertEq(guardOf(app).fails, 5, 'blocked pattern attempt does not change fail count');
+
+      // 쿨다운 만료 시뮬레이션 후에도 패턴은 잠금 → 마스터 비밀번호로만 해제 가능
+      clearLockout(app);
+      app.clickEl(app.byId('lockModeToggle')); // to PIN pane
+      assert(!app.byId('pinPane').classList.contains('hidden'), 'PIN pane active for master PIN fallback');
+      await clickLockPin(app, PIN);
+      await waitFor(() => !app.byId('vaultScreen').classList.contains('hidden'), 15000, 'master PIN unlocks during pattern lock');
+      g = guardOf(app);
+      assertEq(g.fails, 0, 'master PIN unlock resets shared fails');
+      assertEq(g.pfails, 0, 'master PIN unlock resets pfails');
+      assertEq(g.patternLockUntil, 0, 'master PIN unlock lifts pattern lock');
+      assert(app.byId('vaultMain').textContent.includes(NOTE_TITLE), 'vault decrypted via master PIN fallback');
+
+      // 잠금 후 다시 패턴 사용 가능
+      app.lock();
+      await longPressEquals(app);
+      assert(!app.byId('patternPane').classList.contains('hidden'), 'pattern pad available again after master PIN reset');
+      assert(!app.byId('patternPad').classList.contains('disabled'), 'pattern pad enabled again');
+      drawPattern(app, PAT);
+      await waitFor(() => !app.byId('vaultScreen').classList.contains('hidden'), 15000, 'pattern works again after reset');
+      assert(app.byId('vaultMain').textContent.includes(NOTE_TITLE), 'vault opened with pattern again');
+
+      // 패턴 잠금 중 잘못된 PIN은 패턴 잠금을 해제하지 못함
+      app.lock();
+      await longPressEquals(app);
+      for (let i = 1; i <= 5; i++) {
+        if (guardOf(app).lockUntil > Date.now()) clearLockout(app);
+        drawPattern(app, WRONG);
+        if (i < 5) await waitFor(() => guardOf(app).pfails === i, 8000, 'relock pfails=' + i);
+        else await waitFor(() => guardOf(app).patternLockUntil > Date.now(), 8000, 'relocked pattern');
+      }
+      clearLockout(app);
+      // PIN 패드로 자동 전환됨
+      await clickLockPin(app, '111111');
+      await waitFor(() => guardOf(app).fails === 6, 8000, 'wrong PIN fail=6');
+      const g3 = guardOf(app);
+      assert(g3.patternLockUntil > Date.now(), 'wrong PIN does NOT lift the pattern lock');
+      assert(app.byId('vaultScreen').classList.contains('hidden'), 'wrong PIN does not unlock');
+      assert(!app.byId('lockScreen').classList.contains('hidden'), 'lock screen stays open after wrong PIN');
+      clearLockout(app);
+      await clickLockPin(app, PIN);
+      await waitFor(() => !app.byId('vaultScreen').classList.contains('hidden'), 15000, 'correct master PIN after wrong PIN');
+      assertEq(guardOf(app).patternLockUntil, 0, 'master PIN success clears pattern lock after wrong PIN attempt');
+      assertEq(app.errors.length, 0, 'no runtime errors in pattern lockout test');
+    } finally { app.cleanup(); }
+  });
+
+  /* ---------- 11. decoy pattern isolation, pattern change/remove, trigger clear ---------- */
+  await test('11. 미끼 금고 패턴 별도 등록·격리, 패턴 변경·삭제, 비밀 수식 해제', async () => {
+    const app = bootApp();
+    try {
+      await app.createVault(PIN);
+      const REAL_TITLE = '진짜 금고 패턴 메모';
+      await app.addNote(REAL_TITLE, 'REAL_PATTERN_SECRET_77a1');
+      const PAT_R = [0, 1, 2, 5, 8];
+      const PAT_R2 = [2, 1, 0, 3, 4];
+      await registerPatternViaUI(app, PAT_R);
+      assertEq(ptnOf(app).count, 1, 'real pattern count = 1');
+
+      // 미끼 금고 생성(기존 미끼 PIN)
+      app.switchTab('security');
+      await waitFor(() => app.byId('decoyPin'), 3000, 'decoy form');
+      const DECOY_PIN = '739251';
+      app.setValue(app.byId('decoyPin'), DECOY_PIN);
+      app.setValue(app.byId('decoyPin2'), DECOY_PIN);
+      app.clickEl(app.byId('decoyCreateBtn'));
+      await waitFor(() => headersOf(app).length === 4, 12000, 'decoy PIN header created (4 headers)');
+      await waitFor(() => app.byId('decoyChangeBtn'), 5000, 'decoy configured');
+      app.lock();
+
+      // 미끼 PIN으로 열어 미끼 금고 안에서 별도 패턴 등록
+      assertEq(await app.unlockWithPin(DECOY_PIN), true, 'decoy PIN opens decoy vault');
+      await waitFor(() => app.byId('vaultMain').textContent.includes('장보기 메모'), 4000, 'decoy vault content');
+      const PAT_D = [6, 3, 0, 1];
+      await registerPatternViaUI(app, PAT_D);
+      assertEq(headersOf(app).length, 5, 'decoy pattern header appended (5 headers)');
+      assertEq(ptnOf(app).count, 2, 'pattern count = 2 (real + decoy)');
+      assert(!app.byId('vaultMain').textContent.includes(REAL_TITLE), 'decoy vault still isolated from real note');
+
+      // 잠금 → 패턴 패드에서 미끼 패턴 → 미끼 금고만 열림
+      app.lock();
+      await longPressEquals(app);
+      assert(!app.byId('patternPane').classList.contains('hidden'), 'pattern pad shown (2 patterns registered)');
+      drawPattern(app, PAT_D);
+      await waitFor(() => !app.byId('vaultScreen').classList.contains('hidden'), 15000, 'decoy pattern opens decoy vault');
+      await waitFor(() => app.byId('vaultMain').textContent.includes('장보기 메모'), 4000, 'decoy notes visible via decoy pattern');
+      assert(!app.byId('vaultMain').textContent.includes(REAL_TITLE), 'decoy pattern NEVER reveals real vault');
+      assertEq(guardOf(app).fails, 0, 'decoy pattern success resets guard');
+
+      // 잠금 → 실제 패턴 → 실제 금고만 열림
+      app.lock();
+      await longPressEquals(app);
+      drawPattern(app, PAT_R);
+      await waitFor(() => !app.byId('vaultScreen').classList.contains('hidden'), 15000, 'real pattern opens real vault');
+      assert(app.byId('vaultMain').textContent.includes(REAL_TITLE), 'real pattern opens real vault note');
+      assert(!app.byId('vaultMain').textContent.includes('장보기 메모'), 'real vault does not show decoy notes');
+
+      // 비밀 수식 해제
+      app.switchTab('security');
+      await waitFor(() => app.byId('triggerInput'), 3000, 'trigger form for clear');
+      app.setValue(app.byId('triggerInput'), '7×8');
+      app.clickEl(app.byId('triggerSetBtn'));
+      await waitFor(() => trigOf(app) !== null, 4000, 'trigger set before clear');
+      app.clickEl(app.byId('triggerClearBtn'));
+      await sleep(100);
+      assertEq(trigOf(app), null, 'trigger cleared');
+      assertEq(app.window.localStorage.getItem('av_trig'), null, 'av_trig removed from localStorage');
+      assertEq(app.byId('triggerMsg').textContent.includes('해제'), true, 'clear notice shown');
+
+      // 패턴 변경: 교체(추가 아님) → 옛 패턴 거부, 새 패턴 성공
+      app.clickEl(app.byId('patternChangeBtn'));
+      await waitFor(() => app.byId('patternCancelBtn'), 3000, 'pattern change pad');
+      drawPattern(app, PAT_R2, { canvas: app.byId('patternSetupPad') });
+      await waitFor(() => app.byId('patternSetupMsg').textContent.includes('한 번 더'), 3000, 'change confirm stage');
+      drawPattern(app, PAT_R2, { canvas: app.byId('patternSetupPad') });
+      await waitFor(() => app.byId('patternChangeBtn'), 12000, 'pattern changed');
+      assertEq(headersOf(app).length, 5, 'pattern change replaces header (still 5 headers)');
+      assertEq(ptnOf(app).count, 2, 'pattern change does not change pattern count');
+      app.lock();
+      await longPressEquals(app);
+      drawPattern(app, PAT_R);
+      await waitFor(() => guardOf(app).pfails === 1, 8000, 'old pattern rejected after change');
+      assert(app.byId('vaultScreen').classList.contains('hidden'), 'old pattern no longer unlocks');
+      drawPattern(app, PAT_R2);
+      await waitFor(() => !app.byId('vaultScreen').classList.contains('hidden'), 15000, 'new pattern unlocks after change');
+      assert(app.byId('vaultMain').textContent.includes(REAL_TITLE), 'new pattern opens real vault');
+
+      // 패턴 삭제(실제 금고) → 미끼 패턴만 남음
+      app.switchTab('security');
+      await waitFor(() => app.byId('patternRemoveBtn'), 3000, 'pattern remove button');
+      app.clickEl(app.byId('patternRemoveBtn'));
+      await waitFor(() => app.byId('confirmOkBtn'), 3000, 'remove confirm');
+      app.clickEl(app.byId('confirmOkBtn'));
+      await waitFor(() => ptnOf(app) && ptnOf(app).count === 1, 8000, 'pattern count back to 1');
+      assertEq(headersOf(app).length, 4, 'real pattern header removed (4 headers)');
+      await waitFor(() => app.byId('patternSetupPad'), 3000, 'pattern setup pad shown again');
+
+      // 삭제 후: 옛 실제 패턴은 실패, 미끼 패턴은 여전히 미끼 금고를 연다
+      app.lock();
+      await longPressEquals(app);
+      assert(!app.byId('patternPane').classList.contains('hidden'), 'pattern pad still default (decoy pattern remains)');
+      drawPattern(app, PAT_R2);
+      await waitFor(() => guardOf(app).pfails === 1, 8000, 'removed pattern rejected');
+      assert(app.byId('vaultScreen').classList.contains('hidden'), 'removed pattern does not unlock');
+      drawPattern(app, PAT_D);
+      await waitFor(() => !app.byId('vaultScreen').classList.contains('hidden'), 15000, 'decoy pattern still unlocks decoy vault');
+      await waitFor(() => app.byId('vaultMain').textContent.includes('장보기 메모'), 4000, 'decoy vault after real pattern removal');
+      assertEq(app.errors.length, 0, 'no runtime errors in decoy pattern test');
+    } finally { app.cleanup(); }
+  });
+
+  /* ---------- 12. v1.0.0 vault + backup compatibility ---------- */
+  await test('12. v1.0.0 금고·암호화 백업 호환: 레거시 헤더/암호문 그대로 열고 패턴 등록·백업 복원', async () => {
+    // 실제 v1.0.0 릴리스 커밋(96038a9)의 index.html로 v1.0.0 금고 생성
+    const legacyHtml = cp.execSync('git -C ' + PROJECT + ' show 96038a9:www/index.html').toString();
+    assert(legacyHtml.includes('<meta name="app-version" content="1.0.0">'), 'legacy fixture is the real v1.0.0 HTML');
+    const LEGACY_TITLE = 'v1.0.0 레거시 메모';
+    const LEGACY_BODY = 'LEGACY_V100_SECRET_5a6b';
+    let oldDump;
+    {
+      const oldApp = bootApp({ html: legacyHtml });
+      try {
+        await oldApp.createVault(PIN);
+        await oldApp.addNote(LEGACY_TITLE, LEGACY_BODY);
+        oldDump = await oldApp.dumpStorage();
+        assertEq(oldDump.idb.length, 2, 'v1.0.0 vault has settings + note records');
+        assertEq(JSON.parse(oldDump.local.av_hdrs).list.length, 2, 'v1.0.0 vault has pin + recovery headers');
+      } finally { oldApp.cleanup(); }
+    }
+
+    // v1.0.1 앱을 v1.0.0 저장소 그대로 부팅 (자동 마이그레이션 없이도 호환 복호화)
+    const app = bootApp({ seedLocal: oldDump.local });
+    try {
+      await app.seedIdb(oldDump.idb);
+      assert(!app.byId('setupPin'), 'existing v1.0.0 headers detected (no setup modal)');
+      assertEq(ptnOf(app), null, 'v1.0.0 storage has no pattern entry');
+      assertEq(await app.unlockWithPin(PIN), true, 'v1.0.1 opens untouched v1.0.0 vault with original PIN');
+      assert(app.byId('vaultMain').textContent.includes(LEGACY_TITLE), 'v1.0.0 note decrypted by v1.0.1');
+      assertEq(headersOf(app).length, 2, 'no header rewrite on v1.0.0 unlock (still 2)');
+
+      // 레거시 금고에 패턴 등록 → settings에 patternSalt/pinSalt가 암호화 저장됨
+      const PAT = [1, 4, 7, 8, 5];
+      await registerPatternViaUI(app, PAT);
+      assertEq(headersOf(app).length, 3, 'pattern header added to legacy vault (3 headers)');
+      assertEq(ptnOf(app).count, 1, 'pattern count = 1 on legacy vault');
+      const dumpAfter = await app.dumpStorage();
+      assertEq(dumpAfter.idb.length, 2, 'settings item updated in place (still 2 records)');
+
+      // 암호화 백업 내보내기: 헤더 3개 + patternCount 1, 평문·패턴 부재
+      app.switchTab('security');
+      await waitFor(() => app.byId('exportBackupBtn'), 3000, 'export button');
+      const dlBefore = app.getDownloads().length;
+      app.clickEl(app.byId('exportBackupBtn'));
+      await waitFor(() => app.getDownloads().length > dlBefore, 5000, 'backup download');
+      const dl = app.getDownloads()[app.getDownloads().length - 1];
+      const backupText = await app.readBlob(app.getBlobForUrl(dl.href));
+      const bundle = JSON.parse(backupText);
+      assertEq(bundle.format, 'aegisvault', 'backup format v1');
+      assertEq(bundle.headers.length, 3, 'backup carries 3 opaque headers (pin/recovery/pattern)');
+      assertEq(bundle.patternCount, 1, 'backup carries patternCount metadata');
+      assertEq(Object.keys(bundle.headers[0]).sort().join(','), 'ct,it,iv,kdf,salt', 'backup header stays opaque 5 fields');
+      for (const secret of [LEGACY_BODY, LEGACY_TITLE, '1-4-7-8-5', PIN]) {
+        assert(!backupText.includes(secret), 'backup contains NO plaintext: ' + secret);
+      }
+
+      // 초기화 → 백업 가져오기 → 패턴 잠금 해제까지 복원
+      app.clickEl(app.byId('resetVaultBtn'));
+      await waitFor(() => app.byId('confirmOkBtn'), 3000, 'reset confirm');
+      app.clickEl(app.byId('confirmOkBtn'));
+      await waitFor(() => app.byId('setupPin'), 8000, 'setup modal after reset');
+      assertEq(app.window.localStorage.getItem('av_ptn'), null, 'wipe cleared pattern count');
+      assertEq(app.window.localStorage.getItem('av_hdrs'), null, 'wipe cleared headers');
+      app.clickEl(app.byId('setupRestore'));
+      await waitFor(() => app.byId('filePickerInput'), 3000, 'restore picker');
+      app.setPickerFile(app.makeFile('legacy-v101.aegisvault', 'application/json', backupText));
+      await waitFor(() => app.window.localStorage.getItem('av_hdrs') && JSON.parse(app.window.localStorage.getItem('av_hdrs')).list.length === 3, 8000, 'headers restored');
+      await waitFor(() => !app.byId('setupPin'), 5000, 'setup modal closed after import');
+      assertEq(ptnOf(app).count, 1, 'pattern count restored from backup metadata');
+      await waitFor(async () => (await app.dumpStorage()).idb.length === 2, 8000, 'items restored');
+
+      // 복원 후 = 길게 누르기 → 패턴 패드 → 패턴으로 레거시 금고 열림
+      await longPressEquals(app);
+      assert(!app.byId('patternPane').classList.contains('hidden'), 'restored pattern available on lock screen');
+      drawPattern(app, PAT);
+      await waitFor(() => !app.byId('vaultScreen').classList.contains('hidden'), 15000, 'restored vault opens with pattern');
+      assert(app.byId('vaultMain').textContent.includes(LEGACY_TITLE), 'restored legacy note decrypted via pattern');
+      assertEq(guardOf(app).fails, 0, 'guard clean after restored pattern unlock');
+      assertEq(app.errors.length, 0, 'no runtime errors in v1.0.0 compatibility test');
+    } finally { app.cleanup(); }
+  });
+
+  /* ---------- 13. pattern failures linked to auto-wipe + static v1.0.1 security checks ---------- */
+  await test('13. 패턴 실패 자폭 카운트 연동(패턴5+PIN5=10회 소거) 및 v1.0.1 정적 보안 검사', async () => {
+    const app = bootApp();
+    try {
+      await app.createVault(PIN);
+      await app.addNote('자폭 패턴 메모', 'WIPE_PATTERN_SECRET_123');
+      const PAT = [0, 4, 8, 7];
+      const WRONG = [0, 3, 6, 7];
+      await registerPatternViaUI(app, PAT);
+      // 자폭 옵션 ON
+      app.switchTab('security');
+      await waitFor(() => app.byId('wipeToggle'), 3000, 'wipe toggle');
+      app.byId('wipeToggle').checked = true;
+      app.byId('wipeToggle').dispatchEvent(new app.window.Event('change', { bubbles: true }));
+      await waitFor(() => {
+        const o = JSON.parse(app.window.localStorage.getItem('av_opt') || '{}');
+        return o.wipeReal === true;
+      }, 5000, 'wipe option persisted');
+      app.lock();
+      await longPressEquals(app);
+
+      // 패턴 5회 실패 (공유 fails 1..5, 5회째 패턴 잠금 + PIN 패드 자동 전환)
+      for (let i = 1; i <= 5; i++) {
+        if (guardOf(app).lockUntil > Date.now()) clearLockout(app);
+        drawPattern(app, WRONG);
+        if (i < 5) await waitFor(() => guardOf(app).pfails === i, 8000, 'wipe pfails=' + i);
+        else await waitFor(() => guardOf(app).patternLockUntil > Date.now(), 8000, 'wipe pattern lock');
+      }
+      assertEq(guardOf(app).fails, 5, 'pattern failures counted in shared wipe counter (5)');
+      assert(!app.byId('pinPane').classList.contains('hidden'), 'PIN pad auto-shown after 5 pattern failures');
+
+      // 마스터 PIN 5회 추가 실패 → 공유 fails 10 → 자동 소거
+      for (let i = 6; i <= 9; i++) {
+        if (guardOf(app).lockUntil > Date.now()) clearLockout(app);
+        await clickLockPin(app, '444444');
+        await waitFor(() => guardOf(app).fails === i, 8000, 'wipe fails=' + i);
+        assert(headersOf(app).length === 3, 'data kept before 10th failure (fails=' + i + ')');
+      }
+      clearLockout(app);
+      await clickLockPin(app, '444444');
+      await waitFor(() => app.window.localStorage.getItem('av_hdrs') === null, 12000, 'headers wiped at 10th shared failure');
+      assertEq(app.window.localStorage.getItem('av_guard'), null, 'guard wiped');
+      assertEq(app.window.localStorage.getItem('av_intr'), null, 'intrusion log wiped');
+      assertEq(app.window.localStorage.getItem('av_opt'), null, 'opt wiped');
+      assertEq(app.window.localStorage.getItem('av_ptn'), null, 'pattern count wiped');
+      const dump = await app.dumpStorage();
+      assertEq(dump.idb.length, 0, 'all encrypted IDB records wiped');
+      assertEq(Object.keys(dump.local).length, 0, 'localStorage empty after pattern+PIN auto-wipe');
+      assert(app.byId('lockScreen').classList.contains('hidden'), 'lock screen closed after auto-wipe');
+      assert(app.byId('vaultScreen').classList.contains('hidden'), 'stays on calculator after auto-wipe');
+      assert(app.isVisible('calcScreen'), 'calculator visible after auto-wipe');
+
+      // 정적 보안·버전 검사
+      const html = fs.readFileSync(HTML_PATH, 'utf8');
+      assert(html.includes('<meta name="app-version" content="1.0.1">'), 'index.html app-version = 1.0.1');
+      assert(html.includes("var APP_VERSION = '1.0.1'"), 'APP_VERSION = 1.0.1');
+      const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT, 'package.json'), 'utf8'));
+      assertEq(pkg.version, '1.0.1', 'package.json version = 1.0.1');
+      assert(html.includes('PATTERN_MIN_DOTS = 4'), 'pattern minimum 4 dots constant');
+      assert(html.includes('PATTERN_MAX_FAILS = 5'), 'pattern 5-fail lock constant');
+      assert(html.includes("type: 'pattern'"), 'pattern KEK header built via buildHeader (type pattern)');
+      assert(html.includes("tryUnlockSecret(patternStr, 'pattern')"), 'pattern unlock only matches pattern-type headers');
+      assert(!/localStorage\.setItem\([^)]*patternStr/.test(html), 'pattern string is never passed to localStorage.setItem');
+      assert(!/localStorage\.setItem\([^)]*state\.lockPin/.test(html), 'lock PIN is never passed to localStorage.setItem');
+      assert(!/recordIntrusion\([^)]*patternStr/.test(html), 'intrusion log never receives the pattern string');
+      assert(html.includes('id="patternPad"') && html.includes("id: 'patternSetupPad'"), 'pattern pad canvases present');
+      assert(html.includes('id="hideLineToggle"') && html.includes('id="lockModeToggle"') && html.includes('id="pinKeypad"'), 'lock screen controls present');
+      assert(html.includes('비밀번호로 풀기') && html.includes('패턴 숨기기') && html.includes('선 안 보이기'), 'required toggle labels present');
+      assert(html.includes('patternLockUntil') && html.includes('pfails'), 'pattern lockout integrated into shared guard');
+      assert(html.includes("LS_PTN = 'av_ptn'") && html.includes("LS_TRIG = 'av_trig'"), 'non-secret pattern count / trigger key constants present');
+      assert(html.includes('aegis-trigger-v1|'), 'secret trigger compared via salted SHA-256 hash');
+      assertEq(app.errors.length, 0, 'no runtime errors in wipe/static test');
+    } finally { app.cleanup(); }
   });
 
   /* ---------- 결과 저장 ---------- */

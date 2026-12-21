@@ -69,6 +69,11 @@ function bootApp(opts = {}) {
       window.alert = (m) => dialogs.push({ type: 'alert', m: String(m) });
       window.confirm = (m) => { dialogs.push({ type: 'confirm', m: String(m) }); return false; };
       window.prompt = (m) => { dialogs.push({ type: 'prompt', m: String(m) }); return null; };
+      if (opts.seedLocal && typeof opts.seedLocal === 'object') {
+        for (const k of Object.keys(opts.seedLocal)) {
+          try { window.localStorage.setItem(k, String(opts.seedLocal[k])); } catch (e) {}
+        }
+      }
     }
   });
   const window = dom.window;
@@ -213,6 +218,31 @@ function bootApp(opts = {}) {
     }
     return s;
   }
+  async function seedIdb(idbRecords) {
+    await new Promise((resolve, reject) => {
+      const req = window.indexedDB.open('aegis_vault_store_v1', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('records')) db.createObjectStore('records', { keyPath: 'id' });
+      };
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('records')) { resolve(); return; }
+        const tx = db.transaction('records', 'readwrite');
+        const store = tx.objectStore('records');
+        for (const rec of idbRecords) {
+          const iv = Buffer.from(rec.ivB64, 'base64');
+          const ct = Buffer.from(rec.ctB64, 'base64');
+          const ivBuf = new window.Uint8Array(iv.length); ivBuf.set(iv);
+          const ctBuf = new window.Uint8Array(ct.length); ctBuf.set(ct);
+          store.put({ id: rec.id, iv: ivBuf.buffer, ct: ctBuf.buffer });
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      };
+    });
+  }
   function getDownloads() { return downloads; }
   function getBlobForUrl(url) { return objectUrls.get(url); }
   async function readBlob(blob) {
@@ -230,7 +260,7 @@ function bootApp(opts = {}) {
     dom, window, document, errors, consoleErrors, dialogs,
     $, $$, byId, clickKey, typeDigits, clickEl, setValue, isVisible, makeFile, setPickerFile,
     toastText, createVault, unlockWithPin, lock, switchTab, addNote, addPhoto, addFile,
-    dumpStorage, storageSearchText, getDownloads, getBlobForUrl, readBlob, cleanup, sleep, waitFor
+    dumpStorage, storageSearchText, seedIdb, getDownloads, getBlobForUrl, readBlob, cleanup, sleep, waitFor
   };
 }
 

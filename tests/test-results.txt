@@ -1,14 +1,19 @@
-AEGIS VAULT test results @ 2026-12-21T13:17:30.915Z
+AEGIS VAULT test results @ 2026-12-21T14:18:33.689Z
 
 ========================================
-TOTAL: 267 passed, 0 failed
-PASS | 1. 계산기 사칙연산·퍼센트·부호·오류 처리 정확성 | 215ms
-PASS | 2. PBKDF2(310,000)+AES-256-GCM 암호화 및 저장소 평문 0바이트 증명 | 541ms
-PASS | 3. 잘못된 PIN 거부·지수 쿨다운(5/7/9회)·침입 로그·자폭 옵션 | 2887ms
-PASS | 3b. 연속 10회 실패 자동 소거 옵션 ON → 헤더·암호문·로그 완전 삭제 | 1532ms
-PASS | 4. 미끼 금고(Duress PIN) 완전 격리 및 복구 코드 | 3018ms
-PASS | 4b. 마스터 PIN 변경·미끼 PIN 변경 후 새 PIN만 유효, 복구 코드 유지 | 3685ms
-PASS | 5. 백그라운드 전환(visibilitychange)·유휴 타임아웃·pagehide 자동 잠금 및 키 폐기 | 1199ms
-PASS | 6. XSS 페이로드 무해화 (메모·파일명·파일내용·사진파일명) | 266ms
-PASS | 7. 암호화 백업(.aegisvault) 내보내기 → 초기화 → 가져오기 복원 | 888ms
-PASS | 8. Android FLAG_SECURE·APK 서명·패키지·내장 index.html 해시 일치 | 512ms
+TOTAL: 465 passed, 0 failed
+PASS | 1. 계산기 사칙연산·퍼센트·부호·오류 처리 정확성 | 199ms
+PASS | 2. PBKDF2(310,000)+AES-256-GCM 암호화 및 저장소 평문 0바이트 증명 | 581ms
+PASS | 3. 잘못된 PIN 거부·지수 쿨다운(5/7/9회)·침입 로그·자폭 옵션 | 2969ms
+PASS | 3b. 연속 10회 실패 자동 소거 옵션 ON → 헤더·암호문·로그 완전 삭제 | 1698ms
+PASS | 4. 미끼 금고(Duress PIN) 완전 격리 및 복구 코드 | 3172ms
+PASS | 4b. 마스터 PIN 변경·미끼 PIN 변경 후 새 PIN만 유효, 복구 코드 유지 | 3911ms
+PASS | 5. 백그라운드 전환(visibilitychange)·유휴 타임아웃·pagehide 자동 잠금 및 키 폐기 | 1225ms
+PASS | 6. XSS 페이로드 무해화 (메모·파일명·파일내용·사진파일명) | 271ms
+PASS | 7. 암호화 백업(.aegisvault) 내보내기 → 초기화 → 가져오기 복원 | 848ms
+PASS | 8. Android FLAG_SECURE·APK 서명·패키지·내장 index.html 해시 일치 | 935ms
+PASS | 9. 3×3 패턴 등록·저장소 평문 0바이트·= 길게 누르기·패턴 드래그 복호화·비밀 수식 트리거·비밀번호 전환 | 2529ms
+PASS | 10. 오패턴 5회 연속 → 패턴 일시 잠금·공유 쿨다운·마스터 비밀번호 폴백 해제·패턴 재사용 | 5369ms
+PASS | 11. 미끼 금고 패턴 별도 등록·격리, 패턴 변경·삭제, 비밀 수식 해제 | 6149ms
+PASS | 12. v1.0.0 금고·암호화 백업 호환: 레거시 헤더/암호문 그대로 열고 패턴 등록·백업 복원 | 1499ms
+PASS | 13. 패턴 실패 자폭 카운트 연동(패턴5+PIN5=10회 소거) 및 v1.0.1 정적 보안 검사 | 3231ms
