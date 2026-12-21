@@ -1,0 +1,14 @@
+AEGIS VAULT test results @ 2026-12-21T13:17:30.915Z
+
+========================================
+TOTAL: 267 passed, 0 failed
+PASS | 1. 계산기 사칙연산·퍼센트·부호·오류 처리 정확성 | 215ms
+PASS | 2. PBKDF2(310,000)+AES-256-GCM 암호화 및 저장소 평문 0바이트 증명 | 541ms
+PASS | 3. 잘못된 PIN 거부·지수 쿨다운(5/7/9회)·침입 로그·자폭 옵션 | 2887ms
+PASS | 3b. 연속 10회 실패 자동 소거 옵션 ON → 헤더·암호문·로그 완전 삭제 | 1532ms
+PASS | 4. 미끼 금고(Duress PIN) 완전 격리 및 복구 코드 | 3018ms
+PASS | 4b. 마스터 PIN 변경·미끼 PIN 변경 후 새 PIN만 유효, 복구 코드 유지 | 3685ms
+PASS | 5. 백그라운드 전환(visibilitychange)·유휴 타임아웃·pagehide 자동 잠금 및 키 폐기 | 1199ms
+PASS | 6. XSS 페이로드 무해화 (메모·파일명·파일내용·사진파일명) | 266ms
+PASS | 7. 암호화 백업(.aegisvault) 내보내기 → 초기화 → 가져오기 복원 | 888ms
+PASS | 8. Android FLAG_SECURE·APK 서명·패키지·내장 index.html 해시 일치 | 512ms

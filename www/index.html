@@ -1,0 +1,2063 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0F1115">
+<meta name="app-version" content="1.0.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src 'none'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>계산기</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0b0e14;
+  --bg-2: #0f1420;
+  --panel: #131a27;
+  --panel-2: #1a2233;
+  --line: #26314a;
+  --line-soft: #1d2740;
+  --text: #eef2f8;
+  --muted: #93a0b8;
+  --dim: #6f7c94;
+  --accent: #34d399;
+  --accent-ink: #05261b;
+  --gold: #e5c07b;
+  --danger: #f87171;
+  --danger-ink: #fecaca;
+  --radius: 16px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; padding: 0; height: 100%; width: 100%;
+  background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+button, input, select, textarea { font-family: inherit; }
+button { cursor: pointer; }
+#app { position: fixed; inset: 0; overflow: hidden; }
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.hidden { display: none !important; }
+
+/* ============ Calculator disguise ============ */
+.calc-screen {
+  background: linear-gradient(180deg, #101318 0%, #0c0e13 100%);
+  padding-top: var(--safe-top);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.calc-inner { width: 100%; max-width: 480px; margin: 0 auto; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.calc-display {
+  flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end;
+  padding: 24px 24px 14px; min-height: 140px; overflow: hidden;
+}
+.calc-history {
+  min-height: 26px; font-size: 20px; color: #7d8697; font-weight: 300;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  margin-bottom: 6px;
+}
+.calc-main {
+  font-size: clamp(46px, 15vw, 82px); font-weight: 250; letter-spacing: -1px; line-height: 1.1;
+  color: #f7f8fa; white-space: nowrap; overflow: hidden; max-width: 100%; text-overflow: clip;
+  font-variant-numeric: tabular-nums;
+}
+.calc-keypad {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px;
+  padding: 10px 16px calc(20px + var(--safe-bottom));
+}
+.calc-key {
+  aspect-ratio: 1 / 1; border: none; border-radius: 999px;
+  background: #232833; color: #f4f5f7; font-size: clamp(22px, 6.4vw, 30px); font-weight: 400;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform .08s ease, filter .12s ease;
+  touch-action: manipulation;
+}
+.calc-key:active { transform: scale(.96); filter: brightness(1.25); }
+.calc-key.fn { background: #3a4150; color: #f4f5f7; font-size: clamp(18px, 5vw, 24px); }
+.calc-key.op { background: #f59e0b; color: #15110a; font-weight: 500; }
+.calc-key.zero { grid-column: span 2; aspect-ratio: auto; border-radius: 999px; justify-content: center; }
+.calc-key.back { font-size: clamp(20px, 5.4vw, 26px); }
+
+/* ============ Vault ============ */
+.vault-screen {
+  background: radial-gradient(120% 60% at 50% 0%, #121b2c 0%, #0b0e14 55%, #090b10 100%);
+  padding-top: var(--safe-top);
+}
+.vault-inner { width: 100%; max-width: 560px; margin: 0 auto; flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
+.vault-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 16px 10px;
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-mark {
+  width: 38px; height: 38px; border-radius: 11px; flex: none;
+  background: linear-gradient(135deg, #34d399 0%, #15803d 55%, #0f3d2a 100%);
+  color: #ecfdf5; font-weight: 800; font-size: 18px; letter-spacing: 1px;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 6px 18px rgba(0,0,0,.35);
+}
+.brand-name { font-size: 15px; font-weight: 800; letter-spacing: 2.5px; color: #f3f6fb; }
+.brand-sub { font-size: 11px; color: var(--muted); margin-top: 2px; letter-spacing: .2px; }
+.btn-lock {
+  height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line);
+  background: rgba(19, 26, 39, .8); color: var(--text); font-size: 13px; font-weight: 600;
+  display: flex; align-items: center; gap: 6px;
+}
+.vault-tabs { display: flex; gap: 6px; padding: 2px 16px 10px; }
+.vault-tab {
+  flex: 1; height: 42px; border-radius: 12px; border: 1px solid transparent;
+  background: transparent; color: var(--muted); font-size: 14px; font-weight: 600;
+  transition: background .15s ease, color .15s ease;
+}
+.vault-tab.active { background: var(--panel-2); color: #f4f7fc; border-color: var(--line); }
+.vault-main {
+  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0;
+  padding: 4px 16px calc(100px + var(--safe-bottom));
+}
+.vault-main::-webkit-scrollbar { width: 0; }
+
+.empty-card {
+  border: 1px dashed var(--line); border-radius: var(--radius); padding: 30px 18px; text-align: center;
+  color: var(--muted); font-size: 14px; line-height: 1.7; margin-top: 14px;
+}
+.empty-title { color: var(--text); font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+.item-card {
+  display: block; width: 100%; text-align: left; background: var(--panel);
+  border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 14px 15px;
+  margin-bottom: 10px; color: var(--text);
+  transition: border-color .15s ease, transform .08s ease;
+}
+.item-card:active { transform: scale(.992); border-color: var(--line); }
+.item-title { display: block; font-size: 15.5px; font-weight: 700; color: #f4f7fc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-snippet { display: block; font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-meta { display: block; font-size: 11.5px; color: var(--dim); margin-top: 9px; }
+.file-row { display: flex; align-items: center; gap: 12px; }
+.file-badge {
+  width: 42px; height: 42px; border-radius: 12px; flex: none; background: var(--panel-2); border: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: var(--gold); letter-spacing: .5px;
+  overflow: hidden; padding: 0 3px; text-align: center; word-break: break-all;
+}
+.file-info { min-width: 0; flex: 1; }
+.photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.photo-thumb {
+  aspect-ratio: 1 / 1; padding: 0; border: 1px solid var(--line-soft); border-radius: 13px; overflow: hidden;
+  background: #0d111b; display: block;
+}
+.photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fab-holder { position: absolute; right: 18px; bottom: calc(20px + var(--safe-bottom)); z-index: 5; }
+.fab {
+  height: 54px; padding: 0 22px; border-radius: 999px; border: none;
+  background: linear-gradient(135deg, #4ade80 0%, #10b981 100%); color: var(--accent-ink);
+  font-size: 15px; font-weight: 800; letter-spacing: .2px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.5), 0 0 0 1px rgba(52,211,153,.35);
+  display: flex; align-items: center; gap: 6px;
+}
+.fab:active { transform: scale(.97); }
+
+/* security */
+.sec-card { background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; }
+.sec-head { padding: 13px 15px 4px; font-size: 12px; font-weight: 800; letter-spacing: 1px; color: var(--gold); }
+.sec-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 15px; border-top: 1px solid var(--line-soft); }
+.sec-row:first-of-type { border-top: none; }
+.sec-row.stack { flex-direction: column; align-items: stretch; }
+.sec-label { font-size: 14.5px; font-weight: 600; color: #eff3fa; }
+.sec-desc { font-size: 12px; color: var(--muted); line-height: 1.55; margin-top: 4px; }
+.sec-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-row .btn { flex: 1; }
+.status-line { font-size: 12.5px; margin-top: 8px; color: var(--accent); min-height: 18px; line-height: 1.5; word-break: keep-all; }
+.status-line.err { color: var(--danger); }
+.intr-list { margin-top: 8px; max-height: 210px; overflow-y: auto; }
+.intr-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); padding: 7px 0; border-top: 1px solid var(--line-soft); }
+.intr-row:first-child { border-top: none; }
+.intr-tag { color: var(--danger-ink); font-weight: 700; }
+.intr-tag.locked { color: var(--gold); }
+
+/* controls */
+.field {
+  width: 100%; height: 48px; border-radius: 12px; border: 1px solid var(--line);
+  background: #0c111c; color: var(--text); padding: 0 14px; font-size: 16px;
+  outline: none;
+}
+.field:focus { border-color: rgba(52,211,153,.65); box-shadow: 0 0 0 3px rgba(52,211,153,.14); }
+textarea.field { height: auto; min-height: 140px; padding: 12px 14px; line-height: 1.6; resize: vertical; }
+select.field { padding-right: 34px; }
+.field-label { display: block; font-size: 12.5px; color: var(--muted); margin: 12px 0 6px; font-weight: 600; }
+.switch { width: 26px; height: 26px; accent-color: var(--accent); transform: scale(1.25); flex: none; margin: 9px; }
+.btn {
+  min-height: 46px; border-radius: 12px; border: 1px solid transparent; padding: 0 16px;
+  font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: transform .08s ease, filter .12s ease;
+}
+.btn:active { transform: scale(.98); }
+.btn:disabled { opacity: .55; }
+.btn-primary { background: linear-gradient(135deg, #4ade80 0%, #10b981 100%); color: var(--accent-ink); }
+.btn-gold { background: linear-gradient(135deg, #f3d9a4 0%, #d9a94e 100%); color: #2a1d05; }
+.btn-ghost { background: transparent; border-color: var(--line); color: var(--text); }
+.btn-danger { background: rgba(248,113,113,.13); border-color: rgba(248,113,113,.4); color: var(--danger-ink); }
+.btn-sm { min-height: 40px; font-size: 13px; padding: 0 13px; border-radius: 10px; }
+.hint { font-size: 12px; color: var(--muted); line-height: 1.6; }
+.error-text { color: var(--danger); font-size: 12.5px; min-height: 18px; line-height: 1.5; margin-top: 8px; }
+.mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+
+/* modal */
+.modal-wrap { width: 100%; max-width: 470px; }
+.modal-root {
+  position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(3, 6, 12, .74); padding: 14px; padding-bottom: calc(14px + var(--safe-bottom));
+}
+.modal-card {
+  width: 100%; max-width: 470px; max-height: 88vh; overflow-y: auto;
+  background: #111826; border: 1px solid var(--line); border-radius: 22px; padding: 20px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.6);
+}
+.modal-title { margin: 0 0 8px; font-size: 19px; font-weight: 800; letter-spacing: -.2px; color: #f5f8fd; }
+.modal-sub { margin: 0 0 12px; font-size: 12px; color: var(--gold); letter-spacing: 1.6px; font-weight: 700; }
+.modal-text { margin: 0 0 12px; font-size: 13.5px; color: var(--muted); line-height: 1.65; }
+.modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+.modal-actions .btn { flex: 1; }
+.recovery-box {
+  margin: 10px 0 6px; padding: 14px; border-radius: 12px; border: 1px dashed rgba(229,192,123,.55);
+  background: rgba(229,192,123,.07); color: #f6e3bb; font-size: 19px; font-weight: 700; letter-spacing: 2px;
+  text-align: center; user-select: all; -webkit-user-select: all;
+}
+.check-row { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--text); line-height: 1.5; }
+.check-row input { width: 20px; height: 20px; accent-color: var(--accent); margin-top: 1px; flex: none; }
+.detail-body {
+  white-space: pre-wrap; word-break: break-word; font-size: 14.5px; line-height: 1.75; color: #e9eef7;
+  background: #0c111c; border: 1px solid var(--line-soft); border-radius: 12px; padding: 14px; margin: 10px 0;
+  max-height: 46vh; overflow-y: auto;
+}
+.detail-img { width: 100%; max-height: 52vh; object-fit: contain; border-radius: 12px; background: #0a0e17; border: 1px solid var(--line-soft); display: block; }
+.detail-file-name { font-size: 15px; font-weight: 700; word-break: break-all; margin: 4px 0 4px; color: #f4f7fc; }
+.detail-meta { font-size: 12px; color: var(--dim); }
+.detail-section-label { font-size: 12px; font-weight: 700; color: var(--gold); margin: 14px 0 2px; letter-spacing: .5px; }
+
+/* toast */
+.toast {
+  position: fixed; left: 50%; top: calc(16px + var(--safe-top)); transform: translate(-50%, -16px);
+  z-index: 90; max-width: calc(100vw - 32px); background: #1a2334; border: 1px solid var(--line);
+  color: #f1f5fb; font-size: 13px; font-weight: 600; padding: 11px 16px; border-radius: 12px;
+  box-shadow: 0 12px 34px rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease;
+  text-align: center; line-height: 1.45; word-break: keep-all;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (min-width: 620px) {
+  .modal-root { align-items: center; }
+  .calc-keypad { gap: 13px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- 계산기 위장 화면 -->
+  <section id="calcScreen" class="screen calc-screen" aria-label="계산기">
+    <div class="calc-inner">
+      <div id="calcDisplay" class="calc-display" aria-live="polite">
+        <div id="calcHistory" class="calc-history"></div>
+        <div id="calcMain" class="calc-main">0</div>
+      </div>
+      <div class="calc-keypad" id="calcKeypad">
+        <button class="calc-key fn" type="button" data-key="AC">AC</button>
+        <button class="calc-key fn back" type="button" data-key="back" aria-label="지우기">⌫</button>
+        <button class="calc-key fn" type="button" data-key="%">%</button>
+        <button class="calc-key op" type="button" data-key="÷">÷</button>
+
+        <button class="calc-key" type="button" data-key="7">7</button>
+        <button class="calc-key" type="button" data-key="8">8</button>
+        <button class="calc-key" type="button" data-key="9">9</button>
+        <button class="calc-key op" type="button" data-key="×">×</button>
+
+        <button class="calc-key" type="button" data-key="4">4</button>
+        <button class="calc-key" type="button" data-key="5">5</button>
+        <button class="calc-key" type="button" data-key="6">6</button>
+        <button class="calc-key op" type="button" data-key="-">−</button>
+
+        <button class="calc-key" type="button" data-key="1">1</button>
+        <button class="calc-key" type="button" data-key="2">2</button>
+        <button class="calc-key" type="button" data-key="3">3</button>
+        <button class="calc-key op" type="button" data-key="+">+</button>
+
+        <button class="calc-key zero" type="button" data-key="0">0</button>
+        <button class="calc-key" type="button" data-key=".">.</button>
+        <button class="calc-key op" type="button" data-key="=">=</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 금고 화면 (잠금 상태에서는 완전히 비워짐) -->
+  <section id="vaultScreen" class="screen vault-screen hidden" aria-label="AEGIS VAULT">
+    <div class="vault-inner">
+      <header class="vault-header">
+        <div class="brand">
+          <div class="brand-mark">A</div>
+          <div>
+            <div class="brand-name">AEGIS VAULT</div>
+            <div class="brand-sub">가칭 · Zero-Knowledge Vault · <span id="vaultStatusLabel">암호화 활성</span></div>
+          </div>
+        </div>
+        <button id="lockBtn" class="btn-lock" type="button" aria-label="잠그기">잠그기</button>
+      </header>
+      <nav class="vault-tabs" id="vaultTabs" role="tablist" aria-label="금고 구역">
+        <button class="vault-tab active" type="button" role="tab" data-tab="notes">메모</button>
+        <button class="vault-tab" type="button" role="tab" data-tab="photos">사진</button>
+        <button class="vault-tab" type="button" role="tab" data-tab="files">파일</button>
+        <button class="vault-tab" type="button" role="tab" data-tab="security">보안</button>
+      </nav>
+      <main class="vault-main" id="vaultMain"></main>
+      <div class="fab-holder" id="fabHolder"></div>
+    </div>
+  </section>
+</div>
+<div id="modalRoot" class="modal-root hidden"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============================================================
+   * AEGIS VAULT (가칭) — 계산기 위장 Zero-Knowledge 금고
+   *  - PBKDF2-HMAC-SHA256 (310,000회, 16바이트 랜덤 salt)
+   *  - AES-256-GCM (헤더·모든 아이템 개별 12바이트 랜덤 IV)
+   *  - 평문 PIN·메모·사진·파일명은 어떤 저장소에도 기록하지 않음
+   *  - 외부 네트워크·CDN 의존성 0건, DOM API(textContent/createElement)만 사용
+   * ============================================================ */
+
+  var MAGIC = 'AEGIS_VAULT_V1';
+  var KDF_ITERATIONS = 310000;
+  var PIN_RE = /^\d{6,12}$/;
+  var LS_HEADERS = 'av_hdrs';
+  var LS_GUARD = 'av_guard';
+  var LS_INTR = 'av_intr';
+  var LS_OPT = 'av_opt';
+  var IDB_NAME = 'aegis_vault_store_v1';
+  var IDB_STORE = 'records';
+  var IDLE_OPTIONS = [30, 60, 180];
+  var WIPE_THRESHOLD = 10;
+  var ALLOWED_IMAGE_MIMES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp'];
+  var MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+  var MAX_FILE_BYTES = 10 * 1024 * 1024;
+  var MAX_PREVIEW_CHARS = 4000;
+  var RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var DECOY_PHOTO_DATA_URL = 'data:image/jpeg;base64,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dLX/AL90fb/+nS1/79077B/09W3/AH8o+wf9PVt/38pe4P3hv2//AKdLX/v3TJrvzYyn2eBM/wASJgipfsH/AE9W3/fyj7B/09W3/fyn7ge8UcUYq99g/wCnq2/7+UfYP+nq2/7+VXPEnlZRxRipriHyXC+Yj5GcocioqpaiExRilooATFGKWigBMUYpaKAExRilooATFGKWigBMUYpaKAExRilooATFGKWigB2KMU7FGKYhuKMU7FGKAG4oxTsUYoAbijFOxRigBuKMU7FGKAG4oxTsUYoAbijFOxRigBuKMU7FGKAG4oxTsUYoAbijFOxRigBuKMU7FGKAG4oxTsUYoAbijFOxRigBuKMU7FGKALCXuxFX7NbnAxkpyad9v/6dbb/v3VXFGKnkiPmZa+3/APTrbf8Afuj7f/0623/fuquKMUckQ5mWvt//AE623/fumve70Zfs1uMjGQnIqvijFHJEOZjcUYp2KMVQhuKMU7FGKAG4oxTsUYoAbijFOxRigBuKMU7FGKAG4oxTsUYoAbijFOxRigBuKMU7FGKAG4oxTsUYoAbijFOxRigBuKMU7FGKAG4oxTsUYoAbijFOxRigD//Z';
+
+  var enc = new TextEncoder();
+  var dec = new TextDecoder();
+
+  /* ---------- DOM refs ---------- */
+  var calcScreen = document.getElementById('calcScreen');
+  var calcDisplay = document.getElementById('calcDisplay');
+  var calcHistoryEl = document.getElementById('calcHistory');
+  var calcMainEl = document.getElementById('calcMain');
+  var calcKeypad = document.getElementById('calcKeypad');
+  var vaultScreen = document.getElementById('vaultScreen');
+  var vaultTabs = document.getElementById('vaultTabs');
+  var vaultMain = document.getElementById('vaultMain');
+  var fabHolder = document.getElementById('fabHolder');
+  var lockBtn = document.getElementById('lockBtn');
+  var vaultStatusLabel = document.getElementById('vaultStatusLabel');
+  var modalRoot = document.getElementById('modalRoot');
+  var toastEl = document.getElementById('toast');
+
+  /* ---------- state (금고 평문은 unlocked 동안만 메모리에 존재) ---------- */
+  var state = {
+    unlocked: false,
+    dek: null,
+    dekRaw: null,
+    meta: null,
+    items: [],
+    settings: null,
+    idleSec: 60,
+    wipeOn10: false,
+    tab: 'notes',
+    lastActivity: Date.now(),
+    modalOpen: false,
+    modalDismissible: true,
+    setupOpen: false,
+    pendingLockAfterPicker: false
+  };
+  var pickerGuardUntil = 0;
+  var pinBusy = false;
+  var toastTimer = null;
+
+  /* ============================================================
+   * Small helpers (DOM은 textContent/createElement만 사용)
+   * ============================================================ */
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (!Object.prototype.hasOwnProperty.call(attrs, k)) continue;
+        var v = attrs[k];
+        if (v === null || v === undefined || v === false) continue;
+        if (k === 'class') node.className = v;
+        else if (k === 'text') node.textContent = String(v);
+        else if (k === 'on') {
+          for (var ev in v) {
+            if (Object.prototype.hasOwnProperty.call(v, ev)) node.addEventListener(ev, v[ev]);
+          }
+        } else if (k === 'style') {
+          for (var s in v) { if (Object.prototype.hasOwnProperty.call(v, s)) node.style[s] = v[s]; }
+        } else if (k === 'aria-label') {
+          node.setAttribute('aria-label', String(v));
+        } else if (k === 'data-tab' || k === 'data-key' || k === 'data-id' || k === 'data-kind') {
+          node.setAttribute(k, String(v));
+        } else if (k === 'disabled' || k === 'checked' || k === 'selected') {
+          node[k] = !!v;
+        } else if (k === 'value' || k === 'type' || k === 'id' || k === 'placeholder' || k === 'maxLength' || k === 'inputMode' || k === 'autoComplete' || k === 'accept' || k === 'title' || k === 'role' || k === 'rows' || k === 'src' || k === 'alt' || k === 'href' || k === 'download' || k === 'htmlFor' || k === 'for') {
+          try { node[k] = v; } catch (e) { node.setAttribute(k, String(v)); }
+        } else {
+          node.setAttribute(k, String(v));
+        }
+      }
+    }
+    appendChildren(node, children);
+    return node;
+  }
+  function appendChildren(node, children) {
+    if (children === null || children === undefined) return;
+    if (Array.isArray(children)) {
+      for (var i = 0; i < children.length; i++) appendChildren(node, children[i]);
+      return;
+    }
+    if (typeof children === 'string' || typeof children === 'number') {
+      node.appendChild(document.createTextNode(String(children)));
+    } else if (children.nodeType) {
+      node.appendChild(children);
+    }
+  }
+  function clearNode(node) {
+    if (!node) return;
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+  function randomBytes(n) {
+    var b = new Uint8Array(n);
+    crypto.getRandomValues(b);
+    return b;
+  }
+  function bytesToB64(bytes) {
+    var bin = '';
+    var chunk = 0x8000;
+    for (var i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + chunk, bytes.length)));
+    }
+    return btoa(bin);
+  }
+  function b64ToBytes(b64) {
+    var bin = atob(b64);
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function newId() {
+    var b = randomBytes(16);
+    var hex = '';
+    for (var i = 0; i < b.length; i++) hex += ('0' + b[i].toString(16)).slice(-2);
+    return hex;
+  }
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function fmtDate(ts) {
+    if (!ts) return '';
+    var d = new Date(ts);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function dateStamp() {
+    var d = new Date();
+    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes());
+  }
+  function fmtBytes(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+  function sanitizeName(name) {
+    var s = String(name || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '').trim();
+    if (!s) s = 'file';
+    return s.slice(0, 120);
+  }
+  function showToast(msg) {
+    toastEl.textContent = String(msg);
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2600);
+  }
+
+  /* ============================================================
+   * Storage: localStorage (salt/IV/ciphertext + 실패 카운터 + 시도 로그)
+   * ============================================================ */
+  function loadHeaders() {
+    try {
+      var o = JSON.parse(localStorage.getItem(LS_HEADERS) || 'null');
+      if (o && Array.isArray(o.list)) return o.list;
+    } catch (e) {}
+    return [];
+  }
+  function saveHeaders(list) {
+    localStorage.setItem(LS_HEADERS, JSON.stringify({ v: 1, list: list }));
+  }
+  function loadGuard() {
+    try {
+      var g = JSON.parse(localStorage.getItem(LS_GUARD) || 'null');
+      if (g && typeof g === 'object') return { fails: Number(g.fails) || 0, lockUntil: Number(g.lockUntil) || 0, lastFail: Number(g.lastFail) || 0 };
+    } catch (e) {}
+    return { fails: 0, lockUntil: 0, lastFail: 0 };
+  }
+  function saveGuard(g) {
+    localStorage.setItem(LS_GUARD, JSON.stringify({ fails: g.fails, lockUntil: g.lockUntil, lastFail: g.lastFail }));
+  }
+  function resetGuard() {
+    saveGuard({ fails: 0, lockUntil: 0, lastFail: 0 });
+  }
+  function recordIntrusion(len, kind) {
+    try {
+      var arr = JSON.parse(localStorage.getItem(LS_INTR) || '[]');
+      if (!Array.isArray(arr)) arr = [];
+      arr.push({ t: Date.now(), len: len, r: kind });
+      while (arr.length > 100) arr.shift();
+      localStorage.setItem(LS_INTR, JSON.stringify(arr));
+    } catch (e) {}
+  }
+  function loadIntrusions() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(LS_INTR) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function loadOpt() {
+    try {
+      var o = JSON.parse(localStorage.getItem(LS_OPT) || 'null');
+      if (o && typeof o === 'object') return { wipeReal: !!o.wipeReal, wipeDecoy: !!o.wipeDecoy };
+    } catch (e) {}
+    return { wipeReal: false, wipeDecoy: false };
+  }
+  function saveOpt(patch) {
+    var o = loadOpt();
+    if (patch.kind === 'real') o.wipeReal = !!patch.wipe;
+    else if (patch.kind === 'decoy') o.wipeDecoy = !!patch.wipe;
+    localStorage.setItem(LS_OPT, JSON.stringify({ wipeReal: o.wipeReal, wipeDecoy: o.wipeDecoy }));
+  }
+  function isWipeArmed() {
+    var o = loadOpt();
+    return !!(o.wipeReal || o.wipeDecoy);
+  }
+  function cooldownFor(fails) {
+    if (fails >= 9) return 600;
+    if (fails >= 7) return 120;
+    if (fails >= 5) return 30;
+    return 0;
+  }
+
+  /* ============================================================
+   * IndexedDB: { id, iv:ArrayBuffer(12), ct:ArrayBuffer } 만 저장
+   * ============================================================ */
+  var dbPromise = null;
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (resolve, reject) {
+      var req;
+      try { req = indexedDB.open(IDB_NAME, 1); } catch (e) { reject(e); return; }
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('idb open error')); };
+      req.onblocked = function () { reject(new Error('idb blocked')); };
+    });
+    return dbPromise;
+  }
+  function idbRun(mode, fn) {
+    return openDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(IDB_STORE, mode);
+        var store = tx.objectStore(IDB_STORE);
+        var request;
+        try { request = fn(store); } catch (e) { reject(e); return; }
+        tx.oncomplete = function () { resolve(request && 'result' in request ? request.result : undefined); };
+        tx.onerror = function () { reject(tx.error || new Error('idb tx error')); };
+        tx.onabort = function () { reject(tx.error || new Error('idb tx abort')); };
+      });
+    });
+  }
+  function idbGetAll() {
+    return idbRun('readonly', function (store) { return store.getAll(); }).then(function (r) { return Array.isArray(r) ? r : []; });
+  }
+  function idbPut(rec) { return idbRun('readwrite', function (store) { return store.put(rec); }); }
+  function idbDelete(id) { return idbRun('readwrite', function (store) { return store.delete(id); }); }
+  function idbClear() { return idbRun('readwrite', function (store) { return store.clear(); }); }
+
+  /* ============================================================
+   * Crypto: PBKDF2-HMAC-SHA256(310,000) + AES-256-GCM
+   * ============================================================ */
+  function deriveKek(secret, saltBytes, iterations) {
+    return crypto.subtle.importKey('raw', enc.encode(secret), 'PBKDF2', false, ['deriveKey']).then(function (baseKey) {
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: saltBytes, iterations: iterations, hash: 'SHA-256' },
+        baseKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
+      );
+    });
+  }
+  function buildHeader(opts) {
+    // opts: { type:'pin'|'recovery', kindId:'real'|'decoy', vaultId, dekBytes, secret, createdAt }
+    var salt = randomBytes(16);
+    var iv = randomBytes(12);
+    return deriveKek(opts.secret, salt, KDF_ITERATIONS).then(function (kek) {
+      var payload = {
+        magic: MAGIC, type: opts.type, kindId: opts.kindId, vaultId: opts.vaultId,
+        dek: bytesToB64(opts.dekBytes), createdAt: opts.createdAt
+      };
+      return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, kek, enc.encode(JSON.stringify(payload)));
+    }).then(function (ctBuf) {
+      return { kdf: 'PBKDF2-SHA256', it: KDF_ITERATIONS, salt: bytesToB64(salt), iv: bytesToB64(iv), ct: bytesToB64(new Uint8Array(ctBuf)) };
+    });
+  }
+  function decryptHeader(secret, header) {
+    if (!header || typeof header.salt !== 'string' || typeof header.iv !== 'string' || typeof header.ct !== 'string') {
+      return Promise.reject(new Error('bad header'));
+    }
+    var it = (header.it | 0) >= 100000 ? (header.it | 0) : KDF_ITERATIONS;
+    return deriveKek(secret, b64ToBytes(header.salt), it).then(function (kek) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(header.iv) }, kek, b64ToBytes(header.ct));
+    }).then(function (ptBuf) {
+      var meta = JSON.parse(dec.decode(ptBuf));
+      if (!meta || meta.magic !== MAGIC) throw new Error('bad magic');
+      return meta;
+    });
+  }
+  function tryUnlockSecret(secret, wantedType) {
+    var list = loadHeaders();
+    var i = 0;
+    function next() {
+      if (i >= list.length) return Promise.resolve(null);
+      var slot = i++;
+      return decryptHeader(secret, list[slot]).then(function (meta) {
+        if (wantedType && meta.type !== wantedType) return next();
+        return { slot: slot, meta: meta };
+      }, function () { return next(); });
+    }
+    return next();
+  }
+  function importDek(dekBytes) {
+    return crypto.subtle.importKey('raw', dekBytes, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  }
+  function putEncryptedItem(key, vaultId, obj, existingId) {
+    var id = existingId || newId();
+    var plain = {};
+    for (var k in obj) {
+      if (Object.prototype.hasOwnProperty.call(obj, k) && k !== '_id') plain[k] = obj[k];
+    }
+    plain.magic = MAGIC;
+    plain.vaultId = vaultId;
+    var iv = randomBytes(12);
+    return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, enc.encode(JSON.stringify(plain))).then(function (ctBuf) {
+      var ivCopy = iv.buffer.slice(iv.byteOffset, iv.byteOffset + iv.byteLength);
+      return idbPut({ id: id, iv: ivCopy, ct: ctBuf }).then(function () { return id; });
+    });
+  }
+
+  /* ============================================================
+   * Calculator engine
+   * ============================================================ */
+  var calc = { expr: '', justEvaluated: false, resultValue: 0, lastResult: '', lastHistory: '', error: false };
+
+  function evaluateExpression(raw) {
+    if (typeof raw !== 'string') return { ok: false };
+    var s = raw.replace(/\s+/g, '').replace(/×/g, '*').replace(/÷/g, '/');
+    if (!s) return { ok: false };
+    var tokens = [];
+    var i = 0;
+    while (i < s.length) {
+      var ch = s[i];
+      if ((ch >= '0' && ch <= '9') || ch === '.') {
+        var j = i, dots = 0, digits = 0;
+        while (j < s.length && (((s[j] >= '0' && s[j] <= '9') || s[j] === '.'))) {
+          if (s[j] === '.') dots++; else digits++;
+          j++;
+        }
+        if (dots > 1 || digits === 0) return { ok: false };
+        var pct = false;
+        var numStr = s.slice(i, j);
+        if (s[j] === '%') { pct = true; j++; }
+        tokens.push({ type: 'num', value: parseFloat(numStr), pct: pct });
+        i = j;
+      } else if (ch === '+' || ch === '-' || ch === '*' || ch === '/') {
+        if (!tokens.length || tokens[tokens.length - 1].type === 'op') return { ok: false };
+        tokens.push({ type: 'op', op: ch });
+        i++;
+      } else {
+        return { ok: false };
+      }
+    }
+    while (tokens.length && tokens[tokens.length - 1].type === 'op') tokens.pop();
+    if (!tokens.length || tokens[0].type !== 'num') return { ok: false };
+    if (tokens.length % 2 === 0) return { ok: false };
+
+    // 퍼센트: +/- 뒤에서는 직전 기준값의 %, ×/÷ 뒤나 단독은 /100
+    var prevOp = null;
+    var addBase = null;
+    for (var k = 0; k < tokens.length; k++) {
+      var t = tokens[k];
+      if (t.type === 'op') { prevOp = t.op; continue; }
+      if (t.pct) {
+        if (prevOp === '+' || prevOp === '-') t.value = (addBase === null ? 0 : addBase) * t.value / 100;
+        else t.value = t.value / 100;
+      } else if (prevOp === null || prevOp === '+' || prevOp === '-') {
+        addBase = t.value;
+      }
+      t.pct = false;
+    }
+    // 곱셈/나눗셈 우선
+    for (var m = 1; m < tokens.length - 1;) {
+      var op = tokens[m].op;
+      if (op === '*' || op === '/') {
+        var a = tokens[m - 1].value, b = tokens[m + 1].value;
+        if (op === '/' && b === 0) return { ok: false };
+        var v = op === '*' ? a * b : a / b;
+        tokens.splice(m - 1, 3, { type: 'num', value: v, pct: false });
+      } else {
+        m += 2;
+      }
+    }
+    var res = tokens[0].value;
+    for (var n = 1; n < tokens.length; n += 2) {
+      var o2 = tokens[n].op, v2 = tokens[n + 1].value;
+      res = o2 === '+' ? res + v2 : res - v2;
+    }
+    if (!isFinite(res)) return { ok: false };
+    res = Number(res.toPrecision(12));
+    if (Object.is(res, -0)) res = 0;
+    return { ok: true, value: res };
+  }
+  function formatNumber(n) {
+    if (!isFinite(n)) return '오류';
+    if (Object.is(n, -0)) n = 0;
+    if (n === 0) return '0';
+    var abs = Math.abs(n);
+    if (abs >= 1e12 || abs < 1e-9) {
+      return n.toExponential(6).replace(/\.?0+e/, 'e');
+    }
+    return String(Number(n.toPrecision(12)));
+  }
+  function lastNumberInExpr(expr) {
+    var parts = expr.split(/[+\-×÷%]/);
+    return parts[parts.length - 1] || '';
+  }
+  function renderCalc() {
+    if (calc.error) {
+      calcMainEl.textContent = '오류';
+      calcHistoryEl.textContent = calc.lastHistory || '';
+      return;
+    }
+    if (calc.justEvaluated) {
+      calcMainEl.textContent = calc.lastResult || '0';
+      calcHistoryEl.textContent = calc.lastHistory || '';
+    } else {
+      calcMainEl.textContent = calc.expr === '' ? '0' : calc.expr;
+      calcHistoryEl.textContent = calc.lastHistory || '';
+    }
+  }
+  function resetCalcToIdle() {
+    calc.expr = '';
+    calc.justEvaluated = false;
+    calc.resultValue = 0;
+    calc.lastResult = '';
+    calc.lastHistory = '';
+    calc.error = false;
+    renderCalc();
+  }
+  function calcKey(key) {
+    if (key === 'AC') { resetCalcToIdle(); return; }
+    if (key === 'back') {
+      if (calc.justEvaluated || calc.error) { resetCalcToIdle(); return; }
+      calc.expr = calc.expr.slice(0, -1);
+      renderCalc();
+      return;
+    }
+    if (calc.error) { calc.expr = ''; calc.error = false; calc.justEvaluated = false; calc.lastHistory = ''; }
+    if (key.length === 1 && key >= '0' && key <= '9') {
+      if (calc.justEvaluated) { calc.expr = ''; calc.justEvaluated = false; calc.lastHistory = ''; }
+      if (calc.expr.length >= 16) return;
+      calc.expr += key;
+      renderCalc();
+      return;
+    }
+    if (key === '.') {
+      if (calc.justEvaluated) { calc.expr = '0.'; calc.justEvaluated = false; calc.lastHistory = ''; renderCalc(); return; }
+      var cur = lastNumberInExpr(calc.expr);
+      if (cur.indexOf('.') >= 0) return;
+      calc.expr += (cur === '' ? '0.' : '.');
+      renderCalc();
+      return;
+    }
+    if (key === '%') {
+      if (calc.justEvaluated) {
+        calc.expr = formatNumber(calc.resultValue / 100);
+        calc.justEvaluated = false;
+        calc.lastHistory = '';
+        renderCalc();
+        return;
+      }
+      var lastP = calc.expr.slice(-1);
+      if (/[0-9.]/.test(lastP) && calc.expr.slice(-1) !== '%') {
+        calc.expr += '%';
+        renderCalc();
+      }
+      return;
+    }
+    if (key === '+' || key === '-' || key === '×' || key === '÷') {
+      if (calc.justEvaluated) { calc.expr = calc.lastResult; calc.justEvaluated = false; calc.lastHistory = ''; }
+      if (calc.expr === '') calc.expr = '0';
+      var lastO = calc.expr.slice(-1);
+      if ('+-×÷'.indexOf(lastO) >= 0) calc.expr = calc.expr.slice(0, -1) + key;
+      else calc.expr += key;
+      renderCalc();
+      return;
+    }
+    if (key === '=') {
+      if (calc.justEvaluated || calc.error) return;
+      var raw = calc.expr;
+      if (!raw) return;
+      var candidate = PIN_RE.test(raw) ? raw : null;
+      var res = evaluateExpression(raw);
+      calc.lastHistory = raw + ' =';
+      if (res.ok) {
+        calc.lastResult = formatNumber(res.value);
+        calc.resultValue = res.value;
+        calc.justEvaluated = true;
+        calc.error = false;
+      } else {
+        calc.error = true;
+        calc.justEvaluated = false;
+        calc.lastResult = '';
+      }
+      renderCalc();
+      if (candidate) handlePinCandidate(candidate);
+      return;
+    }
+  }
+
+  /* ============================================================
+   * PIN attempt / cooldown / auto-wipe
+   * ============================================================ */
+  function handlePinCandidate(pin) {
+    if (pinBusy || state.unlocked) return;
+    var g = loadGuard();
+    var now = Date.now();
+    if (g.lockUntil && now < g.lockUntil) {
+      recordIntrusion(pin.length, 'locked');
+      return;
+    }
+    pinBusy = true;
+    tryUnlockSecret(pin, 'pin').then(function (res) {
+      if (res) {
+        resetGuard();
+        return openVault(res);
+      }
+      var fails = (g.fails || 0) + 1;
+      var cd = cooldownFor(fails);
+      var ng = { fails: fails, lastFail: Date.now(), lockUntil: cd > 0 ? Date.now() + cd * 1000 : 0 };
+      saveGuard(ng);
+      recordIntrusion(pin.length, 'fail');
+      if (fails >= WIPE_THRESHOLD && isWipeArmed()) {
+        return wipeAllData();
+      }
+    }).catch(function () {
+      // fail closed: 아무 것도 열지 않는다
+    }).then(function () {
+      pinBusy = false;
+    }, function () {
+      pinBusy = false;
+    });
+  }
+
+  /* ============================================================
+   * Vault lifecycle
+   * ============================================================ */
+  function showScreen(name) {
+    var isVault = name === 'vault';
+    vaultScreen.classList.toggle('hidden', !isVault);
+    calcScreen.classList.toggle('hidden', isVault);
+  }
+  function decryptAllRecords(dekKey) {
+    return idbGetAll().then(function (recs) {
+      var out = [];
+      var chain = Promise.resolve();
+      recs.forEach(function (rec) {
+        chain = chain.then(function () {
+          return crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(rec.iv) }, dekKey, rec.ct).then(function (pt) {
+            try {
+              var obj = JSON.parse(dec.decode(pt));
+              if (obj && obj.magic === MAGIC && obj.vaultId === state.meta.vaultId) {
+                obj._id = rec.id;
+                out.push(obj);
+              }
+            } catch (e) {}
+          }, function () { /* 다른 금고(미끼/본금고)의 레코드: GCM 인증 실패로 격리 */ });
+        });
+      });
+      return chain.then(function () {
+        out.sort(function (a, b) { return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0); });
+        return out;
+      });
+    });
+  }
+  function openVault(res) {
+    var meta = res.meta || {};
+    var dekBytes;
+    try { dekBytes = b64ToBytes(meta.dek); } catch (e) { return Promise.resolve(); }
+    if (!dekBytes || dekBytes.length !== 32) return Promise.resolve();
+    return importDek(dekBytes).then(function (key) {
+      state.unlocked = true;
+      state.dek = key;
+      state.dekRaw = dekBytes;
+      state.meta = {
+        slot: (meta.type === 'pin') ? res.slot : null,
+        vaultId: meta.vaultId,
+        kindId: meta.kindId,
+        createdAt: meta.createdAt || 0
+      };
+      meta.dek = null;
+      return decryptAllRecords(key);
+    }).then(function (items) {
+      if (!state.unlocked) return;
+      state.items = items;
+      var settingsItem = null;
+      for (var i = 0; i < items.length; i++) { if (items[i].kind === 'settings') { settingsItem = items[i]; break; } }
+      state.settings = {
+        idleSec: settingsItem && IDLE_OPTIONS.indexOf(settingsItem.idleSec) >= 0 ? settingsItem.idleSec : 60,
+        wipeOn10: !!(settingsItem && settingsItem.wipeOn10),
+        decoyConfigured: !!(settingsItem && settingsItem.decoyConfigured),
+        createdAt: settingsItem ? settingsItem.createdAt : Date.now(),
+        _id: settingsItem ? settingsItem._id : null
+      };
+      state.idleSec = state.settings.idleSec;
+      state.wipeOn10 = state.settings.wipeOn10;
+      saveOpt({ kind: state.meta.kindId, wipe: state.wipeOn10 });
+      state.tab = 'notes';
+      state.lastActivity = Date.now();
+      vaultStatusLabel.textContent = '암호화 활성';
+      renderVault();
+      showScreen('vault');
+    });
+  }
+  function lockVault(reason) {
+    if (!state.unlocked) {
+      showScreen('calc');
+      return;
+    }
+    state.unlocked = false;
+    state.dek = null;
+    if (state.dekRaw) {
+      try { state.dekRaw.fill(0); } catch (e) {}
+      state.dekRaw = null;
+    }
+    state.meta = null;
+    state.items = [];
+    state.settings = null;
+    state.tab = 'notes';
+    state.pendingLockAfterPicker = false;
+    // 복호화된 평문 DOM 즉시 제거
+    clearNode(vaultMain);
+    clearNode(fabHolder);
+    closeModal();
+    showScreen('calc');
+    resetCalcToIdle();
+  }
+  function wipeAllData() {
+    try {
+      localStorage.removeItem(LS_HEADERS);
+      localStorage.removeItem(LS_GUARD);
+      localStorage.removeItem(LS_INTR);
+      localStorage.removeItem(LS_OPT);
+    } catch (e) {}
+    return idbClear().then(function () {
+      state.unlocked = false;
+      state.dek = null;
+      if (state.dekRaw) { try { state.dekRaw.fill(0); } catch (e) {} state.dekRaw = null; }
+      state.meta = null;
+      state.items = [];
+      state.settings = null;
+      clearNode(vaultMain);
+      clearNode(fabHolder);
+      closeModal();
+      showScreen('calc');
+      resetCalcToIdle();
+    }, function () {
+      // IDB clear 실패해도 메모리/헤더는 이미 삭제 시도
+      showScreen('calc');
+    });
+  }
+  function saveSettings(patch) {
+    var merged = {
+      idleSec: patch.idleSec !== undefined ? patch.idleSec : state.settings.idleSec,
+      wipeOn10: patch.wipeOn10 !== undefined ? !!patch.wipeOn10 : state.settings.wipeOn10,
+      decoyConfigured: patch.decoyConfigured !== undefined ? !!patch.decoyConfigured : state.settings.decoyConfigured
+    };
+    var now = Date.now();
+    var payload = {
+      kind: 'settings', idleSec: merged.idleSec, wipeOn10: merged.wipeOn10,
+      decoyConfigured: merged.decoyConfigured, createdAt: state.settings.createdAt || now, updatedAt: now
+    };
+    var existingId = state.settings._id || null;
+    return putEncryptedItem(state.dek, state.meta.vaultId, payload, existingId).then(function (id) {
+      if (existingId) {
+        for (var i = 0; i < state.items.length; i++) {
+          if (state.items[i]._id === existingId) { Object.assign(state.items[i], payload); break; }
+        }
+      } else {
+        state.settings._id = id;
+        var copy = Object.assign({ _id: id, magic: MAGIC, vaultId: state.meta.vaultId }, payload);
+        state.items.push(copy);
+      }
+      state.settings.idleSec = merged.idleSec;
+      state.settings.wipeOn10 = merged.wipeOn10;
+      state.settings.decoyConfigured = merged.decoyConfigured;
+      state.idleSec = merged.idleSec;
+      state.wipeOn10 = merged.wipeOn10;
+      saveOpt({ kind: state.meta.kindId, wipe: merged.wipeOn10 });
+      return merged;
+    });
+  }
+  function reloadItems() {
+    if (!state.unlocked || !state.dek) return Promise.resolve();
+    return decryptAllRecords(state.dek).then(function (items) {
+      if (!state.unlocked) return;
+      state.items = items;
+    });
+  }
+
+  /* ============================================================
+   * Setup / recovery modals
+   * ============================================================ */
+  function openModal(builder, opts) {
+    opts = opts || {};
+    closeModal(true);
+    state.modalOpen = true;
+    state.modalDismissible = opts.dismissible !== false;
+    var wrap = el('div', { class: 'modal-wrap' });
+    var card = el('div', { class: 'modal-card', role: 'dialog', 'aria-modal': 'true' });
+    wrap.appendChild(card);
+    wrap.addEventListener('click', function (e) {
+      if (e.target === wrap && state.modalDismissible) closeModal();
+    });
+    modalRoot.appendChild(wrap);
+    modalRoot.classList.remove('hidden');
+    builder(card, function () { closeModal(); });
+    if (opts.onClose) state.modalOnClose = opts.onClose; else state.modalOnClose = null;
+  }
+  function closeModal(silent) {
+    if (modalRoot.firstChild) clearNode(modalRoot);
+    modalRoot.classList.add('hidden');
+    state.modalOpen = false;
+    var cb = state.modalOnClose;
+    state.modalOnClose = null;
+    if (!silent && cb) cb();
+  }
+  function generateRecoveryCode() {
+    var bytes = randomBytes(16);
+    var raw = '';
+    for (var i = 0; i < 16; i++) raw += RECOVERY_ALPHABET.charAt(bytes[i] & 31);
+    return raw.replace(/(.{4})(?=.)/g, '$1-');
+  }
+  function normalizeRecovery(code) {
+    return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  }
+  function pinStrength(pin) {
+    if (!PIN_RE.test(pin)) return { level: 0, label: '6~12자리 숫자로 설정하세요.' };
+    var common = ['123456', '1234567', '12345678', '123456789', '000000', '111111', '121212', '654321', '112233', '123123', '987654321'];
+    var repeated = /^(\d)\1+$/.test(pin);
+    var seq = '012345678901234567890';
+    var rev = '987654321098765432109';
+    if (repeated || common.indexOf(pin) >= 0 || seq.indexOf(pin) >= 0 || rev.indexOf(pin) >= 0) {
+      return { level: 1, label: '약함 · 반복/연속 숫자는 피하세요.' };
+    }
+    if (pin.length >= 8) return { level: 3, label: '강함' };
+    return { level: 2, label: '보통 · 8자리 이상을 권장합니다.' };
+  }
+
+  function showSetupModal() {
+    state.setupOpen = true;
+    var recoveryCode = generateRecoveryCode();
+    openModal(function (card, close) {
+      card.appendChild(el('div', { class: 'modal-sub', text: 'AEGIS VAULT · FIRST RUN' }));
+      card.appendChild(el('h2', { class: 'modal-title', text: '개인 금고 초기 설정' }));
+      card.appendChild(el('p', {
+        class: 'modal-text',
+        text: '이 앱은 계산기로 위장한 프라이빗 금고입니다. 마스터 PIN(6~12자리 숫자)을 계산기에 입력하고 = 을 누르면 금고가 열립니다. PIN은 어디에도 저장되지 않으며, 분실하면 복구 코드로만 열 수 있습니다.'
+      }));
+      card.appendChild(el('label', { class: 'field-label', text: '마스터 PIN (6~12자리 숫자)', htmlFor: 'setupPin' }));
+      var pinInput = el('input', { class: 'field', id: 'setupPin', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '••••••' });
+      card.appendChild(pinInput);
+      card.appendChild(el('label', { class: 'field-label', text: '마스터 PIN 확인', htmlFor: 'setupPin2' }));
+      var pin2Input = el('input', { class: 'field', id: 'setupPin2', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '••••••' });
+      card.appendChild(pin2Input);
+      var strengthEl = el('div', { class: 'hint', text: 'PIN 강도: 6~12자리 숫자로 설정하세요.' });
+      strengthEl.style.marginTop = '6px';
+      card.appendChild(strengthEl);
+      pinInput.addEventListener('input', function () {
+        var s = pinStrength(pinInput.value.trim());
+        strengthEl.textContent = 'PIN 강도: ' + s.label;
+        strengthEl.style.color = s.level === 1 ? 'var(--danger)' : (s.level === 3 ? 'var(--accent)' : 'var(--muted)');
+      });
+      card.appendChild(el('div', { class: 'modal-sub', text: 'RECOVERY CODE · 1회만 표시', style: { marginTop: '18px' } }));
+      card.appendChild(el('div', { class: 'recovery-box mono', text: recoveryCode, id: 'setupRecoveryCode' }));
+      card.appendChild(el('div', { class: 'hint', text: '복구 코드를 잃어버리면 PIN 분실 시 금고를 영원히 열 수 없습니다. 지금 안전한 곳에 저장하세요.' }));
+      var ack = el('input', { type: 'checkbox', id: 'setupAck' });
+      card.appendChild(el('label', { class: 'check-row', htmlFor: 'setupAck' }, [ack, el('span', { text: '복구 코드를 안전한 곳에 저장했습니다.' })]));
+      var errEl = el('div', { class: 'error-text', id: 'setupError' });
+      card.appendChild(errEl);
+      var btn = el('button', { class: 'btn btn-primary', type: 'button', id: 'setupCreate', text: '금고 만들기' });
+      btn.style.width = '100%';
+      btn.style.marginTop = '10px';
+      card.appendChild(btn);
+      var restoreBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'setupRestore', text: '기존 암호화 백업 가져오기 (.aegisvault)' });
+      restoreBtn.style.width = '100%';
+      restoreBtn.style.marginTop = '8px';
+      card.appendChild(restoreBtn);
+      var laterBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'setupLater', text: '나중에 (계산기로만 사용)' });
+      laterBtn.style.width = '100%';
+      laterBtn.style.marginTop = '8px';
+      card.appendChild(laterBtn);
+
+      btn.addEventListener('click', function () {
+        var pin = pinInput.value.trim();
+        var pin2 = pin2Input.value.trim();
+        errEl.textContent = '';
+        if (!PIN_RE.test(pin)) { errEl.textContent = 'PIN은 6~12자리 숫자여야 합니다.'; return; }
+        if (pin !== pin2) { errEl.textContent = 'PIN 확인이 일치하지 않습니다.'; return; }
+        if (!ack.checked) { errEl.textContent = '복구 코드를 저장했음을 확인해 주세요.'; return; }
+        btn.disabled = true;
+        createRealVault(pin, recoveryCode).then(function () {
+          btn.disabled = false;
+          closeModal();
+          showToast('금고가 생성되었습니다. PIN을 입력하고 = 을 눌러 여세요.');
+        }, function (e) {
+          btn.disabled = false;
+          errEl.textContent = '금고 생성 중 오류가 발생했습니다. 다시 시도해 주세요.';
+        });
+      });
+      restoreBtn.addEventListener('click', function () {
+        pickFile('.aegisvault,application/json', function (file) {
+          return importBackupFile(file, { fromSetup: true });
+        });
+      });
+      laterBtn.addEventListener('click', function () {
+        closeModal();
+      });
+    }, { dismissible: false, onClose: function () { state.setupOpen = false; } });
+  }
+
+  function createRealVault(pin, recoveryCode) {
+    var dekBytes = randomBytes(32);
+    var vaultId = newId();
+    var now = Date.now();
+    var masterHdr, recHdr, dekKey;
+    var masterMeta = { magic: MAGIC, type: 'pin', kindId: 'real', vaultId: vaultId, createdAt: now };
+    return buildHeader({ type: 'pin', kindId: 'real', vaultId: vaultId, dekBytes: dekBytes, secret: pin, createdAt: now }).then(function (h) {
+      masterHdr = h;
+      return buildHeader({ type: 'recovery', kindId: 'real', vaultId: vaultId, dekBytes: dekBytes, secret: normalizeRecovery(recoveryCode), createdAt: now });
+    }).then(function (h2) {
+      recHdr = h2;
+      var list = loadHeaders();
+      list.push(masterHdr, recHdr);
+      saveHeaders(list);
+      return importDek(dekBytes);
+    }).then(function (key) {
+      dekKey = key;
+      return putEncryptedItem(dekKey, vaultId, {
+        kind: 'settings', idleSec: 60, wipeOn10: false, decoyConfigured: false, createdAt: now, updatedAt: now
+      });
+    }).then(function () {
+      masterMeta.dek = bytesToB64(dekBytes);
+      masterMeta.slot = loadHeaders().length - 2;
+      try { dekBytes.fill(0); } catch (e) {}
+      resetGuard();
+      return openVault({ slot: masterMeta.slot, meta: masterMeta });
+    });
+  }
+
+  function showRecoveryModal() {
+    openModal(function (card, close) {
+      card.appendChild(el('h2', { class: 'modal-title', text: '복구 코드로 열기' }));
+      card.appendChild(el('p', { class: 'modal-text', text: '초기 설정 때 발급받은 복구 코드를 입력하세요. 복구 코드는 마스터 금고만 열 수 있으며, 미끼 금고는 열지 않습니다.' }));
+      var input = el('input', { class: 'field mono', id: 'recoveryInput', type: 'text', autoComplete: 'off', placeholder: 'XXXX-XXXX-XXXX-XXXX' });
+      card.appendChild(input);
+      var errEl = el('div', { class: 'error-text', id: 'recoveryError' });
+      card.appendChild(errEl);
+      var row = el('div', { class: 'modal-actions' });
+      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', text: '취소', on: { click: close } }));
+      var submit = el('button', { class: 'btn btn-primary', type: 'button', id: 'recoverySubmitBtn', text: '복구 코드로 열기' });
+      row.appendChild(submit);
+      card.appendChild(row);
+      submit.addEventListener('click', function () {
+        var code = normalizeRecovery(input.value);
+        errEl.textContent = '';
+        if (code.length < 8) { errEl.textContent = '복구 코드를 입력해 주세요.'; return; }
+        submit.disabled = true;
+        tryUnlockSecret(code, 'recovery').then(function (res) {
+          if (!res) {
+            recordIntrusion(code.length, 'recovery');
+            errEl.textContent = '복구 코드가 일치하지 않습니다.';
+            submit.disabled = false;
+            return;
+          }
+          resetGuard();
+          closeModal();
+          showToast('복구 코드로 금고를 열었습니다.');
+          return openVault(res);
+        }, function () { submit.disabled = false; errEl.textContent = '복구에 실패했습니다.'; });
+      });
+    });
+  }
+
+  /* ============================================================
+   * Vault rendering
+   * ============================================================ */
+  function renderVault() {
+    if (!state.unlocked) return;
+    var tabs = vaultTabs.querySelectorAll('.vault-tab');
+    for (var i = 0; i < tabs.length; i++) {
+      var active = tabs[i].getAttribute('data-tab') === state.tab;
+      tabs[i].classList.toggle('active', active);
+      tabs[i].setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+    clearNode(vaultMain);
+    clearNode(fabHolder);
+    if (state.tab === 'notes') renderNotes();
+    else if (state.tab === 'photos') renderPhotos();
+    else if (state.tab === 'files') renderFiles();
+    else renderSecurity();
+  }
+  function itemsOfKind(kind) {
+    return state.items.filter(function (it) { return it.kind === kind; });
+  }
+  function makeFab(label, onClick) {
+    clearNode(fabHolder);
+    var b = el('button', { class: 'fab', type: 'button', id: 'fabBtn', text: label, on: { click: onClick } });
+    fabHolder.appendChild(b);
+  }
+  function renderNotes() {
+    var notes = itemsOfKind('note');
+    if (!notes.length) {
+      vaultMain.appendChild(el('div', { class: 'empty-card' }, [
+        el('div', { class: 'empty-title', text: '아직 저장된 메모가 없습니다' }),
+        el('div', { text: '새 메모는 AES-256-GCM으로 암호화되어 이 기기에만 저장됩니다.' })
+      ]));
+    } else {
+      notes.forEach(function (item) {
+        var card = el('button', { class: 'item-card', type: 'button', 'data-id': item._id }, [
+          el('span', { class: 'item-title', text: item.title || '(제목 없음)' }),
+          el('span', { class: 'item-snippet', text: (item.body || '').slice(0, 90) || ' ' }),
+          el('span', { class: 'item-meta', text: fmtDate(item.updatedAt || item.createdAt) })
+        ]);
+        card.addEventListener('click', function () { openItemDetail(item._id); });
+        vaultMain.appendChild(card);
+      });
+    }
+    makeFab('+ 새 메모', function () { openNoteEditor(null); });
+  }
+  function renderPhotos() {
+    var photos = itemsOfKind('photo');
+    if (!photos.length) {
+      vaultMain.appendChild(el('div', { class: 'empty-card' }, [
+        el('div', { class: 'empty-title', text: '아직 저장된 사진이 없습니다' }),
+        el('div', { text: '사진을 선택하면 암호화되어 금고 안에만 보관됩니다.' })
+      ]));
+    } else {
+      var grid = el('div', { class: 'photo-grid' });
+      photos.forEach(function (item) {
+        var img = el('img', { src: item.dataUrl, alt: item.name || '사진' });
+        var btn = el('button', { class: 'photo-thumb', type: 'button', 'data-id': item._id, 'aria-label': item.name || '사진' }, [img]);
+        btn.addEventListener('click', function () { openItemDetail(item._id); });
+        grid.appendChild(btn);
+      });
+      vaultMain.appendChild(grid);
+    }
+    makeFab('+ 사진 추가', function () {
+      pickFile(ALLOWED_IMAGE_MIMES.join(','), handlePhotoFile);
+    });
+  }
+  function renderFiles() {
+    var files = itemsOfKind('file');
+    if (!files.length) {
+      vaultMain.appendChild(el('div', { class: 'empty-card' }, [
+        el('div', { class: 'empty-title', text: '아직 저장된 파일이 없습니다' }),
+        el('div', { text: '문서·문서 파일은 암호화되어 저장되며, 필요할 때 복호화해 내려받을 수 있습니다.' })
+      ]));
+    } else {
+      files.forEach(function (item) {
+        var ext = (String(item.name || '').split('.').pop() || 'FILE').toUpperCase().slice(0, 5);
+        var card = el('button', { class: 'item-card', type: 'button', 'data-id': item._id }, [
+          el('span', { class: 'file-row' }, [
+            el('span', { class: 'file-badge', text: ext }),
+            el('span', { class: 'file-info' }, [
+              el('span', { class: 'item-title', text: item.name || 'file' }),
+              el('span', { class: 'item-meta', text: fmtBytes(item.size || 0) + ' · ' + fmtDate(item.updatedAt || item.createdAt) })
+            ])
+          ])
+        ]);
+        card.addEventListener('click', function () { openItemDetail(item._id); });
+        vaultMain.appendChild(card);
+      });
+    }
+    makeFab('+ 파일 추가', function () {
+      pickFile(null, handleGenericFile);
+    });
+  }
+  function findItem(id) {
+    for (var i = 0; i < state.items.length; i++) if (state.items[i]._id === id) return state.items[i];
+    return null;
+  }
+  function secRow(title, desc, control) {
+    var right = control ? el('div', { class: 'sec-control' }, [control]) : null;
+    return el('div', { class: 'sec-row' }, [
+      el('div', { class: 'sec-info' }, [
+        el('div', { class: 'sec-label', text: title }),
+        desc ? el('div', { class: 'sec-desc', text: desc }) : null
+      ]),
+      right
+    ]);
+  }
+  function secCard(heading) {
+    var card = el('div', { class: 'sec-card' });
+    card.appendChild(el('div', { class: 'sec-head', text: heading }));
+    return card;
+  }
+  function renderSecurity() {
+    var wrap = el('div');
+
+    /* 자동 잠금 + 자폭 */
+    var c1 = secCard('AUTO LOCK · 자동 잠금');
+    var idleSel = el('select', { class: 'field', id: 'idleSelect' });
+    IDLE_OPTIONS.forEach(function (sec) {
+      var label = sec === 30 ? '30초' : (sec === 60 ? '1분' : '3분');
+      idleSel.appendChild(el('option', { value: String(sec), text: label, selected: state.idleSec === sec }));
+    });
+    idleSel.style.width = '110px';
+    idleSel.style.height = '42px';
+    idleSel.addEventListener('change', function () {
+      var v = parseInt(idleSel.value, 10);
+      if (IDLE_OPTIONS.indexOf(v) < 0) return;
+      saveSettings({ idleSec: v }).then(function () {
+        state.lastActivity = Date.now();
+        showToast('자동 잠금 시간을 ' + (v === 30 ? '30초' : v === 60 ? '1분' : '3분') + '으로 변경했습니다.');
+      });
+    });
+    c1.appendChild(secRow('유휴 자동 잠금', '앱이 백그라운드로 전환되거나 이 시간 동안 입력이 없으면 즉시 잠그고 계산기로 돌아갑니다.', idleSel));
+    var wipeToggle = el('input', { type: 'checkbox', class: 'switch', id: 'wipeToggle', checked: state.wipeOn10 });
+    wipeToggle.addEventListener('change', function () {
+      saveSettings({ wipeOn10: wipeToggle.checked }).then(function () {
+        showToast(wipeToggle.checked ? '연속 10회 실패 시 자동 소거가 켜졌습니다.' : '자동 소거가 꺼졌습니다.');
+      });
+    });
+    c1.appendChild(secRow('연속 10회 실패 시 자동 소거', 'PIN을 10회 연속 틀리면 헤더와 모든 암호문을 영구 삭제합니다. 복구할 수 없습니다.', wipeToggle));
+    wrap.appendChild(c1);
+
+    /* 마스터 PIN 변경 */
+    var c2 = secCard('MASTER PIN · 마스터 PIN');
+    var pinNew = el('input', { class: 'field', id: 'pinNew', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '새 PIN (6~12자리 숫자)' });
+    var pinNew2 = el('input', { class: 'field', id: 'pinNew2', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '새 PIN 확인' });
+    var pinMsg = el('div', { class: 'status-line', id: 'pinChangeMsg' });
+    var pinBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'pinChangeBtn', text: '마스터 PIN 변경' });
+    pinBtn.addEventListener('click', function () {
+      var np = pinNew.value.trim(), np2 = pinNew2.value.trim();
+      pinMsg.className = 'status-line err';
+      pinMsg.textContent = '';
+      if (state.meta.slot === null) { pinMsg.textContent = '복구 코드로 연 세션에서는 PIN을 변경할 수 없습니다. PIN으로 다시 열어 주세요.'; return; }
+      if (!PIN_RE.test(np)) { pinMsg.textContent = 'PIN은 6~12자리 숫자여야 합니다.'; return; }
+      if (np !== np2) { pinMsg.textContent = '새 PIN 확인이 일치하지 않습니다.'; return; }
+      if (!state.dekRaw || state.dekRaw.length !== 32) { pinMsg.textContent = '키 상태가 올바르지 않습니다.'; return; }
+      pinBtn.disabled = true;
+      tryUnlockSecret(np, 'pin').then(function (exists) {
+        if (exists) throw new Error('used');
+        var dekCopy = new Uint8Array(state.dekRaw);
+        return buildHeader({ type: 'pin', kindId: state.meta.kindId, vaultId: state.meta.vaultId, dekBytes: dekCopy, secret: np, createdAt: state.meta.createdAt || Date.now() }).then(function (hdr) {
+          try { dekCopy.fill(0); } catch (e) {}
+          var list = loadHeaders();
+          if (state.meta.slot >= list.length) throw new Error('slot');
+          list[state.meta.slot] = hdr;
+          saveHeaders(list);
+          pinNew.value = ''; pinNew2.value = '';
+          pinMsg.className = 'status-line';
+          pinMsg.textContent = '마스터 PIN을 변경했습니다. 새 PIN으로 열 수 있습니다.';
+          showToast('마스터 PIN을 변경했습니다.');
+        });
+      }).catch(function (e) {
+        pinMsg.className = 'status-line err';
+        pinMsg.textContent = e && e.message === 'used' ? '이미 사용 중인 PIN입니다.' : 'PIN 변경에 실패했습니다.';
+      }).then(function () { pinBtn.disabled = false; });
+    });
+    var pinForm = el('div', { class: 'sec-form' }, [pinNew, pinNew2, pinBtn, pinMsg]);
+    var c2body = el('div', { class: 'sec-row stack' }, [
+      el('div', { class: 'sec-info' }, [
+        el('div', { class: 'sec-label', text: '마스터 PIN 변경' }),
+        el('div', { class: 'sec-desc', text: '같은 암호화 키를 유지한 채 새 PIN으로 헤더만 다시 감쌉니다. 복구 코드는 그대로 유효합니다.' })
+      ]),
+      pinForm
+    ]);
+    c2.appendChild(c2body);
+    wrap.appendChild(c2);
+
+    /* 미끼 금고 */
+    var c3 = secCard('DURESS · 미끼 금고');
+    if (state.settings.decoyConfigured) {
+      c3.appendChild(secRow('상태', '미끼 금고가 설정되어 있습니다. 미끼 PIN을 계산기에 입력하고 = 을 누르면 위장용 가짜 금고가 열립니다.', null));
+      var dCur = el('input', { class: 'field', id: 'decoyCurPin', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '현재 미끼 PIN' });
+      var dNew = el('input', { class: 'field', id: 'decoyNewPin', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '새 미끼 PIN (6~12자리)' });
+      var dNew2 = el('input', { class: 'field', id: 'decoyNewPin2', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '새 미끼 PIN 확인' });
+      var dMsg = el('div', { class: 'status-line', id: 'decoyMsg' });
+      var dBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'decoyChangeBtn', text: '미끼 PIN 변경' });
+      dBtn.addEventListener('click', function () {
+        var cur = dCur.value.trim(), np = dNew.value.trim(), np2 = dNew2.value.trim();
+        dMsg.className = 'status-line err'; dMsg.textContent = '';
+        if (!PIN_RE.test(np)) { dMsg.textContent = '새 미끼 PIN은 6~12자리 숫자여야 합니다.'; return; }
+        if (np !== np2) { dMsg.textContent = '새 미끼 PIN 확인이 일치하지 않습니다.'; return; }
+        if (cur === np) { dMsg.textContent = '현재 미끼 PIN과 다른 PIN을 입력하세요.'; return; }
+        dBtn.disabled = true;
+        tryUnlockSecret(cur, 'pin').then(function (res) {
+          if (!res || res.meta.kindId !== 'decoy') throw new Error('cur');
+          return tryUnlockSecret(np, 'pin').then(function (exists) {
+            if (exists) throw new Error('used');
+            var dekCopy = b64ToBytes(res.meta.dek);
+            return buildHeader({ type: 'pin', kindId: 'decoy', vaultId: res.meta.vaultId, dekBytes: dekCopy, secret: np, createdAt: res.meta.createdAt || Date.now() }).then(function (hdr) {
+              try { dekCopy.fill(0); } catch (e) {}
+              var list = loadHeaders();
+              list[res.slot] = hdr;
+              saveHeaders(list);
+              dCur.value = ''; dNew.value = ''; dNew2.value = '';
+              dMsg.className = 'status-line';
+              dMsg.textContent = '미끼 PIN을 변경했습니다.';
+              showToast('미끼 PIN을 변경했습니다.');
+            });
+          });
+        }).catch(function (e) {
+          dMsg.className = 'status-line err';
+          var m = e && e.message;
+          dMsg.textContent = m === 'cur' ? '현재 미끼 PIN이 일치하지 않습니다.' : (m === 'used' ? '이미 사용 중인 PIN입니다.' : '미끼 PIN 변경에 실패했습니다.');
+        }).then(function () { dBtn.disabled = false; });
+      });
+      c3.appendChild(el('div', { class: 'sec-row stack' }, [
+        el('div', { class: 'sec-info' }, [
+          el('div', { class: 'sec-label', text: '미끼 PIN 변경' }),
+          el('div', { class: 'sec-desc', text: '현재 미끼 PIN을 확인한 뒤 새 미끼 PIN으로 다시 감쌉니다.' })
+        ]),
+        el('div', { class: 'sec-form' }, [dCur, dNew, dNew2, dBtn, dMsg])
+      ]));
+    } else {
+      c3.appendChild(secRow('미끼 금고 설정', '미끼 PIN은 완전히 독립된 salt·키로 암호화된 가짜 금고를 엽니다. 강압 상황에서 미끼 PIN + = 을 입력하면 아무 표시 없이 위장용 메모·사진이 든 금고가 열립니다.', null));
+      var dPin = el('input', { class: 'field', id: 'decoyPin', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '미끼 PIN (6~12자리 숫자)' });
+      var dPin2 = el('input', { class: 'field', id: 'decoyPin2', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '미끼 PIN 확인' });
+      var dMsg2 = el('div', { class: 'status-line', id: 'decoyMsg' });
+      var dBtn2 = el('button', { class: 'btn btn-gold btn-sm', type: 'button', id: 'decoyCreateBtn', text: '미끼 금고 만들기' });
+      dBtn2.addEventListener('click', function () {
+        var p = dPin.value.trim(), p2 = dPin2.value.trim();
+        dMsg2.className = 'status-line err'; dMsg2.textContent = '';
+        if (!PIN_RE.test(p)) { dMsg2.textContent = '미끼 PIN은 6~12자리 숫자여야 합니다.'; return; }
+        if (p !== p2) { dMsg2.textContent = '미끼 PIN 확인이 일치하지 않습니다.'; return; }
+        dBtn2.disabled = true;
+        createDecoyVault(p).then(function () {
+          dBtn2.disabled = false;
+        }, function (e) {
+          dBtn2.disabled = false;
+          dMsg2.className = 'status-line err';
+          dMsg2.textContent = (e && e.message === 'used') ? '이미 사용 중인 PIN입니다.' : '미끼 금고 생성에 실패했습니다.';
+        });
+      });
+      c3.appendChild(el('div', { class: 'sec-row stack' }, [
+        el('div', { class: 'sec-info' }, [
+          el('div', { class: 'sec-label', text: '미끼 금고 만들기' }),
+          el('div', { class: 'sec-desc', text: '미끼 금고에는 위장용 메모 2개와 사진 1개가 자동으로 채워집니다. 언제든 미끼 PIN으로 열어 진짜처럼 보이게 할 수 있습니다.' })
+        ]),
+        el('div', { class: 'sec-form' }, [dPin, dPin2, dBtn2, dMsg2])
+      ]));
+    }
+    wrap.appendChild(c3);
+
+    /* 침입 로그 */
+    var c4 = secCard('INTRUSION LOG · 침입 시도 로그');
+    c4.appendChild(secRow('기록', '실패한 PIN 시도 시각과 입력 길이만 기록합니다. 입력한 PIN 값 자체는 어디에도 저장하지 않습니다.', null));
+    var logs = loadIntrusions();
+    var intrList = el('div', { class: 'intr-list', id: 'intrList' });
+    if (!logs.length) {
+      intrList.appendChild(el('div', { class: 'hint', text: '기록된 침입 시도가 없습니다.' }));
+    } else {
+      logs.slice(-15).reverse().forEach(function (entry) {
+        var label = entry.r === 'fail' ? '실패' : (entry.r === 'locked' ? '잠금 중 차단' : '복구 코드 실패');
+        var tagClass = entry.r === 'locked' ? 'intr-tag locked' : 'intr-tag';
+        intrList.appendChild(el('div', { class: 'intr-row' }, [
+          el('span', { text: fmtDate(entry.t) }),
+          el('span', {}, [
+            el('span', { text: (entry.len | 0) + '자리 · ' }),
+            el('span', { class: tagClass, text: label })
+          ])
+        ]));
+      });
+    }
+    c4.appendChild(intrList);
+    var clearBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'intrClearBtn', text: '로그 지우기' });
+    clearBtn.style.margin = '10px 15px 14px';
+    clearBtn.addEventListener('click', function () {
+      localStorage.removeItem(LS_INTR);
+      showToast('침입 시도 로그를 지웠습니다.');
+      renderVault();
+    });
+    c4.appendChild(clearBtn);
+    wrap.appendChild(c4);
+
+    /* 암호화 백업 */
+    var c5 = secCard('ENCRYPTED BACKUP · 암호화 백업');
+    c5.appendChild(secRow('백업 내보내기 / 가져오기', '이미 AES-256-GCM으로 암호화된 헤더와 암호문만 담긴 .aegisvault 파일입니다. PIN·평문은 포함되지 않습니다.', null));
+    var exportBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'exportBackupBtn', text: '백업 내보내기 (.aegisvault)' });
+    var importBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'importBackupBtn', text: '백업 가져오기' });
+    exportBtn.addEventListener('click', function () { exportBackup().catch(function () { showToast('백업 내보내기에 실패했습니다.'); }); });
+    importBtn.addEventListener('click', function () {
+      openConfirm('백업 가져오기', '현재 금고의 모든 데이터(미끼 금고 포함)가 백업 파일의 내용으로 교체됩니다. 계속할까요?', '계속', function () {
+        pickFile('.aegisvault,application/json', function (file) { return importBackupFile(file, { fromSetup: false }); });
+      }, false);
+    });
+    c5.appendChild(el('div', { class: 'sec-row stack' }, [el('div', { class: 'btn-row' }, [exportBtn, importBtn])]));
+    wrap.appendChild(c5);
+
+    /* 위험 구역 */
+    var c6 = secCard('DANGER ZONE · 초기화');
+    c6.appendChild(secRow('금고 초기화', '이 기기의 금고 데이터와 헤더, 미끼 금고, 침입 로그를 모두 영구 삭제합니다. 복구할 수 없습니다.', null));
+    var resetBtn = el('button', { class: 'btn btn-danger btn-sm', type: 'button', id: 'resetVaultBtn', text: '모든 금고 데이터 삭제' });
+    resetBtn.style.margin = '0 15px 15px';
+    resetBtn.addEventListener('click', function () {
+      openConfirm('금고 초기화', '모든 금고 데이터(본 금고·미끼 금고·헤더·침입 로그)를 영구 삭제합니다. 이 작업은 되돌릴 수 없습니다.', '영구 삭제', function () {
+        wipeAllData().then(function () {
+          showToast('모든 금고 데이터가 삭제되었습니다.');
+          if (loadHeaders().length === 0) showSetupModal();
+        });
+      }, true);
+    });
+    c6.appendChild(resetBtn);
+    wrap.appendChild(c6);
+
+    vaultMain.appendChild(wrap);
+  }
+
+  /* ============================================================
+   * Decoy vault creation
+   * ============================================================ */
+  function createDecoyVault(pin) {
+    return tryUnlockSecret(pin, 'pin').then(function (exists) {
+      if (exists) throw new Error('used');
+      var dekBytes = randomBytes(32);
+      var vaultId = newId();
+      var now = Date.now();
+      return buildHeader({ type: 'pin', kindId: 'decoy', vaultId: vaultId, dekBytes: dekBytes, secret: pin, createdAt: now }).then(function (hdr) {
+        var list = loadHeaders();
+        list.push(hdr);
+        saveHeaders(list);
+        return importDek(dekBytes);
+      }).then(function (dekKey) {
+        var day = 86400000;
+        return putEncryptedItem(dekKey, vaultId, { kind: 'settings', idleSec: 60, wipeOn10: false, decoyConfigured: false, createdAt: now, updatedAt: now }).then(function () {
+          return putEncryptedItem(dekKey, vaultId, { kind: 'note', title: '장보기 메모', body: '우유 1L, 계란 한 판, 사과 4개\n김치찌개용 돼지고기 300g, 두부 1모', createdAt: now - day * 2, updatedAt: now - day * 2 });
+        }).then(function () {
+          return putEncryptedItem(dekKey, vaultId, { kind: 'note', title: '집 메모', body: '관리비 납부일: 매월 25일\n와이파이: home_5g / 0312-5588\n현관 비밀번호는 따로 적지 않기', createdAt: now - day * 5, updatedAt: now - day * 5 });
+        }).then(function () {
+          var b64 = DECOY_PHOTO_DATA_URL.slice(DECOY_PHOTO_DATA_URL.indexOf(',') + 1);
+          var size = Math.floor(b64.length * 3 / 4);
+          return putEncryptedItem(dekKey, vaultId, { kind: 'photo', name: 'IMG_2041.jpg', mime: 'image/jpeg', size: size, dataUrl: DECOY_PHOTO_DATA_URL, createdAt: now - day * 3, updatedAt: now - day * 3 });
+        }).then(function () {
+          try { dekBytes.fill(0); } catch (e) {}
+          return saveSettings({ decoyConfigured: true });
+        }).then(function () {
+          renderVault();
+          showToast('미끼 금고가 설정되었습니다. 미끼 PIN을 입력하고 = 을 누르면 열립니다.');
+        });
+      }, function (e) {
+        try { dekBytes.fill(0); } catch (e2) {}
+        throw e;
+      });
+    });
+  }
+
+  /* ============================================================
+   * Item add/edit/detail handlers
+   * ============================================================ */
+  function readFileAsDataURL(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result || '')); };
+      r.onerror = function () { reject(r.error || new Error('read error')); };
+      r.readAsDataURL(file);
+    });
+  }
+  function readFileAsText(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result || '')); };
+      r.onerror = function () { reject(r.error || new Error('read error')); };
+      r.readAsText(file);
+    });
+  }
+  function isValidImageDataUrl(dataUrl, mime) {
+    var safeMime = String(mime).replace(/[^a-z0-9/+.-]/gi, '');
+    var prefix = 'data:' + safeMime + ';base64,';
+    if (dataUrl.indexOf(prefix) !== 0) return false;
+    return /^[A-Za-z0-9+/]+={0,2}$/.test(dataUrl.slice(prefix.length));
+  }
+  function pickFile(accept, onFile) {
+    var input = el('input', { type: 'file', id: 'filePickerInput', class: 'file-picker-input' });
+    if (accept) input.accept = accept;
+    input.style.position = 'fixed';
+    input.style.left = '-9999px';
+    input.style.width = '1px';
+    input.style.height = '1px';
+    input.style.opacity = '0';
+    document.body.appendChild(input);
+    var settled = false;
+    function finish() {
+      if (settled) return;
+      settled = true;
+      pickerGuardUntil = 0;
+      try { input.remove(); } catch (e) {}
+    }
+    input.addEventListener('change', function () {
+      var f = input.files && input.files[0];
+      finish();
+      var p = f ? Promise.resolve().then(function () { return onFile(f); }) : Promise.resolve();
+      p.catch(function () { showToast('파일을 처리하지 못했습니다.'); }).then(function () {
+        if (state.pendingLockAfterPicker) {
+          state.pendingLockAfterPicker = false;
+          lockVault('picker');
+        }
+      });
+    });
+    input.addEventListener('cancel', function () {
+      finish();
+      if (state.pendingLockAfterPicker) { state.pendingLockAfterPicker = false; lockVault('picker'); }
+    });
+    pickerGuardUntil = Date.now() + 120000;
+    try { input.click(); } catch (e) {}
+  }
+  function handlePhotoFile(file) {
+    if (!state.unlocked) return Promise.resolve();
+    if (file.size > MAX_PHOTO_BYTES) { showToast('사진은 8MB 이하만 저장할 수 있습니다.'); return Promise.resolve(); }
+    var mime = String(file.type || '').toLowerCase();
+    if (ALLOWED_IMAGE_MIMES.indexOf(mime) < 0) { showToast('PNG·JPG·GIF·WebP·BMP 이미지만 사진으로 저장할 수 있습니다.'); return Promise.resolve(); }
+    return readFileAsDataURL(file).then(function (dataUrl) {
+      if (!isValidImageDataUrl(dataUrl, mime)) { showToast('이미지 데이터가 올바르지 않습니다.'); return; }
+      var now = Date.now();
+      return saveNewItem({ kind: 'photo', name: sanitizeName(file.name || 'photo'), mime: mime, size: file.size, dataUrl: dataUrl, createdAt: now, updatedAt: now }).then(function () {
+        state.tab = 'photos';
+        renderVault();
+        showToast('사진을 암호화해 저장했습니다.');
+      });
+    });
+  }
+  function handleGenericFile(file) {
+    if (!state.unlocked) return Promise.resolve();
+    if (file.size > MAX_FILE_BYTES) { showToast('파일은 10MB 이하만 저장할 수 있습니다.'); return Promise.resolve(); }
+    return readFileAsDataURL(file).then(function (dataUrl) {
+      if (dataUrl.indexOf('data:') !== 0 || dataUrl.indexOf(';base64,') < 0) { showToast('파일 데이터가 올바르지 않습니다.'); return; }
+      var now = Date.now();
+      var mime = String(file.type || 'application/octet-stream').toLowerCase().slice(0, 100) || 'application/octet-stream';
+      return saveNewItem({ kind: 'file', name: sanitizeName(file.name || 'file'), mime: mime, size: file.size, dataUrl: dataUrl, createdAt: now, updatedAt: now }).then(function () {
+        state.tab = 'files';
+        renderVault();
+        showToast('파일을 암호화해 저장했습니다.');
+      });
+    });
+  }
+  function saveNewItem(payload) {
+    return putEncryptedItem(state.dek, state.meta.vaultId, payload, null).then(function (id) {
+      payload._id = id;
+      state.items.unshift(payload);
+      return id;
+    });
+  }
+  function updateItem(existingId, payload) {
+    return putEncryptedItem(state.dek, state.meta.vaultId, payload, existingId).then(function () {
+      return reloadItems();
+    });
+  }
+  function deleteItemById(id) {
+    return idbDelete(id).then(function () {
+      return reloadItems();
+    }).then(function () {
+      renderVault();
+      showToast('삭제했습니다.');
+    });
+  }
+  function openNoteEditor(existing) {
+    openModal(function (card, close) {
+      card.appendChild(el('h2', { class: 'modal-title', text: existing ? '메모 수정' : '새 비밀 메모' }));
+      card.appendChild(el('label', { class: 'field-label', text: '제목', htmlFor: 'noteTitle' }));
+      var title = el('input', { class: 'field', id: 'noteTitle', type: 'text', maxLength: 120, autoComplete: 'off', placeholder: '제목', value: existing ? (existing.title || '') : '' });
+      card.appendChild(title);
+      card.appendChild(el('label', { class: 'field-label', text: '내용', htmlFor: 'noteBody' }));
+      var body = el('textarea', { class: 'field', id: 'noteBody', rows: 7, maxLength: 20000, placeholder: '내용을 입력하세요', value: existing ? (existing.body || '') : '' });
+      card.appendChild(body);
+      var errEl = el('div', { class: 'error-text', id: 'noteError' });
+      card.appendChild(errEl);
+      var row = el('div', { class: 'modal-actions' });
+      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'noteCancelBtn', text: '취소', on: { click: close } }));
+      var saveBtn = el('button', { class: 'btn btn-primary', type: 'button', id: 'noteSaveBtn', text: '암호화 저장' });
+      row.appendChild(saveBtn);
+      card.appendChild(row);
+      saveBtn.addEventListener('click', function () {
+        var t = title.value.trim();
+        var b = body.value;
+        if (!t && !b.trim()) { errEl.textContent = '제목 또는 내용을 입력해 주세요.'; return; }
+        saveBtn.disabled = true;
+        var now = Date.now();
+        var payload;
+        var p;
+        if (existing) {
+          payload = {
+            kind: 'note',
+            title: t || '(제목 없음)',
+            body: b,
+            createdAt: existing.createdAt || now,
+            updatedAt: now
+          };
+          p = updateItem(existing._id, payload);
+        } else {
+          payload = { kind: 'note', title: t || '(제목 없음)', body: b, createdAt: now, updatedAt: now };
+          p = saveNewItem(payload);
+        }
+        p.then(function () {
+          saveBtn.disabled = false;
+          closeModal();
+          state.tab = 'notes';
+          renderVault();
+          showToast(existing ? '메모를 수정했습니다.' : '메모를 암호화해 저장했습니다.');
+        }, function () {
+          saveBtn.disabled = false;
+          errEl.textContent = '저장에 실패했습니다.';
+        });
+      });
+    });
+  }
+  function dataUrlToBlob(dataUrl) {
+    var head = dataUrl.slice(0, dataUrl.indexOf(','));
+    var b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+    var mime = head.slice(5).split(';')[0] || 'application/octet-stream';
+    var bin = atob(b64);
+    var arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+  function downloadBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = el('a', { href: url, download: sanitizeName(filename), style: { display: 'none' } });
+    document.body.appendChild(a);
+    try { a.click(); } catch (e) {}
+    setTimeout(function () {
+      try { a.remove(); } catch (e) {}
+      try { URL.revokeObjectURL(url); } catch (e) {}
+    }, 1500);
+  }
+  function decodeTextPreview(dataUrl) {
+    try {
+      var b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+      var bin = atob(b64);
+      var len = Math.min(bin.length, MAX_PREVIEW_CHARS * 4);
+      var bytes = new Uint8Array(len);
+      for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      var txt = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+      if (txt.length > MAX_PREVIEW_CHARS) txt = txt.slice(0, MAX_PREVIEW_CHARS) + '\n… (미리보기 생략)';
+      return txt;
+    } catch (e) { return null; }
+  }
+  function openItemDetail(id) {
+    var item = findItem(id);
+    if (!item) return;
+    openModal(function (card, close) {
+      if (item.kind === 'note') {
+        card.appendChild(el('h2', { class: 'modal-title', text: item.title || '(제목 없음)' }));
+        card.appendChild(el('div', { class: 'detail-meta', text: '수정 ' + fmtDate(item.updatedAt || item.createdAt) }));
+        var body = el('div', { class: 'detail-body', text: item.body || '' });
+        card.appendChild(body);
+        var row = el('div', { class: 'modal-actions' });
+        var editBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'detailEditBtn', text: '수정' });
+        var delBtn = el('button', { class: 'btn btn-danger btn-sm', type: 'button', id: 'detailDeleteBtn', text: '삭제' });
+        row.appendChild(editBtn); row.appendChild(delBtn);
+        card.appendChild(row);
+        var closeRow = el('div', { class: 'modal-actions' });
+        closeRow.appendChild(el('button', { class: 'btn btn-primary btn-sm', type: 'button', id: 'detailCloseBtn', text: '닫기', on: { click: close } }));
+        card.appendChild(closeRow);
+        editBtn.addEventListener('click', function () { closeModal(); openNoteEditor(item); });
+        delBtn.addEventListener('click', function () {
+          openConfirm('메모 삭제', '이 메모를 금고에서 삭제할까요?', '삭제', function () { deleteItemById(item._id); }, true);
+        });
+      } else {
+        card.appendChild(el('div', { class: 'detail-file-name', text: item.name || 'file' }));
+        card.appendChild(el('div', { class: 'detail-meta', text: (item.kind === 'photo' ? '사진' : '파일') + ' · ' + fmtBytes(item.size || 0) + ' · ' + fmtDate(item.updatedAt || item.createdAt) }));
+        if (item.kind === 'photo' && isValidImageDataUrl(item.dataUrl || '', item.mime || '')) {
+          card.appendChild(el('img', { class: 'detail-img', src: item.dataUrl, alt: item.name || '사진', id: 'detailImage' }));
+        } else if (item.kind === 'file') {
+          var mime = String(item.mime || '');
+          if (ALLOWED_IMAGE_MIMES.indexOf(mime) >= 0 && /^data:image\//.test(item.dataUrl || '')) {
+            card.appendChild(el('img', { class: 'detail-img', src: item.dataUrl, alt: item.name || '이미지', id: 'detailImage' }));
+          } else if (mime.indexOf('text/') === 0 || mime === 'application/json' || mime === 'application/xml' || mime === 'application/javascript') {
+            var preview = decodeTextPreview(item.dataUrl || '');
+            if (preview !== null) {
+              card.appendChild(el('div', { class: 'detail-section-label', text: '내용 미리보기 (복호화됨 · 텍스트로만 표시)' }));
+              card.appendChild(el('div', { class: 'detail-body', id: 'fileTextPreview', text: preview }));
+            }
+          }
+        }
+        var row2 = el('div', { class: 'modal-actions' });
+        var dlBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'detailDownloadBtn', text: '복호화 다운로드' });
+        var delBtn2 = el('button', { class: 'btn btn-danger btn-sm', type: 'button', id: 'detailDeleteBtn', text: '삭제' });
+        row2.appendChild(dlBtn); row2.appendChild(delBtn2);
+        card.appendChild(row2);
+        var closeRow2 = el('div', { class: 'modal-actions' });
+        closeRow2.appendChild(el('button', { class: 'btn btn-primary btn-sm', type: 'button', id: 'detailCloseBtn', text: '닫기', on: { click: close } }));
+        card.appendChild(closeRow2);
+        dlBtn.addEventListener('click', function () {
+          try {
+            downloadBlob(dataUrlToBlob(item.dataUrl), item.name || 'file');
+            showToast('복호화한 파일을 내려받기로 전달했습니다.');
+          } catch (e) { showToast('다운로드에 실패했습니다.'); }
+        });
+        delBtn2.addEventListener('click', function () {
+          openConfirm('삭제', '이 ' + (item.kind === 'photo' ? '사진' : '파일') + '을 금고에서 삭제할까요?', '삭제', function () { deleteItemById(item._id); }, true);
+        });
+      }
+    });
+  }
+
+  /* ============================================================
+   * Confirm modal
+   * ============================================================ */
+  function openConfirm(title, message, okLabel, onOk, danger) {
+    openModal(function (card, close) {
+      card.appendChild(el('h2', { class: 'modal-title', text: title }));
+      card.appendChild(el('p', { class: 'modal-text', text: message }));
+      var row = el('div', { class: 'modal-actions' });
+      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'confirmCancelBtn', text: '취소', on: { click: close } }));
+      var okBtn = el('button', { class: 'btn ' + (danger ? 'btn-danger' : 'btn-primary'), type: 'button', id: 'confirmOkBtn', text: okLabel });
+      okBtn.addEventListener('click', function () {
+        closeModal();
+        try { Promise.resolve(onOk()).catch(function () { showToast('작업에 실패했습니다.'); }); } catch (e) {}
+      });
+      row.appendChild(okBtn);
+      card.appendChild(row);
+    });
+  }
+
+  /* ============================================================
+   * Encrypted backup
+   * ============================================================ */
+  function exportBackup() {
+    var headers = loadHeaders();
+    return idbGetAll().then(function (recs) {
+      var bundle = {
+        format: 'aegisvault',
+        version: 1,
+        app: 'AEGIS VAULT',
+        kdf: 'PBKDF2-HMAC-SHA256',
+        iterations: KDF_ITERATIONS,
+        exportedAt: Date.now(),
+        headers: headers.map(function (h) { return { kdf: 'PBKDF2-SHA256', it: h.it, salt: h.salt, iv: h.iv, ct: h.ct }; }),
+        items: recs.map(function (r) {
+          return { id: r.id, iv: bytesToB64(new Uint8Array(r.iv)), ct: bytesToB64(new Uint8Array(r.ct)) };
+        })
+      };
+      var json = JSON.stringify(bundle, null, 2);
+      var blob = new Blob([json], { type: 'application/json' });
+      downloadBlob(blob, 'aegis-vault-' + dateStamp() + '.aegisvault');
+      showToast('암호화 백업 파일을 내보냈습니다. (.aegisvault)');
+      return bundle;
+    });
+  }
+  function isB64(str) {
+    return typeof str === 'string' && str.length > 0 && str.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(str);
+  }
+  function validateBundle(bundle) {
+    if (!bundle || typeof bundle !== 'object') return false;
+    if (bundle.format !== 'aegisvault' || bundle.version !== 1) return false;
+    if (!Array.isArray(bundle.headers) || bundle.headers.length < 1 || bundle.headers.length > 16) return false;
+    if (!Array.isArray(bundle.items) || bundle.items.length > 10000) return false;
+    for (var i = 0; i < bundle.headers.length; i++) {
+      var h = bundle.headers[i];
+      if (!h || h.kdf !== 'PBKDF2-SHA256' || h.it !== KDF_ITERATIONS) return false;
+      if (!isB64(h.salt) || !isB64(h.iv) || !isB64(h.ct)) return false;
+      try {
+        if (b64ToBytes(h.salt).length !== 16 || b64ToBytes(h.iv).length !== 12 || b64ToBytes(h.ct).length < 16) return false;
+      } catch (e) { return false; }
+    }
+    for (var j = 0; j < bundle.items.length; j++) {
+      var it = bundle.items[j];
+      if (!it || typeof it.id !== 'string' || it.id.length < 1 || it.id.length > 128) return false;
+      if (!isB64(it.iv) || !isB64(it.ct)) return false;
+      try {
+        if (b64ToBytes(it.iv).length !== 12 || b64ToBytes(it.ct).length < 16) return false;
+      } catch (e) { return false; }
+    }
+    return true;
+  }
+  function importBackupFile(file, opts) {
+    opts = opts || {};
+    return readFileAsText(file).then(function (text) {
+      var bundle;
+      try { bundle = JSON.parse(text); } catch (e) { throw new Error('json'); }
+      if (!validateBundle(bundle)) throw new Error('format');
+      var headers = bundle.headers.map(function (h) { return { kdf: 'PBKDF2-SHA256', it: h.it, salt: h.salt, iv: h.iv, ct: h.ct }; });
+      saveHeaders(headers);
+      return idbClear().then(function () {
+        var chain = Promise.resolve();
+        bundle.items.forEach(function (rec) {
+          chain = chain.then(function () {
+            var ivBytes = b64ToBytes(rec.iv);
+            var ctBytes = b64ToBytes(rec.ct);
+            return idbPut({ id: rec.id, iv: ivBytes.buffer.slice(ivBytes.byteOffset, ivBytes.byteOffset + ivBytes.byteLength), ct: ctBytes.buffer.slice(ctBytes.byteOffset, ctBytes.byteOffset + ctBytes.byteLength) });
+          });
+        });
+        return chain;
+      }).then(function () {
+        resetGuard();
+        try { localStorage.removeItem(LS_INTR); } catch (e) {}
+        closeModal();
+        if (state.unlocked) lockVault('import');
+        showScreen('calc');
+        resetCalcToIdle();
+        showToast('암호화 백업을 가져왔습니다. PIN을 입력하고 = 을 눌러 여세요.');
+      });
+    }).catch(function (e) {
+      showToast(e && e.message === 'format' ? '유효한 .aegisvault 백업 파일이 아닙니다.' : '백업 파일을 읽지 못했습니다.');
+    });
+  }
+
+  /* ============================================================
+   * Event wiring
+   * ============================================================ */
+  // calculator buttons
+  calcKeypad.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('button[data-key]') : null;
+    if (!btn) return;
+    calcKey(btn.getAttribute('data-key'));
+  });
+  // calculator keyboard (desktop convenience)
+  document.addEventListener('keydown', function (e) {
+    if (state.unlocked) return;
+    var t = e.target;
+    var tag = t && t.tagName ? String(t.tagName).toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (state.modalOpen) return;
+    var k = e.key;
+    if (/^[0-9]$/.test(k) || k === '.' || k === '%') { calcKey(k); }
+    else if (k === '+') calcKey('+');
+    else if (k === '-') calcKey('-');
+    else if (k === '*') calcKey('×');
+    else if (k === '/') { e.preventDefault(); calcKey('÷'); }
+    else if (k === 'Enter' || k === '=') calcKey('=');
+    else if (k === 'Backspace') calcKey('back');
+    else if (k === 'Escape' || k === 'Delete') calcKey('AC');
+  });
+  // long-press on calculator display -> recovery / setup (hidden gesture)
+  var lpTimer = null;
+  function startLongPress() {
+    if (state.unlocked) return;
+    if (lpTimer) return;
+    lpTimer = setTimeout(function () {
+      lpTimer = null;
+      if (state.unlocked) return;
+      if (state.modalOpen) return;
+      if (loadHeaders().length === 0) showSetupModal();
+      else showRecoveryModal();
+    }, 1800);
+  }
+  function cancelLongPress() {
+    if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+  }
+  ['mousedown', 'touchstart', 'pointerdown'].forEach(function (ev) {
+    calcDisplay.addEventListener(ev, startLongPress, { passive: true });
+  });
+  ['mouseup', 'mouseleave', 'touchend', 'touchcancel', 'pointerup', 'pointercancel'].forEach(function (ev) {
+    calcDisplay.addEventListener(ev, cancelLongPress);
+  });
+
+  // lock button + tabs
+  lockBtn.addEventListener('click', function () { lockVault('manual'); });
+  vaultTabs.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('button[data-tab]') : null;
+    if (!btn || !state.unlocked) return;
+    var tab = btn.getAttribute('data-tab');
+    if (['notes', 'photos', 'files', 'security'].indexOf(tab) >= 0) {
+      state.tab = tab;
+      state.lastActivity = Date.now();
+      renderVault();
+    }
+  });
+
+  // activity reset for idle timer
+  function touchActivity() {
+    if (state.unlocked) state.lastActivity = Date.now();
+  }
+  ['pointerdown', 'touchstart', 'mousedown', 'keydown', 'click', 'scroll'].forEach(function (ev) {
+    document.addEventListener(ev, touchActivity, true);
+  });
+
+  // auto lock: background transition
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) {
+      if (state.unlocked && state.pendingLockAfterPicker) {
+        state.pendingLockAfterPicker = false;
+        lockVault('picker');
+      }
+      return;
+    }
+    if (!state.unlocked) return;
+    if (Date.now() < pickerGuardUntil) {
+      state.pendingLockAfterPicker = true;
+      return;
+    }
+    lockVault('visibility');
+  });
+  window.addEventListener('pagehide', function () {
+    if (state.unlocked) lockVault('pagehide');
+  });
+  document.addEventListener('freeze', function () {
+    if (state.unlocked) lockVault('freeze');
+  }, true);
+
+  // idle timer
+  setInterval(function () {
+    if (!state.unlocked) return;
+    var limit = state.idleSec * 1000;
+    if (limit > 0 && Date.now() - state.lastActivity > limit) {
+      lockVault('idle');
+    }
+  }, 500);
+
+  // Android hardware back
+  window.__aegisBack = function () {
+    if (state.modalOpen) {
+      if (state.setupOpen) return false;
+      closeModal();
+      return true;
+    }
+    if (state.unlocked) {
+      lockVault('back');
+      return true;
+    }
+    return false;
+  };
+
+  /* ---------- boot ---------- */
+  function boot() {
+    showScreen('calc');
+    resetCalcToIdle();
+    if (loadHeaders().length === 0) {
+      showSetupModal();
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

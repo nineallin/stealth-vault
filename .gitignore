@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Build outputs / caches
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+.gradle/
+*.iml
+.idea/
+
+# Local machine configuration
+android/local.properties
+
+# Lockfile (excluded per project convention)
+package-lock.json
+
+# OS files
+.DS_Store
+Thumbs.db
