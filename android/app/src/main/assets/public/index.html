@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0F1115">
-<meta name="app-version" content="1.0.1">
+<meta name="app-version" content="1.0.2">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src 'none'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <title>계산기</title>
 <style>
@@ -43,44 +43,56 @@ button { cursor: pointer; }
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .hidden { display: none !important; }
 
-/* ============ Calculator disguise ============ */
-.calc-screen {
-  background: linear-gradient(180deg, #101318 0%, #0c0e13 100%);
+/* ============ Phone lock screen (pattern setup / unlock) ============ */
+.lock-screen {
+  background: radial-gradient(120% 70% at 50% 0%, #16223a 0%, #0b0e14 55%, #07090d 100%);
   padding-top: var(--safe-top);
-  user-select: none;
-  -webkit-user-select: none;
+  user-select: none; -webkit-user-select: none;
 }
-.calc-inner { width: 100%; max-width: 480px; margin: 0 auto; flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.calc-display {
-  flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end;
-  padding: 24px 24px 14px; min-height: 140px; overflow: hidden;
+.lock-inner { width: 100%; max-width: 480px; margin: 0 auto; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.phone-top { padding: 36px 20px 4px; text-align: center; }
+.clock {
+  font-size: clamp(48px, 14vw, 70px); font-weight: 250; letter-spacing: 1px; line-height: 1.05;
+  color: #f4f7fc; font-variant-numeric: tabular-nums;
 }
-.calc-history {
-  min-height: 26px; font-size: 20px; color: #7d8697; font-weight: 300;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
-  margin-bottom: 6px;
+.date-line { margin-top: 6px; font-size: 13px; color: var(--muted); letter-spacing: .3px; }
+.lock-body {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; padding: 10px 16px calc(28px + var(--safe-bottom)); overflow-y: auto;
 }
-.calc-main {
-  font-size: clamp(46px, 15vw, 82px); font-weight: 250; letter-spacing: -1px; line-height: 1.1;
-  color: #f7f8fa; white-space: nowrap; overflow: hidden; max-width: 100%; text-overflow: clip;
-  font-variant-numeric: tabular-nums;
+.lock-icon { color: var(--accent); display: flex; align-items: center; justify-content: center; }
+.lock-icon svg { display: block; }
+.lock-title { font-size: 17px; font-weight: 700; color: #f1f5fb; text-align: center; letter-spacing: -.1px; word-break: keep-all; }
+.lock-status { min-height: 20px; font-size: 13px; color: var(--muted); text-align: center; line-height: 1.5; max-width: 340px; word-break: keep-all; }
+.lock-status.err { color: var(--danger); }
+.lock-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; min-height: 44px; }
+.pattern-pane { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+.pattern-wrap { width: min(76vw, 300px); max-width: 300px; aspect-ratio: 1 / 1; }
+.pattern-canvas { width: 100%; height: 100%; display: block; touch-action: none; border-radius: 26px; background: rgba(19, 26, 39, .55); border: 1px solid var(--line-soft); }
+.pattern-canvas.disabled { opacity: .4; }
+.pattern-setup { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.pattern-setup .pattern-canvas { width: min(66vw, 240px); height: auto; aspect-ratio: 1 / 1; max-width: 240px; }
+.pin-pane { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+.pin-display { min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.pin-placeholder { color: var(--dim); font-size: 13px; letter-spacing: .5px; }
+.pin-dot { color: var(--accent); font-size: 15px; line-height: 1; }
+.pin-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: min(80vw, 300px); }
+.pin-key { height: 62px; border-radius: 18px; border: 1px solid var(--line-soft); background: var(--panel); color: #f4f7fc; font-size: 24px; font-weight: 500; transition: transform .08s ease, filter .12s ease; touch-action: manipulation; }
+.pin-key:active { transform: scale(.96); filter: brightness(1.25); }
+.pin-key.fn { font-size: 16px; font-weight: 700; color: var(--muted); }
+.pin-key.ok { background: linear-gradient(135deg, #4ade80 0%, #10b981 100%); color: var(--accent-ink); font-size: 16px; font-weight: 800; border: none; }
+
+/* ============ Recovery code reveal ============ */
+.reveal-card {
+  width: 100%; max-width: 420px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 22px; padding: 22px 20px; box-shadow: 0 24px 60px rgba(0,0,0,.45);
 }
-.calc-keypad {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px;
-  padding: 10px 16px calc(20px + var(--safe-bottom));
-}
-.calc-key {
-  aspect-ratio: 1 / 1; border: none; border-radius: 999px;
-  background: #232833; color: #f4f5f7; font-size: clamp(22px, 6.4vw, 30px); font-weight: 400;
-  display: flex; align-items: center; justify-content: center;
-  transition: transform .08s ease, filter .12s ease;
-  touch-action: manipulation;
-}
-.calc-key:active { transform: scale(.96); filter: brightness(1.25); }
-.calc-key.fn { background: #3a4150; color: #f4f5f7; font-size: clamp(18px, 5vw, 24px); }
-.calc-key.op { background: #f59e0b; color: #15110a; font-weight: 500; }
-.calc-key.zero { grid-column: span 2; aspect-ratio: auto; border-radius: 999px; justify-content: center; }
-.calc-key.back { font-size: clamp(20px, 5.4vw, 26px); }
+.reveal-badge { font-size: 11px; font-weight: 800; letter-spacing: 1.4px; color: var(--gold); }
+.reveal-title { margin: 8px 0 6px; font-size: 20px; font-weight: 800; color: #f5f8fd; letter-spacing: -.2px; }
+.reveal-text { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.65; word-break: keep-all; }
+.reveal-card .recovery-box { margin: 14px 0 10px; }
+.reveal-card .btn { width: 100%; }
+.reveal-card .check-row { margin: 12px 0 14px; }
 
 /* ============ Vault ============ */
 .vault-screen {
@@ -165,7 +177,7 @@ button { cursor: pointer; }
 .sec-row:first-of-type { border-top: none; }
 .sec-row.stack { flex-direction: column; align-items: stretch; }
 .sec-label { font-size: 14.5px; font-weight: 600; color: #eff3fa; }
-.sec-desc { font-size: 12px; color: var(--muted); line-height: 1.55; margin-top: 4px; }
+.sec-desc { font-size: 12px; color: var(--muted); line-height: 1.55; margin-top: 4px; word-break: keep-all; }
 .sec-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn-row .btn { flex: 1; }
@@ -196,7 +208,6 @@ select.field { padding-right: 34px; }
 .btn:active { transform: scale(.98); }
 .btn:disabled { opacity: .55; }
 .btn-primary { background: linear-gradient(135deg, #4ade80 0%, #10b981 100%); color: var(--accent-ink); }
-.btn-gold { background: linear-gradient(135deg, #f3d9a4 0%, #d9a94e 100%); color: #2a1d05; }
 .btn-ghost { background: transparent; border-color: var(--line); color: var(--text); }
 .btn-danger { background: rgba(248,113,113,.13); border-color: rgba(248,113,113,.4); color: var(--danger-ink); }
 .btn-sm { min-height: 40px; font-size: 13px; padding: 0 13px; border-radius: 10px; }
@@ -217,7 +228,7 @@ select.field { padding-right: 34px; }
 }
 .modal-title { margin: 0 0 8px; font-size: 19px; font-weight: 800; letter-spacing: -.2px; color: #f5f8fd; }
 .modal-sub { margin: 0 0 12px; font-size: 12px; color: var(--gold); letter-spacing: 1.6px; font-weight: 700; }
-.modal-text { margin: 0 0 12px; font-size: 13.5px; color: var(--muted); line-height: 1.65; }
+.modal-text { margin: 0 0 12px; font-size: 13.5px; color: var(--muted); line-height: 1.65; word-break: keep-all; }
 .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
 .modal-actions .btn { flex: 1; }
 .recovery-box {
@@ -237,37 +248,6 @@ select.field { padding-right: 34px; }
 .detail-meta { font-size: 12px; color: var(--dim); }
 .detail-section-label { font-size: 12px; font-weight: 700; color: var(--gold); margin: 14px 0 2px; letter-spacing: .5px; }
 
-
-/* ============ Lock screen (3x3 pattern / PIN) ============ */
-.lock-screen {
-  background: radial-gradient(120% 60% at 50% 0%, #121b2c 0%, #0b0e14 55%, #090b10 100%);
-  padding-top: var(--safe-top); z-index: 40;
-  user-select: none; -webkit-user-select: none;
-}
-.lock-inner { width: 100%; max-width: 480px; margin: 0 auto; flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.lock-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 10px; }
-.lock-body { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 6px 16px calc(26px + var(--safe-bottom)); overflow-y: auto; }
-.pattern-pane, .pin-pane { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
-.pattern-wrap { width: min(78vw, 300px); max-width: 300px; aspect-ratio: 1 / 1; }
-.pattern-canvas { width: 100%; height: 100%; display: block; touch-action: none; border-radius: 24px; background: rgba(19, 26, 39, .55); border: 1px solid var(--line-soft); }
-.pattern-canvas.disabled { opacity: .45; }
-.pattern-setup { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
-.pattern-setup .pattern-canvas { width: min(66vw, 240px); height: auto; aspect-ratio: 1 / 1; max-width: 240px; }
-.lock-opt { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-.lock-opt .switch { width: 20px; height: 20px; margin: 4px; transform: scale(1.05); }
-.lock-opt-sub { color: var(--dim); font-size: 12px; }
-.lock-status { min-height: 20px; font-size: 13px; color: var(--accent); text-align: center; line-height: 1.5; max-width: 340px; word-break: keep-all; }
-.lock-status.err { color: var(--danger); }
-.lock-actions { display: flex; gap: 8px; justify-content: center; min-height: 44px; }
-.pin-display { min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px; }
-.pin-placeholder { color: var(--dim); font-size: 13px; letter-spacing: .5px; }
-.pin-dot { color: var(--accent); font-size: 15px; line-height: 1; }
-.pin-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: min(80vw, 300px); }
-.pin-key { height: 62px; border-radius: 18px; border: 1px solid var(--line-soft); background: var(--panel); color: #f4f7fc; font-size: 24px; font-weight: 500; transition: transform .08s ease, filter .12s ease; touch-action: manipulation; }
-.pin-key:active { transform: scale(.96); filter: brightness(1.25); }
-.pin-key.fn { font-size: 16px; font-weight: 700; color: var(--muted); }
-.pin-key.ok { background: linear-gradient(135deg, #4ade80 0%, #10b981 100%); color: var(--accent-ink); font-size: 16px; font-weight: 800; border: none; }
-
 /* toast */
 .toast {
   position: fixed; left: 50%; top: calc(16px + var(--safe-top)); transform: translate(-50%, -16px);
@@ -280,93 +260,52 @@ select.field { padding-right: 34px; }
 
 @media (min-width: 620px) {
   .modal-root { align-items: center; }
-  .calc-keypad { gap: 13px; }
 }
 </style>
 </head>
 <body>
 <div id="app">
-  <!-- 계산기 위장 화면 -->
-  <section id="calcScreen" class="screen calc-screen" aria-label="계산기">
-    <div class="calc-inner">
-      <div id="calcDisplay" class="calc-display" aria-live="polite">
-        <div id="calcHistory" class="calc-history"></div>
-        <div id="calcMain" class="calc-main">0</div>
+  <!-- 최초 실행: 휴대폰 잠금화면 스타일 3×3 패턴 설정 -->
+  <section id="setupScreen" class="screen lock-screen" aria-label="잠금 해제 패턴 설정">
+    <div class="lock-inner">
+      <div class="phone-top">
+        <div id="setupClock" class="clock">--:--</div>
+        <div id="setupDate" class="date-line"></div>
       </div>
-      <div class="calc-keypad" id="calcKeypad">
-        <button class="calc-key fn" type="button" data-key="AC">AC</button>
-        <button class="calc-key fn back" type="button" data-key="back" aria-label="지우기">⌫</button>
-        <button class="calc-key fn" type="button" data-key="%">%</button>
-        <button class="calc-key op" type="button" data-key="÷">÷</button>
-
-        <button class="calc-key" type="button" data-key="7">7</button>
-        <button class="calc-key" type="button" data-key="8">8</button>
-        <button class="calc-key" type="button" data-key="9">9</button>
-        <button class="calc-key op" type="button" data-key="×">×</button>
-
-        <button class="calc-key" type="button" data-key="4">4</button>
-        <button class="calc-key" type="button" data-key="5">5</button>
-        <button class="calc-key" type="button" data-key="6">6</button>
-        <button class="calc-key op" type="button" data-key="-">−</button>
-
-        <button class="calc-key" type="button" data-key="1">1</button>
-        <button class="calc-key" type="button" data-key="2">2</button>
-        <button class="calc-key" type="button" data-key="3">3</button>
-        <button class="calc-key op" type="button" data-key="+">+</button>
-
-        <button class="calc-key zero" type="button" data-key="0">0</button>
-        <button class="calc-key" type="button" data-key=".">.</button>
-        <button class="calc-key op" type="button" data-key="=">=</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- 금고 화면 (잠금 상태에서는 완전히 비워짐) -->
-  <section id="vaultScreen" class="screen vault-screen hidden" aria-label="AEGIS VAULT">
-    <div class="vault-inner">
-      <header class="vault-header">
-        <div class="brand">
-          <div class="brand-mark">A</div>
-          <div>
-            <div class="brand-name">AEGIS VAULT</div>
-            <div class="brand-sub">가칭 · Zero-Knowledge Vault v1.0.1 · <span id="vaultStatusLabel">암호화 활성</span></div>
+      <div class="lock-body">
+        <div class="lock-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"></path></svg>
+        </div>
+        <div id="setupTitle" class="lock-title">잠금 해제 패턴을 그려 주세요</div>
+        <div id="patternPane" class="pattern-pane">
+          <div id="setupMsg" class="lock-status" role="status" aria-live="polite">4개 이상의 점을 연결하세요.</div>
+          <div class="pattern-wrap">
+            <canvas id="setupPad" class="pattern-canvas" width="300" height="300" aria-label="3×3 패턴 설정 패드"></canvas>
           </div>
         </div>
-        <button id="lockBtn" class="btn-lock" type="button" aria-label="잠그기">잠그기</button>
-      </header>
-      <nav class="vault-tabs" id="vaultTabs" role="tablist" aria-label="금고 구역">
-        <button class="vault-tab active" type="button" role="tab" data-tab="notes">메모</button>
-        <button class="vault-tab" type="button" role="tab" data-tab="photos">사진</button>
-        <button class="vault-tab" type="button" role="tab" data-tab="files">파일</button>
-        <button class="vault-tab" type="button" role="tab" data-tab="security">보안</button>
-      </nav>
-      <main class="vault-main" id="vaultMain"></main>
-      <div class="fab-holder" id="fabHolder"></div>
+        <div class="lock-actions">
+          <button id="setupRestoreBtn" class="btn btn-ghost btn-sm" type="button">기존 암호화 백업 가져오기</button>
+        </div>
+      </div>
     </div>
   </section>
 
-  <!-- 잠금 화면: 3×3 패턴 / 마스터 PIN -->
+  <!-- 이후 실행: 휴대폰 잠금화면 스타일 3×3 패턴 해제 -->
   <section id="lockScreen" class="screen lock-screen hidden" aria-label="잠금 해제">
     <div class="lock-inner">
-      <header class="lock-header">
-        <div class="brand">
-          <div class="brand-mark">A</div>
-          <div>
-            <div class="brand-name">AEGIS VAULT</div>
-            <div class="brand-sub" id="lockSub">3×3 패턴으로 잠금 해제</div>
-          </div>
-        </div>
-        <button id="lockCloseBtn" class="btn-lock" type="button" aria-label="계산기로 돌아가기">계산기</button>
-      </header>
+      <div class="phone-top">
+        <div id="lockClock" class="clock">--:--</div>
+        <div id="lockDate" class="date-line"></div>
+      </div>
       <div class="lock-body">
-        <div id="patternPane" class="pattern-pane">
+        <div class="lock-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"></path></svg>
+        </div>
+        <div id="lockTitle" class="lock-title">패턴으로 잠금 해제</div>
+        <div class="pattern-pane" id="lockPatternPane">
           <div class="pattern-wrap">
             <canvas id="patternPad" class="pattern-canvas" width="300" height="300" aria-label="3×3 패턴 패드"></canvas>
           </div>
-          <label class="lock-opt" for="hideLineToggle">
-            <input type="checkbox" id="hideLineToggle" class="switch">
-            <span>패턴 숨기기 <span class="lock-opt-sub">(선 안 보이기)</span></span>
-          </label>
         </div>
         <div id="pinPane" class="pin-pane hidden">
           <div class="pin-display" id="pinDots"></div>
@@ -387,9 +326,53 @@ select.field { padding-right: 34px; }
         </div>
         <div id="lockStatus" class="lock-status" role="status" aria-live="polite"></div>
         <div class="lock-actions">
-          <button id="lockModeToggle" class="btn btn-ghost btn-sm" type="button">비밀번호로 풀기</button>
+          <button id="forgotBtn" class="btn btn-ghost btn-sm" type="button">패턴을 잊으셨나요?</button>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- 복구 코드 1회 표시 (금고 생성 직후) -->
+  <section id="revealScreen" class="screen lock-screen hidden" aria-label="복구 코드">
+    <div class="lock-inner">
+      <div class="lock-body">
+        <div class="reveal-card">
+          <div class="reveal-badge">RECOVERY CODE · 1회만 표시</div>
+          <h2 class="reveal-title">복구 코드가 발급되었습니다</h2>
+          <p class="reveal-text">패턴을 잊었거나 5회 연속 틀려 잠겼을 때 이 복구 코드로 금고를 열 수 있습니다. 복구 코드는 지금 이 화면에서 한 번만 표시되고 어디에도 저장되지 않으니 안전한 곳에 적어 두세요.</p>
+          <div id="recoveryRevealCode" class="recovery-box mono"></div>
+          <button id="recoveryCopyBtn" class="btn btn-ghost btn-sm" type="button">복구 코드 복사</button>
+          <label class="check-row" for="recoveryAck">
+            <input type="checkbox" id="recoveryAck">
+            <span>복구 코드를 안전한 곳에 저장했습니다.</span>
+          </label>
+          <button id="recoveryStartBtn" class="btn btn-primary" type="button" disabled>금고 시작하기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 금고 화면 -->
+  <section id="vaultScreen" class="screen vault-screen hidden" aria-label="AEGIS VAULT">
+    <div class="vault-inner">
+      <header class="vault-header">
+        <div class="brand">
+          <div class="brand-mark">A</div>
+          <div>
+            <div class="brand-name">AEGIS VAULT</div>
+            <div class="brand-sub">가칭 · Zero-Knowledge Vault v1.0.2 · <span id="vaultStatusLabel">암호화 활성</span></div>
+          </div>
+        </div>
+        <button id="lockBtn" class="btn-lock" type="button" aria-label="잠그기">잠그기</button>
+      </header>
+      <nav class="vault-tabs" id="vaultTabs" role="tablist" aria-label="금고 구역">
+        <button class="vault-tab active" type="button" role="tab" data-tab="notes">메모</button>
+        <button class="vault-tab" type="button" role="tab" data-tab="photos">사진</button>
+        <button class="vault-tab" type="button" role="tab" data-tab="files">파일</button>
+        <button class="vault-tab" type="button" role="tab" data-tab="security">보안</button>
+      </nav>
+      <main class="vault-main" id="vaultMain"></main>
+      <div class="fab-holder" id="fabHolder"></div>
     </div>
   </section>
 </div>
@@ -401,10 +384,12 @@ select.field { padding-right: 34px; }
   'use strict';
 
   /* ============================================================
-   * AEGIS VAULT (가칭) — 계산기 위장 Zero-Knowledge 금고
+   * AEGIS VAULT (가칭) v1.0.2 — Zero-Knowledge 금고
+   *  - 첫 화면: 휴대폰 잠금화면 스타일 3×3 패턴 설정 / 해제
    *  - PBKDF2-HMAC-SHA256 (310,000회, 16바이트 랜덤 salt)
    *  - AES-256-GCM (헤더·모든 아이템 개별 12바이트 랜덤 IV)
-   *  - 평문 PIN·메모·사진·파일명은 어떤 저장소에도 기록하지 않음
+   *  - 랜덤 256-bit DEK를 패턴 KEK·복구 코드 KEK가 각각 래핑
+   *  - 패턴 원문·해시, 복구 코드, 평문은 어떤 저장소에도 기록하지 않음
    *  - 외부 네트워크·CDN 의존성 0건, DOM API(textContent/createElement)만 사용
    * ============================================================ */
 
@@ -418,13 +403,12 @@ select.field { padding-right: 34px; }
   var LS_PTN = 'av_ptn';
   var LS_TRIG = 'av_trig';
   var LS_UI = 'av_ui';
-  var APP_VERSION = '1.0.1';
+  var APP_VERSION = '1.0.2';
   var PATTERN_MIN_DOTS = 4;
   var PATTERN_MAX_FAILS = 5;
   var PATTERN_LOCK_MS = 5 * 60 * 1000;
   var PAD_SIZE = 300;
   var PAD_HIT_RADIUS = 34;
-  var EQ_LONGPRESS_MS = 650;
   var IDB_NAME = 'aegis_vault_store_v1';
   var IDB_STORE = 'records';
   var IDLE_OPTIONS = [30, 60, 180];
@@ -434,17 +418,34 @@ select.field { padding-right: 34px; }
   var MAX_FILE_BYTES = 10 * 1024 * 1024;
   var MAX_PREVIEW_CHARS = 4000;
   var RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  var DECOY_PHOTO_DATA_URL = 'data:image/jpeg;base64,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dLX/AL90fb/+nS1/79077B/09W3/AH8o+wf9PVt/38pe4P3hv2//AKdLX/v3TJrvzYyn2eBM/wASJgipfsH/AE9W3/fyj7B/09W3/fyn7ge8UcUYq99g/wCnq2/7+UfYP+nq2/7+VXPEnlZRxRipriHyXC+Yj5GcocioqpaiExRilooATFGKWigBMUYpaKAExRilooATFGKWigBMUYpaKAExRilooATFGKWigB2KMU7FGKYhuKMU7FGKAG4oxTsUYoAbijFOxRigBuKMU7FGKAG4oxTsUYoAbijFOxRigBuKMU7FGKAG4oxTsUYoAbijFOxRigBuKMU7FGKAG4oxTsUYoAbijFOxRigBuKMU7FGKALCXuxFX7NbnAxkpyad9v/6dbb/v3VXFGKnkiPmZa+3/APTrbf8Afuj7f/0623/fuquKMUckQ5mWvt//AE623/fumve70Zfs1uMjGQnIqvijFHJEOZjcUYp2KMVQhuKMU7FGKAG4oxTsUYoAbijFOxRigBuKMU7FGKAG4oxTsUYoAbijFOxRigBuKMU7FGKAG4oxTsUYoAbijFOxRigBuKMU7FGKAG4oxTsUYoAbijFOxRigD//Z';
 
   var enc = new TextEncoder();
   var dec = new TextDecoder();
 
   /* ---------- DOM refs ---------- */
-  var calcScreen = document.getElementById('calcScreen');
-  var calcDisplay = document.getElementById('calcDisplay');
-  var calcHistoryEl = document.getElementById('calcHistory');
-  var calcMainEl = document.getElementById('calcMain');
-  var calcKeypad = document.getElementById('calcKeypad');
+  var setupScreen = document.getElementById('setupScreen');
+  var setupClock = document.getElementById('setupClock');
+  var setupDate = document.getElementById('setupDate');
+  var setupTitle = document.getElementById('setupTitle');
+  var setupMsg = document.getElementById('setupMsg');
+  var setupPadCanvas = document.getElementById('setupPad');
+  var setupRestoreBtn = document.getElementById('setupRestoreBtn');
+  var lockScreen = document.getElementById('lockScreen');
+  var lockClock = document.getElementById('lockClock');
+  var lockDate = document.getElementById('lockDate');
+  var lockTitle = document.getElementById('lockTitle');
+  var lockStatus = document.getElementById('lockStatus');
+  var lockPatternPane = document.getElementById('lockPatternPane');
+  var patternPadCanvas = document.getElementById('patternPad');
+  var pinPane = document.getElementById('pinPane');
+  var pinDotsEl = document.getElementById('pinDots');
+  var pinKeypad = document.getElementById('pinKeypad');
+  var forgotBtn = document.getElementById('forgotBtn');
+  var revealScreen = document.getElementById('revealScreen');
+  var recoveryRevealCode = document.getElementById('recoveryRevealCode');
+  var recoveryCopyBtn = document.getElementById('recoveryCopyBtn');
+  var recoveryAck = document.getElementById('recoveryAck');
+  var recoveryStartBtn = document.getElementById('recoveryStartBtn');
   var vaultScreen = document.getElementById('vaultScreen');
   var vaultTabs = document.getElementById('vaultTabs');
   var vaultMain = document.getElementById('vaultMain');
@@ -453,17 +454,6 @@ select.field { padding-right: 34px; }
   var vaultStatusLabel = document.getElementById('vaultStatusLabel');
   var modalRoot = document.getElementById('modalRoot');
   var toastEl = document.getElementById('toast');
-  var lockScreen = document.getElementById('lockScreen');
-  var lockSub = document.getElementById('lockSub');
-  var lockCloseBtn = document.getElementById('lockCloseBtn');
-  var patternPane = document.getElementById('patternPane');
-  var patternPadCanvas = document.getElementById('patternPad');
-  var hideLineToggle = document.getElementById('hideLineToggle');
-  var pinPane = document.getElementById('pinPane');
-  var pinDotsEl = document.getElementById('pinDots');
-  var pinKeypad = document.getElementById('pinKeypad');
-  var lockStatus = document.getElementById('lockStatus');
-  var lockModeToggle = document.getElementById('lockModeToggle');
 
   /* ---------- state (금고 평문은 unlocked 동안만 메모리에 존재) ---------- */
   var state = {
@@ -479,19 +469,23 @@ select.field { padding-right: 34px; }
     lastActivity: Date.now(),
     modalOpen: false,
     modalDismissible: true,
-    setupOpen: false,
+    modalOnClose: null,
     pendingLockAfterPicker: false,
     lockOpen: false,
     lockMode: 'pattern',
     lockPin: '',
     lockMsg: null,
     patternBusy: false,
+    pinBusy: false,
+    setupStage: 0,
+    setupFirst: null,
+    setupBusy: false,
     patternStage: 0,
     patternFirst: null,
-    patternEditMode: false
+    patternEditMode: false,
+    revealCode: null
   };
   var pickerGuardUntil = 0;
-  var pinBusy = false;
   var toastTimer = null;
 
   /* ============================================================
@@ -514,7 +508,7 @@ select.field { padding-right: 34px; }
           for (var s in v) { if (Object.prototype.hasOwnProperty.call(v, s)) node.style[s] = v[s]; }
         } else if (k === 'aria-label') {
           node.setAttribute('aria-label', String(v));
-        } else if (k === 'data-tab' || k === 'data-key' || k === 'data-id' || k === 'data-kind') {
+        } else if (k === 'data-tab' || k === 'data-key' || k === 'data-id' || k === 'data-kind' || k === 'data-pkey') {
           node.setAttribute(k, String(v));
         } else if (k === 'disabled' || k === 'checked' || k === 'selected') {
           node[k] = !!v;
@@ -595,6 +589,34 @@ select.field { padding-right: 34px; }
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2600);
   }
+  function fallbackCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.top = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      var ok = false;
+      try { ok = !!(document.execCommand && document.execCommand('copy')); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+  function copyText(text) {
+    function done(ok) { showToast(ok ? '복구 코드를 복사했습니다.' : '복구 코드를 길게 눌러 직접 복사해 주세요.'); }
+    text = String(text || '');
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy(text)); });
+        return;
+      }
+    } catch (e) {}
+    done(fallbackCopy(text));
+  }
 
   /* ============================================================
    * Storage: localStorage (salt/IV/ciphertext + 실패 카운터 + 시도 로그)
@@ -633,7 +655,7 @@ select.field { padding-right: 34px; }
   function resetGuard() {
     saveGuard({ fails: 0, lockUntil: 0, lastFail: 0, pfails: 0, patternLockUntil: 0 });
   }
-  /* 패턴 잠금 등록 개수(비밀 아님) · 비밀 수식 트리거 해시 · UI 설정 */
+  /* 패턴 잠금 등록 개수(비밀 아님) · UI 설정 */
   function loadPtnCount() {
     try {
       var o = JSON.parse(localStorage.getItem(LS_PTN) || 'null');
@@ -649,21 +671,6 @@ select.field { padding-right: 34px; }
     } catch (e) {}
   }
   function hasPattern() { return loadPtnCount() > 0; }
-  function loadTrig() {
-    try {
-      var o = JSON.parse(localStorage.getItem(LS_TRIG) || 'null');
-      if (o && typeof o === 'object' && typeof o.salt === 'string' && typeof o.hash === 'string' && o.hash.length === 64) {
-        return { v: 1, salt: o.salt, hash: o.hash };
-      }
-    } catch (e) {}
-    return null;
-  }
-  function saveTrig(o) {
-    localStorage.setItem(LS_TRIG, JSON.stringify({ v: 1, salt: o.salt, hash: o.hash }));
-  }
-  function clearTrig() {
-    try { localStorage.removeItem(LS_TRIG); } catch (e) {}
-  }
   function loadUiPref() {
     try {
       var o = JSON.parse(localStorage.getItem(LS_UI) || 'null');
@@ -697,25 +704,38 @@ select.field { padding-right: 34px; }
   function loadOpt() {
     try {
       var o = JSON.parse(localStorage.getItem(LS_OPT) || 'null');
-      if (o && typeof o === 'object') return { wipeReal: !!o.wipeReal, wipeDecoy: !!o.wipeDecoy };
+      if (o && typeof o === 'object') return { wipeReal: !!o.wipeReal };
     } catch (e) {}
-    return { wipeReal: false, wipeDecoy: false };
+    return { wipeReal: false };
   }
   function saveOpt(patch) {
     var o = loadOpt();
-    if (patch.kind === 'real') o.wipeReal = !!patch.wipe;
-    else if (patch.kind === 'decoy') o.wipeDecoy = !!patch.wipe;
-    localStorage.setItem(LS_OPT, JSON.stringify({ wipeReal: o.wipeReal, wipeDecoy: o.wipeDecoy }));
+    if (patch.wipe !== undefined) o.wipeReal = !!patch.wipe;
+    try {
+      if (o.wipeReal) localStorage.setItem(LS_OPT, JSON.stringify({ wipeReal: true }));
+      else localStorage.removeItem(LS_OPT);
+    } catch (e) {}
   }
   function isWipeArmed() {
-    var o = loadOpt();
-    return !!(o.wipeReal || o.wipeDecoy);
+    return !!loadOpt().wipeReal;
   }
   function cooldownFor(fails) {
     if (fails >= 9) return 600;
     if (fails >= 7) return 120;
     if (fails >= 5) return 30;
     return 0;
+  }
+  /* v1.0.1 이전 저장소 정리: 계산기 시절 비밀 수식(av_trig)과 위장 금고 관련 옵션을 제거한다.
+     헤더/암호문은 건드리지 않으며, kindId='decoy' 헤더·레코드는 복호화 단계에서 무시된다. */
+  function migrateLegacyStorage() {
+    try { localStorage.removeItem(LS_TRIG); } catch (e) {}
+    try {
+      var o = JSON.parse(localStorage.getItem(LS_OPT) || 'null');
+      if (o && (o.wipeDecoy !== undefined || o.wipeReal !== undefined)) {
+        if (o.wipeReal) localStorage.setItem(LS_OPT, JSON.stringify({ wipeReal: true }));
+        else localStorage.removeItem(LS_OPT);
+      }
+    } catch (e) {}
   }
 
   /* ============================================================
@@ -769,7 +789,7 @@ select.field { padding-right: 34px; }
     });
   }
   function buildHeader(opts) {
-    // opts: { type:'pin'|'recovery', kindId:'real'|'decoy', vaultId, dekBytes, secret, createdAt }
+    // opts: { type:'pattern'|'recovery'|'pin', kindId:'real', vaultId, dekBytes, secret, createdAt }
     var salt = randomBytes(16);
     var iv = randomBytes(12);
     return deriveKek(opts.secret, salt, KDF_ITERATIONS).then(function (kek) {
@@ -802,6 +822,8 @@ select.field { padding-right: 34px; }
       if (i >= list.length) return Promise.resolve(null);
       var slot = i++;
       return decryptHeader(secret, list[slot]).then(function (meta) {
+        // v1.0.2: 레거시 위장 금고(kindId='decoy') 헤더는 어떤 경우에도 열지 않고 무시한다.
+        if (meta.kindId === 'decoy') return next();
         if (wantedType && meta.type !== wantedType) return next();
         return { slot: slot, meta: meta };
       }, function () { return next(); });
@@ -825,20 +847,6 @@ select.field { padding-right: 34px; }
       return idbPut({ id: id, iv: ivCopy, ct: ctBuf }).then(function () { return id; });
     });
   }
-  function sha256Hex(text) {
-    return crypto.subtle.digest('SHA-256', enc.encode(text)).then(function (buf) {
-      var b = new Uint8Array(buf);
-      var hex = '';
-      for (var i = 0; i < b.length; i++) hex += ('0' + b[i].toString(16)).slice(-2);
-      return hex;
-    });
-  }
-  function normalizeTriggerExpr(raw) {
-    return String(raw || '').replace(/\s+/g, '').replace(/×/g, '*').replace(/÷/g, '/');
-  }
-  function triggerHash(trig, normExpr) {
-    return sha256Hex('aegis-trigger-v1|' + trig.salt + '|' + normExpr);
-  }
   function findHeaderSlotBySalt(salt) {
     if (!salt) return -1;
     var list = loadHeaders();
@@ -849,246 +857,48 @@ select.field { padding-right: 34px; }
   }
 
   /* ============================================================
-   * Calculator engine
+   * Clock (휴대폰 잠금화면 스타일 시계)
    * ============================================================ */
-  var calc = { expr: '', justEvaluated: false, resultValue: 0, lastResult: '', lastHistory: '', error: false };
-
-  function evaluateExpression(raw) {
-    if (typeof raw !== 'string') return { ok: false };
-    var s = raw.replace(/\s+/g, '').replace(/×/g, '*').replace(/÷/g, '/');
-    if (!s) return { ok: false };
-    var tokens = [];
-    var i = 0;
-    while (i < s.length) {
-      var ch = s[i];
-      if ((ch >= '0' && ch <= '9') || ch === '.') {
-        var j = i, dots = 0, digits = 0;
-        while (j < s.length && (((s[j] >= '0' && s[j] <= '9') || s[j] === '.'))) {
-          if (s[j] === '.') dots++; else digits++;
-          j++;
-        }
-        if (dots > 1 || digits === 0) return { ok: false };
-        var pct = false;
-        var numStr = s.slice(i, j);
-        if (s[j] === '%') { pct = true; j++; }
-        tokens.push({ type: 'num', value: parseFloat(numStr), pct: pct });
-        i = j;
-      } else if (ch === '+' || ch === '-' || ch === '*' || ch === '/') {
-        if (!tokens.length || tokens[tokens.length - 1].type === 'op') return { ok: false };
-        tokens.push({ type: 'op', op: ch });
-        i++;
-      } else {
-        return { ok: false };
-      }
-    }
-    while (tokens.length && tokens[tokens.length - 1].type === 'op') tokens.pop();
-    if (!tokens.length || tokens[0].type !== 'num') return { ok: false };
-    if (tokens.length % 2 === 0) return { ok: false };
-
-    // 퍼센트: +/- 뒤에서는 직전 기준값의 %, ×/÷ 뒤나 단독은 /100
-    var prevOp = null;
-    var addBase = null;
-    for (var k = 0; k < tokens.length; k++) {
-      var t = tokens[k];
-      if (t.type === 'op') { prevOp = t.op; continue; }
-      if (t.pct) {
-        if (prevOp === '+' || prevOp === '-') t.value = (addBase === null ? 0 : addBase) * t.value / 100;
-        else t.value = t.value / 100;
-      } else if (prevOp === null || prevOp === '+' || prevOp === '-') {
-        addBase = t.value;
-      }
-      t.pct = false;
-    }
-    // 곱셈/나눗셈 우선
-    for (var m = 1; m < tokens.length - 1;) {
-      var op = tokens[m].op;
-      if (op === '*' || op === '/') {
-        var a = tokens[m - 1].value, b = tokens[m + 1].value;
-        if (op === '/' && b === 0) return { ok: false };
-        var v = op === '*' ? a * b : a / b;
-        tokens.splice(m - 1, 3, { type: 'num', value: v, pct: false });
-      } else {
-        m += 2;
-      }
-    }
-    var res = tokens[0].value;
-    for (var n = 1; n < tokens.length; n += 2) {
-      var o2 = tokens[n].op, v2 = tokens[n + 1].value;
-      res = o2 === '+' ? res + v2 : res - v2;
-    }
-    if (!isFinite(res)) return { ok: false };
-    res = Number(res.toPrecision(12));
-    if (Object.is(res, -0)) res = 0;
-    return { ok: true, value: res };
-  }
-  function formatNumber(n) {
-    if (!isFinite(n)) return '오류';
-    if (Object.is(n, -0)) n = 0;
-    if (n === 0) return '0';
-    var abs = Math.abs(n);
-    if (abs >= 1e12 || abs < 1e-9) {
-      return n.toExponential(6).replace(/\.?0+e/, 'e');
-    }
-    return String(Number(n.toPrecision(12)));
-  }
-  function lastNumberInExpr(expr) {
-    var parts = expr.split(/[+\-×÷%]/);
-    return parts[parts.length - 1] || '';
-  }
-  function renderCalc() {
-    if (calc.error) {
-      calcMainEl.textContent = '오류';
-      calcHistoryEl.textContent = calc.lastHistory || '';
-      return;
-    }
-    if (calc.justEvaluated) {
-      calcMainEl.textContent = calc.lastResult || '0';
-      calcHistoryEl.textContent = calc.lastHistory || '';
-    } else {
-      calcMainEl.textContent = calc.expr === '' ? '0' : calc.expr;
-      calcHistoryEl.textContent = calc.lastHistory || '';
-    }
-  }
-  function resetCalcToIdle() {
-    calc.expr = '';
-    calc.justEvaluated = false;
-    calc.resultValue = 0;
-    calc.lastResult = '';
-    calc.lastHistory = '';
-    calc.error = false;
-    renderCalc();
-  }
-  function calcKey(key) {
-    if (key === 'AC') { resetCalcToIdle(); return; }
-    if (key === 'back') {
-      if (calc.justEvaluated || calc.error) { resetCalcToIdle(); return; }
-      calc.expr = calc.expr.slice(0, -1);
-      renderCalc();
-      return;
-    }
-    if (calc.error) { calc.expr = ''; calc.error = false; calc.justEvaluated = false; calc.lastHistory = ''; }
-    if (key.length === 1 && key >= '0' && key <= '9') {
-      if (calc.justEvaluated) { calc.expr = ''; calc.justEvaluated = false; calc.lastHistory = ''; }
-      if (calc.expr.length >= 16) return;
-      calc.expr += key;
-      renderCalc();
-      return;
-    }
-    if (key === '.') {
-      if (calc.justEvaluated) { calc.expr = '0.'; calc.justEvaluated = false; calc.lastHistory = ''; renderCalc(); return; }
-      var cur = lastNumberInExpr(calc.expr);
-      if (cur.indexOf('.') >= 0) return;
-      calc.expr += (cur === '' ? '0.' : '.');
-      renderCalc();
-      return;
-    }
-    if (key === '%') {
-      if (calc.justEvaluated) {
-        calc.expr = formatNumber(calc.resultValue / 100);
-        calc.justEvaluated = false;
-        calc.lastHistory = '';
-        renderCalc();
-        return;
-      }
-      var lastP = calc.expr.slice(-1);
-      if (/[0-9.]/.test(lastP) && calc.expr.slice(-1) !== '%') {
-        calc.expr += '%';
-        renderCalc();
-      }
-      return;
-    }
-    if (key === '+' || key === '-' || key === '×' || key === '÷') {
-      if (calc.justEvaluated) { calc.expr = calc.lastResult; calc.justEvaluated = false; calc.lastHistory = ''; }
-      if (calc.expr === '') calc.expr = '0';
-      var lastO = calc.expr.slice(-1);
-      if ('+-×÷'.indexOf(lastO) >= 0) calc.expr = calc.expr.slice(0, -1) + key;
-      else calc.expr += key;
-      renderCalc();
-      return;
-    }
-    if (key === '=') {
-      if (calc.justEvaluated || calc.error) return;
-      var raw = calc.expr;
-      if (!raw) return;
-      var candidate = PIN_RE.test(raw) ? raw : null;
-      var res = evaluateExpression(raw);
-      calc.lastHistory = raw + ' =';
-      if (res.ok) {
-        calc.lastResult = formatNumber(res.value);
-        calc.resultValue = res.value;
-        calc.justEvaluated = true;
-        calc.error = false;
-      } else {
-        calc.error = true;
-        calc.justEvaluated = false;
-        calc.lastResult = '';
-      }
-      renderCalc();
-      if (candidate) handlePinCandidate(candidate);
-      else checkSecretTrigger(raw);
-      return;
-    }
+  function updateClocks() {
+    var d = new Date();
+    var hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    var days = ['일', '월', '화', '수', '목', '금', '토'];
+    var dateStr = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + days[d.getDay()] + '요일';
+    if (setupClock) setupClock.textContent = hm;
+    if (setupDate) setupDate.textContent = dateStr;
+    if (lockClock) lockClock.textContent = hm;
+    if (lockDate) lockDate.textContent = dateStr;
   }
 
   /* ============================================================
-   * PIN attempt / cooldown / auto-wipe
+   * Screens & routing
    * ============================================================ */
-  function handlePinCandidate(pin) {
-    if (pinBusy || state.unlocked || state.lockOpen) return;
-    var g = loadGuard();
-    var now = Date.now();
-    if (g.lockUntil && now < g.lockUntil) {
-      recordIntrusion(pin.length, 'locked');
-      return;
-    }
-    pinBusy = true;
-    tryUnlockSecret(pin, 'pin').then(function (res) {
-      if (res) {
-        resetGuard();
-        return openVault(res);
-      }
-      var g2 = loadGuard();
-      var fails = (g2.fails || 0) + 1;
-      var cd = cooldownFor(fails);
-      saveGuard({
-        fails: fails,
-        lockUntil: cd > 0 ? Date.now() + cd * 1000 : 0,
-        lastFail: Date.now(),
-        pfails: g2.pfails || 0,
-        patternLockUntil: g2.patternLockUntil || 0
-      });
-      recordIntrusion(pin.length, 'fail');
-      if (fails >= WIPE_THRESHOLD && isWipeArmed()) {
-        return wipeAllData();
-      }
-    }).catch(function () {
-      // fail closed: 아무 것도 열지 않는다
-    }).then(function () {
-      pinBusy = false;
-    }, function () {
-      pinBusy = false;
-    });
+  function showScreen(name) {
+    setupScreen.classList.toggle('hidden', name !== 'setup');
+    lockScreen.classList.toggle('hidden', name !== 'lock');
+    revealScreen.classList.toggle('hidden', name !== 'reveal');
+    vaultScreen.classList.toggle('hidden', name !== 'vault');
   }
-  function checkSecretTrigger(raw) {
-    if (state.unlocked || state.lockOpen || state.modalOpen) return;
-    if (loadHeaders().length === 0) return;
-    var trig = loadTrig();
-    if (!trig) return;
-    var norm = normalizeTriggerExpr(raw);
-    if (!norm) return;
-    triggerHash(trig, norm).then(function (h) {
-      if (h === trig.hash) openLockScreen('secret-formula');
-    }).catch(function () {});
+  function setSetupTitle(t) { if (setupTitle) setupTitle.textContent = t; }
+  function setSetupMsg(t, isErr) {
+    if (!setupMsg) return;
+    setupMsg.textContent = t;
+    setupMsg.className = 'lock-status' + (isErr ? ' err' : '');
+  }
+  function openSetupScreen() {
+    closeLockScreen();
+    state.setupStage = 0;
+    state.setupFirst = null;
+    state.setupBusy = false;
+    if (setupPad) { setupPad.setEnabled(true); setupPad.clear(); setupPad.setHideLine(loadUiPref().hidePatternLine); }
+    setSetupTitle('잠금 해제 패턴을 그려 주세요');
+    setSetupMsg('4개 이상의 점을 연결하세요.', false);
+    showScreen('setup');
   }
 
   /* ============================================================
    * Vault lifecycle
    * ============================================================ */
-  function showScreen(name) {
-    var isVault = name === 'vault';
-    vaultScreen.classList.toggle('hidden', !isVault);
-    calcScreen.classList.toggle('hidden', isVault);
-  }
   function decryptAllRecords(dekKey) {
     return idbGetAll().then(function (recs) {
       var out = [];
@@ -1103,7 +913,7 @@ select.field { padding-right: 34px; }
                 out.push(obj);
               }
             } catch (e) {}
-          }, function () { /* 다른 금고(미끼/본금고)의 레코드: GCM 인증 실패로 격리 */ });
+          }, function () { /* 다른 금고(레거시 위장 등)의 레코드: GCM 인증 실패로 격리 */ });
         });
       });
       return chain.then(function () {
@@ -1112,7 +922,7 @@ select.field { padding-right: 34px; }
       });
     });
   }
-  function openVault(res) {
+  function openVault(res, opts) {
     var meta = res.meta || {};
     var dekBytes;
     try { dekBytes = b64ToBytes(meta.dek); } catch (e) { return Promise.resolve(); }
@@ -1123,27 +933,25 @@ select.field { padding-right: 34px; }
       state.dekRaw = dekBytes;
       var hdrsNow = loadHeaders();
       state.meta = {
-        slot: (meta.type === 'pin') ? res.slot : null,
+        slot: res.slot,
         headerSalt: (res.slot !== null && res.slot !== undefined && hdrsNow[res.slot]) ? hdrsNow[res.slot].salt : null,
-        unlockedVia: meta.type || 'pin',
+        unlockedVia: meta.type || 'pattern',
         vaultId: meta.vaultId,
-        kindId: meta.kindId,
         createdAt: meta.createdAt || 0
       };
       meta.dek = null;
       closeLockScreen();
       return decryptAllRecords(key);
     }).then(function (items) {
-      if (!state.unlocked) return;
+      if (!state.unlocked) return null;
       state.items = items;
       var settingsItem = null;
       for (var i = 0; i < items.length; i++) { if (items[i].kind === 'settings') { settingsItem = items[i]; break; } }
       state.settings = {
         idleSec: settingsItem && IDLE_OPTIONS.indexOf(settingsItem.idleSec) >= 0 ? settingsItem.idleSec : 60,
         wipeOn10: !!(settingsItem && settingsItem.wipeOn10),
-        decoyConfigured: !!(settingsItem && settingsItem.decoyConfigured),
         patternSalt: settingsItem && typeof settingsItem.patternSalt === 'string' ? settingsItem.patternSalt : null,
-        pinSalt: settingsItem && typeof settingsItem.pinSalt === 'string' ? settingsItem.pinSalt : null,
+        recoverySalt: settingsItem && typeof settingsItem.recoverySalt === 'string' ? settingsItem.recoverySalt : null,
         createdAt: settingsItem ? settingsItem.createdAt : Date.now(),
         _id: settingsItem ? settingsItem._id : null
       };
@@ -1152,20 +960,28 @@ select.field { padding-right: 34px; }
       state.patternEditMode = false;
       state.patternStage = 0;
       state.patternFirst = null;
-      saveOpt({ kind: state.meta.kindId, wipe: state.wipeOn10 });
-      state.tab = 'notes';
+      saveOpt({ wipe: state.wipeOn10 });
+      state.tab = (state.meta.unlockedVia === 'recovery') ? 'security' : 'notes';
       state.lastActivity = Date.now();
       vaultStatusLabel.textContent = '암호화 활성';
-      renderVault();
-      showScreen('vault');
+      // 레거시(v1.0.0~1.0.1) 금고 마이그레이션: 세션에서 사용한 헤더의 솔트를 settings에 기록한다.
+      var patch = {};
+      if (state.meta.unlockedVia === 'recovery' && state.meta.headerSalt && state.settings.recoverySalt !== state.meta.headerSalt) patch.recoverySalt = state.meta.headerSalt;
+      if (state.meta.unlockedVia === 'pattern' && state.meta.headerSalt && state.settings.patternSalt !== state.meta.headerSalt) patch.patternSalt = state.meta.headerSalt;
+      var finish = function () {
+        renderVault();
+        if (opts && opts.reveal) showScreen('reveal');
+        else showScreen('vault');
+      };
+      if (patch.recoverySalt || patch.patternSalt) {
+        return saveSettings(patch).then(finish, finish);
+      }
+      finish();
+      return null;
     });
   }
   function lockVault(reason) {
-    closeLockScreen();
-    if (!state.unlocked) {
-      showScreen('calc');
-      return;
-    }
+    if (!state.unlocked) { openLockScreen(); return; }
     state.unlocked = false;
     state.dek = null;
     if (state.dekRaw) {
@@ -1180,22 +996,23 @@ select.field { padding-right: 34px; }
     state.patternEditMode = false;
     state.patternStage = 0;
     state.patternFirst = null;
+    state.revealCode = null;
+    if (recoveryRevealCode) recoveryRevealCode.textContent = '';
     // 복호화된 평문 DOM 즉시 제거
     clearNode(vaultMain);
     clearNode(fabHolder);
-    closeModal();
-    showScreen('calc');
-    resetCalcToIdle();
+    closeModal(true);
+    openLockScreen();
   }
-  function wipeAllData() {
+  function wipeAllData(reason) {
     try {
       localStorage.removeItem(LS_HEADERS);
       localStorage.removeItem(LS_GUARD);
       localStorage.removeItem(LS_INTR);
       localStorage.removeItem(LS_OPT);
       localStorage.removeItem(LS_PTN);
-      localStorage.removeItem(LS_TRIG);
       localStorage.removeItem(LS_UI);
+      localStorage.removeItem(LS_TRIG);
     } catch (e) {}
     closeLockScreen();
     return idbClear().then(function () {
@@ -1208,35 +1025,41 @@ select.field { padding-right: 34px; }
       state.patternEditMode = false;
       state.patternStage = 0;
       state.patternFirst = null;
+      state.revealCode = null;
+      if (recoveryRevealCode) recoveryRevealCode.textContent = '';
       clearNode(vaultMain);
       clearNode(fabHolder);
-      closeModal();
-      showScreen('calc');
-      resetCalcToIdle();
+      closeModal(true);
+      openSetupScreen();
+      if (reason === 'wipe') showToast('연속 실패로 모든 금고 데이터가 삭제되었습니다.');
+      else if (reason === 'reset') showToast('모든 금고 데이터가 삭제되었습니다.');
     }, function () {
-      // IDB clear 실패해도 메모리/헤더는 이미 삭제 시도
-      showScreen('calc');
+      openSetupScreen();
     });
   }
   function saveSettings(patch) {
     var merged = {
       idleSec: patch.idleSec !== undefined ? patch.idleSec : state.settings.idleSec,
       wipeOn10: patch.wipeOn10 !== undefined ? !!patch.wipeOn10 : state.settings.wipeOn10,
-      decoyConfigured: patch.decoyConfigured !== undefined ? !!patch.decoyConfigured : state.settings.decoyConfigured,
       patternSalt: patch.patternSalt !== undefined ? patch.patternSalt : state.settings.patternSalt,
-      pinSalt: patch.pinSalt !== undefined ? patch.pinSalt : state.settings.pinSalt
+      recoverySalt: patch.recoverySalt !== undefined ? patch.recoverySalt : state.settings.recoverySalt
     };
     var now = Date.now();
     var payload = {
       kind: 'settings', idleSec: merged.idleSec, wipeOn10: merged.wipeOn10,
-      decoyConfigured: merged.decoyConfigured, patternSalt: merged.patternSalt, pinSalt: merged.pinSalt,
+      patternSalt: merged.patternSalt, recoverySalt: merged.recoverySalt,
       createdAt: state.settings.createdAt || now, updatedAt: now
     };
     var existingId = state.settings._id || null;
     return putEncryptedItem(state.dek, state.meta.vaultId, payload, existingId).then(function (id) {
       if (existingId) {
         for (var i = 0; i < state.items.length; i++) {
-          if (state.items[i]._id === existingId) { Object.assign(state.items[i], payload); break; }
+          if (state.items[i]._id === existingId) {
+            delete state.items[i].decoyConfigured;
+            delete state.items[i].pinSalt;
+            Object.assign(state.items[i], payload);
+            break;
+          }
         }
       } else {
         state.settings._id = id;
@@ -1245,12 +1068,11 @@ select.field { padding-right: 34px; }
       }
       state.settings.idleSec = merged.idleSec;
       state.settings.wipeOn10 = merged.wipeOn10;
-      state.settings.decoyConfigured = merged.decoyConfigured;
       state.settings.patternSalt = merged.patternSalt;
-      state.settings.pinSalt = merged.pinSalt;
+      state.settings.recoverySalt = merged.recoverySalt;
       state.idleSec = merged.idleSec;
       state.wipeOn10 = merged.wipeOn10;
-      saveOpt({ kind: state.meta.kindId, wipe: merged.wipeOn10 });
+      saveOpt({ wipe: merged.wipeOn10 });
       return merged;
     });
   }
@@ -1263,7 +1085,7 @@ select.field { padding-right: 34px; }
   }
 
   /* ============================================================
-   * Setup / recovery modals
+   * Modal helpers
    * ============================================================ */
   function openModal(builder, opts) {
     opts = opts || {};
@@ -1289,6 +1111,21 @@ select.field { padding-right: 34px; }
     state.modalOnClose = null;
     if (!silent && cb) cb();
   }
+  function openConfirm(title, message, okLabel, onOk, danger) {
+    openModal(function (card, close) {
+      card.appendChild(el('h2', { class: 'modal-title', text: title }));
+      card.appendChild(el('p', { class: 'modal-text', text: message }));
+      var row = el('div', { class: 'modal-actions' });
+      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'confirmCancelBtn', text: '취소', on: { click: close } }));
+      var okBtn = el('button', { class: 'btn ' + (danger ? 'btn-danger' : 'btn-primary'), type: 'button', id: 'confirmOkBtn', text: okLabel });
+      okBtn.addEventListener('click', function () {
+        closeModal();
+        try { Promise.resolve(onOk()).catch(function () { showToast('작업에 실패했습니다.'); }); } catch (e) {}
+      });
+      row.appendChild(okBtn);
+      card.appendChild(row);
+    });
+  }
   function generateRecoveryCode() {
     var bytes = randomBytes(16);
     var raw = '';
@@ -1298,131 +1135,345 @@ select.field { padding-right: 34px; }
   function normalizeRecovery(code) {
     return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   }
-  function pinStrength(pin) {
-    if (!PIN_RE.test(pin)) return { level: 0, label: '6~12자리 숫자로 설정하세요.' };
-    var common = ['123456', '1234567', '12345678', '123456789', '000000', '111111', '121212', '654321', '112233', '123123', '987654321'];
-    var repeated = /^(\d)\1+$/.test(pin);
-    var seq = '012345678901234567890';
-    var rev = '987654321098765432109';
-    if (repeated || common.indexOf(pin) >= 0 || seq.indexOf(pin) >= 0 || rev.indexOf(pin) >= 0) {
-      return { level: 1, label: '약함 · 반복/연속 숫자는 피하세요.' };
-    }
-    if (pin.length >= 8) return { level: 3, label: '강함' };
-    return { level: 2, label: '보통 · 8자리 이상을 권장합니다.' };
-  }
 
-  function showSetupModal() {
-    state.setupOpen = true;
-    var recoveryCode = generateRecoveryCode();
-    openModal(function (card, close) {
-      card.appendChild(el('div', { class: 'modal-sub', text: 'AEGIS VAULT · FIRST RUN' }));
-      card.appendChild(el('h2', { class: 'modal-title', text: '개인 금고 초기 설정' }));
-      card.appendChild(el('p', {
-        class: 'modal-text',
-        text: '이 앱은 계산기로 위장한 프라이빗 금고입니다. 마스터 PIN(6~12자리 숫자)을 계산기에 입력하고 = 을 누르면 금고가 열립니다. PIN은 어디에도 저장되지 않으며, 분실하면 복구 코드로만 열 수 있습니다. 금고 안 보안 설정에서 3×3 패턴을 등록하면 = 길게 누르기(또는 설정한 비밀 수식+ =)로 잠금 화면을 열고 패턴으로도 열 수 있습니다.'
-      }));
-      card.appendChild(el('label', { class: 'field-label', text: '마스터 PIN (6~12자리 숫자)', htmlFor: 'setupPin' }));
-      var pinInput = el('input', { class: 'field', id: 'setupPin', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '••••••' });
-      card.appendChild(pinInput);
-      card.appendChild(el('label', { class: 'field-label', text: '마스터 PIN 확인', htmlFor: 'setupPin2' }));
-      var pin2Input = el('input', { class: 'field', id: 'setupPin2', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '••••••' });
-      card.appendChild(pin2Input);
-      var strengthEl = el('div', { class: 'hint', text: 'PIN 강도: 6~12자리 숫자로 설정하세요.' });
-      strengthEl.style.marginTop = '6px';
-      card.appendChild(strengthEl);
-      pinInput.addEventListener('input', function () {
-        var s = pinStrength(pinInput.value.trim());
-        strengthEl.textContent = 'PIN 강도: ' + s.label;
-        strengthEl.style.color = s.level === 1 ? 'var(--danger)' : (s.level === 3 ? 'var(--accent)' : 'var(--muted)');
-      });
-      card.appendChild(el('div', { class: 'modal-sub', text: 'RECOVERY CODE · 1회만 표시', style: { marginTop: '18px' } }));
-      card.appendChild(el('div', { class: 'recovery-box mono', text: recoveryCode, id: 'setupRecoveryCode' }));
-      card.appendChild(el('div', { class: 'hint', text: '복구 코드를 잃어버리면 PIN 분실 시 금고를 영원히 열 수 없습니다. 지금 안전한 곳에 저장하세요.' }));
-      var ack = el('input', { type: 'checkbox', id: 'setupAck' });
-      card.appendChild(el('label', { class: 'check-row', htmlFor: 'setupAck' }, [ack, el('span', { text: '복구 코드를 안전한 곳에 저장했습니다.' })]));
-      var errEl = el('div', { class: 'error-text', id: 'setupError' });
-      card.appendChild(errEl);
-      var btn = el('button', { class: 'btn btn-primary', type: 'button', id: 'setupCreate', text: '금고 만들기' });
-      btn.style.width = '100%';
-      btn.style.marginTop = '10px';
-      card.appendChild(btn);
-      var restoreBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'setupRestore', text: '기존 암호화 백업 가져오기 (.aegisvault)' });
-      restoreBtn.style.width = '100%';
-      restoreBtn.style.marginTop = '8px';
-      card.appendChild(restoreBtn);
-      var laterBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'setupLater', text: '나중에 (계산기로만 사용)' });
-      laterBtn.style.width = '100%';
-      laterBtn.style.marginTop = '8px';
-      card.appendChild(laterBtn);
-
-      btn.addEventListener('click', function () {
-        var pin = pinInput.value.trim();
-        var pin2 = pin2Input.value.trim();
-        errEl.textContent = '';
-        if (!PIN_RE.test(pin)) { errEl.textContent = 'PIN은 6~12자리 숫자여야 합니다.'; return; }
-        if (pin !== pin2) { errEl.textContent = 'PIN 확인이 일치하지 않습니다.'; return; }
-        if (!ack.checked) { errEl.textContent = '복구 코드를 저장했음을 확인해 주세요.'; return; }
-        btn.disabled = true;
-        createRealVault(pin, recoveryCode).then(function () {
-          btn.disabled = false;
-          closeModal();
-          showToast('금고가 생성되었습니다. PIN을 입력하고 = 을 눌러 여세요.');
-        }, function (e) {
-          btn.disabled = false;
-          errEl.textContent = '금고 생성 중 오류가 발생했습니다. 다시 시도해 주세요.';
-        });
-      });
-      restoreBtn.addEventListener('click', function () {
-        pickFile('.aegisvault,application/json', function (file) {
-          return importBackupFile(file, { fromSetup: true });
-        });
-      });
-      laterBtn.addEventListener('click', function () {
-        closeModal();
-      });
-    }, { dismissible: false, onClose: function () { state.setupOpen = false; } });
-  }
-
-  function createRealVault(pin, recoveryCode) {
+  /* ============================================================
+   * 최초 설정: 패턴 2회 확인 → 금고 생성 → 복구 코드 1회 표시
+   * ============================================================ */
+  function createVaultFromPattern(patternStr, recoveryCode) {
     var dekBytes = randomBytes(32);
     var vaultId = newId();
     var now = Date.now();
-    var masterHdr, recHdr, dekKey;
-    var masterMeta = { magic: MAGIC, type: 'pin', kindId: 'real', vaultId: vaultId, createdAt: now };
-    return buildHeader({ type: 'pin', kindId: 'real', vaultId: vaultId, dekBytes: dekBytes, secret: pin, createdAt: now }).then(function (h) {
-      masterHdr = h;
+    var patHdr = null, recHdr = null, dekKey = null;
+    return buildHeader({ type: 'pattern', kindId: 'real', vaultId: vaultId, dekBytes: dekBytes, secret: patternStr, createdAt: now }).then(function (h) {
+      patHdr = h;
       return buildHeader({ type: 'recovery', kindId: 'real', vaultId: vaultId, dekBytes: dekBytes, secret: normalizeRecovery(recoveryCode), createdAt: now });
     }).then(function (h2) {
       recHdr = h2;
       var list = loadHeaders();
-      list.push(masterHdr, recHdr);
+      list.push(patHdr, recHdr);
       saveHeaders(list);
+      savePtnCount(1);
       return importDek(dekBytes);
     }).then(function (key) {
       dekKey = key;
       return putEncryptedItem(dekKey, vaultId, {
-        kind: 'settings', idleSec: 60, wipeOn10: false, decoyConfigured: false,
-        patternSalt: null, pinSalt: masterHdr ? masterHdr.salt : null, createdAt: now, updatedAt: now
+        kind: 'settings', idleSec: 60, wipeOn10: false,
+        patternSalt: patHdr.salt, recoverySalt: recHdr.salt,
+        createdAt: now, updatedAt: now
       });
     }).then(function () {
-      masterMeta.dek = bytesToB64(dekBytes);
-      masterMeta.slot = loadHeaders().length - 2;
-      try { dekBytes.fill(0); } catch (e) {}
       resetGuard();
-      return openVault({ slot: masterMeta.slot, meta: masterMeta });
+      var meta = { magic: MAGIC, type: 'pattern', kindId: 'real', vaultId: vaultId, createdAt: now, dek: bytesToB64(dekBytes), slot: 0 };
+      try { dekBytes.fill(0); } catch (e) {}
+      return openVault({ slot: 0, meta: meta }, { reveal: true });
+    }, function (e) {
+      try { dekBytes.fill(0); } catch (e2) {}
+      throw e;
+    });
+  }
+  function showRecoveryReveal(code) {
+    state.revealCode = code;
+    recoveryRevealCode.textContent = code;
+    recoveryAck.checked = false;
+    recoveryStartBtn.disabled = true;
+    showScreen('reveal');
+  }
+  function handleSetupPatternComplete(patternStr, dotCount) {
+    if (state.setupBusy) return;
+    if (setupScreen.classList.contains('hidden')) return;
+    if (dotCount < PATTERN_MIN_DOTS) {
+      setSetupMsg('4개 이상의 점을 연결하세요.', true);
+      return;
+    }
+    if (state.setupStage === 0) {
+      state.setupStage = 1;
+      state.setupFirst = patternStr;
+      setSetupTitle('확인을 위해 한 번 더 그려 주세요');
+      setSetupMsg('처음 그린 패턴과 같아야 합니다.', false);
+      return;
+    }
+    if (state.setupFirst !== patternStr) {
+      state.setupStage = 0;
+      state.setupFirst = null;
+      setSetupTitle('잠금 해제 패턴을 그려 주세요');
+      setSetupMsg('패턴이 일치하지 않습니다. 처음부터 다시 그려 주세요.', true);
+      return;
+    }
+    state.setupBusy = true;
+    if (setupPad) setupPad.setEnabled(false);
+    setSetupTitle('금고를 만드는 중…');
+    setSetupMsg('안전한 암호화 키를 생성하고 있습니다.', false);
+    var code = generateRecoveryCode();
+    createVaultFromPattern(patternStr, code).then(function () {
+      state.setupBusy = false;
+      state.setupStage = 0;
+      state.setupFirst = null;
+      if (setupPad) { setupPad.setEnabled(true); setupPad.clear(); }
+      setSetupTitle('잠금 해제 패턴을 그려 주세요');
+      setSetupMsg('4개 이상의 점을 연결하세요.', false);
+      showRecoveryReveal(code);
+    }, function () {
+      state.setupBusy = false;
+      state.setupStage = 0;
+      state.setupFirst = null;
+      if (setupPad) { setupPad.setEnabled(true); setupPad.clear(); }
+      setSetupTitle('잠금 해제 패턴을 그려 주세요');
+      setSetupMsg('금고 생성 중 오류가 발생했습니다. 다시 시도해 주세요.', true);
     });
   }
 
-  function showRecoveryModal() {
+  /* ============================================================
+   * 잠금 해제 화면 (3×3 패턴 · 레거시 PIN 폴백)
+   * ============================================================ */
+  var lockTick = null;
+  var lockPad = null;
+  var setupPad = null;
+  var activeSecPad = null;
+  var lockPinOkBtn = null;
+
+  function fmtRemain(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    if (s >= 60) return Math.floor(s / 60) + '분 ' + (s % 60) + '초';
+    return s + '초';
+  }
+  function openLockScreen() {
+    if (state.unlocked) return;
+    if (loadHeaders().length === 0) { openSetupScreen(); return; }
+    state.lockOpen = true;
+    state.lockPin = '';
+    state.lockMsg = null;
+    if (!hasPattern()) {
+      state.lockMode = 'legacy-pin';
+    } else {
+      state.lockMode = 'pattern';
+      var g = loadGuard();
+      if ((g.patternLockUntil || 0) > Date.now()) {
+        state.lockMsg = { text: '패턴이 일시 잠겼습니다. 복구 코드로 열어 주세요.', err: true };
+      }
+    }
+    showScreen('lock');
+    syncLockUi();
+    startLockTicker();
+  }
+  function closeLockScreen() {
+    stopLockTicker();
+    state.lockOpen = false;
+    state.lockPin = '';
+    state.lockMsg = null;
+    lockScreen.classList.add('hidden');
+    if (lockPad) lockPad.clear();
+  }
+  function startLockTicker() {
+    stopLockTicker();
+    lockTick = setInterval(function () {
+      if (!state.lockOpen) { stopLockTicker(); return; }
+      renderLockStatus();
+    }, 500);
+  }
+  function stopLockTicker() {
+    if (lockTick) { clearInterval(lockTick); lockTick = null; }
+  }
+  function renderPinDots() {
+    clearNode(pinDotsEl);
+    if (!state.lockPin) {
+      pinDotsEl.appendChild(el('span', { class: 'pin-placeholder', text: 'PIN 6~12자리' }));
+      return;
+    }
+    for (var i = 0; i < state.lockPin.length; i++) {
+      pinDotsEl.appendChild(el('span', { class: 'pin-dot', text: '●' }));
+    }
+  }
+  function syncLockUi() {
+    var isPat = state.lockMode === 'pattern';
+    lockPatternPane.classList.toggle('hidden', !isPat);
+    pinPane.classList.toggle('hidden', isPat);
+    lockTitle.textContent = isPat ? '패턴으로 잠금 해제' : '이전 버전 금고';
+    forgotBtn.textContent = isPat ? '패턴을 잊으셨나요?' : '복구 코드로 열기';
+    if (lockPad) {
+      lockPad.setHideLine(loadUiPref().hidePatternLine);
+      lockPad.clear();
+    }
+    renderPinDots();
+    renderLockStatus();
+  }
+  function renderLockStatus() {
+    if (!state.lockOpen) return;
+    var g = loadGuard();
+    var now = Date.now();
+    var cdLeft = Math.max(0, (g.lockUntil || 0) - now);
+    var pLeft = Math.max(0, (g.patternLockUntil || 0) - now);
+    var busy = state.patternBusy || state.pinBusy;
+    var text = '', err = false;
+    if (state.lockMode === 'pattern') {
+      if (busy) {
+        text = '확인 중…';
+      } else if (pLeft > 0) {
+        text = '패턴이 5회 연속 일치하지 않아 일시 잠겼습니다. 복구 코드로 열 수 있습니다. (' + fmtRemain(pLeft) + ')';
+        err = true;
+      } else if (cdLeft > 0) {
+        text = '잠시 후 다시 시도하세요. (' + fmtRemain(cdLeft) + ')';
+        err = true;
+      } else if (state.lockMsg && state.lockMsg.text) {
+        text = state.lockMsg.text;
+        err = !!state.lockMsg.err;
+      } else {
+        text = '패턴을 그려 주세요.';
+      }
+    } else {
+      if (busy) text = '확인 중…';
+      else if (cdLeft > 0) { text = '잠시 후 다시 시도하세요. (' + fmtRemain(cdLeft) + ')'; err = true; }
+      else if (state.lockMsg && state.lockMsg.text) { text = state.lockMsg.text; err = !!state.lockMsg.err; }
+      else text = 'v1.0.1 이전 금고입니다. 기존 비밀번호로 연 뒤 보안 탭에서 새 패턴을 설정하세요.';
+    }
+    lockStatus.textContent = text;
+    lockStatus.className = 'lock-status' + (err ? ' err' : '');
+    if (lockPad) lockPad.setEnabled(state.lockMode === 'pattern' && !busy && cdLeft <= 0 && pLeft <= 0);
+    if (lockPinOkBtn) lockPinOkBtn.disabled = busy || cdLeft > 0;
+  }
+  function handleLockPatternComplete(patternStr, dotCount) {
+    if (!state.lockOpen || state.lockMode !== 'pattern') return;
+    if (state.patternBusy || state.pinBusy) return;
+    if (dotCount < PATTERN_MIN_DOTS) {
+      state.lockMsg = { text: '4개 이상의 점을 연결하세요.', err: true };
+      renderLockStatus();
+      return;
+    }
+    var g = loadGuard();
+    var now = Date.now();
+    if (g.patternLockUntil && now < g.patternLockUntil) {
+      recordIntrusion(dotCount, 'plocked');
+      state.lockMsg = { text: '패턴이 일시 잠겼습니다. 복구 코드로 열어 주세요.', err: true };
+      renderLockStatus();
+      return;
+    }
+    if (g.lockUntil && now < g.lockUntil) {
+      recordIntrusion(dotCount, 'locked');
+      state.lockMsg = { text: '잠시 후 다시 시도하세요.', err: true };
+      renderLockStatus();
+      return;
+    }
+    state.patternBusy = true;
+    state.lockMsg = { text: '확인 중…', err: false };
+    renderLockStatus();
+    tryUnlockSecret(patternStr, 'pattern').then(function (res) {
+      state.patternBusy = false;
+      if (res) {
+        resetGuard();
+        return openVault(res);
+      }
+      var g2 = loadGuard();
+      var nf = (g2.fails || 0) + 1;
+      var npf = (g2.pfails || 0) + 1;
+      var cd = cooldownFor(nf);
+      var locked = npf >= PATTERN_MAX_FAILS;
+      saveGuard({
+        fails: nf,
+        lockUntil: cd > 0 ? Date.now() + cd * 1000 : 0,
+        lastFail: Date.now(),
+        pfails: locked ? 0 : npf,
+        patternLockUntil: locked ? Date.now() + PATTERN_LOCK_MS : (g2.patternLockUntil || 0)
+      });
+      recordIntrusion(dotCount, 'pfail');
+      if (nf >= WIPE_THRESHOLD && isWipeArmed()) {
+        return wipeAllData('wipe');
+      }
+      if (locked) {
+        state.lockMsg = { text: '패턴을 5회 연속 틀렸습니다. 5분간 일시 잠금입니다. 복구 코드로 열 수 있습니다.', err: true };
+      } else {
+        state.lockMsg = { text: '패턴이 일치하지 않습니다. (남은 기회 ' + (PATTERN_MAX_FAILS - npf) + '회)', err: true };
+      }
+      renderLockStatus();
+      return null;
+    }, function () {
+      state.patternBusy = false;
+      state.lockMsg = { text: '확인 중 오류가 발생했습니다.', err: true };
+      renderLockStatus();
+    });
+  }
+  function submitLegacyPin() {
+    if (!state.lockOpen || state.lockMode !== 'legacy-pin') return;
+    if (state.pinBusy || state.patternBusy) return;
+    var pin = state.lockPin;
+    var g = loadGuard();
+    var now = Date.now();
+    if (g.lockUntil && now < g.lockUntil) {
+      if (pin.length) recordIntrusion(pin.length, 'locked');
+      state.lockMsg = { text: '잠시 후 다시 시도하세요.', err: true };
+      renderLockStatus();
+      return;
+    }
+    if (!PIN_RE.test(pin)) {
+      state.lockMsg = { text: 'PIN은 6~12자리 숫자입니다.', err: true };
+      renderLockStatus();
+      return;
+    }
+    state.pinBusy = true;
+    state.lockMsg = { text: '확인 중…', err: false };
+    renderLockStatus();
+    tryUnlockSecret(pin, 'pin').then(function (res) {
+      if (res) {
+        resetGuard();
+        state.pinBusy = false;
+        state.lockPin = '';
+        return openVault(res);
+      }
+      var g2 = loadGuard();
+      var fails = (g2.fails || 0) + 1;
+      var cd = cooldownFor(fails);
+      saveGuard({
+        fails: fails,
+        lockUntil: cd > 0 ? Date.now() + cd * 1000 : 0,
+        lastFail: Date.now(),
+        pfails: g2.pfails || 0,
+        patternLockUntil: g2.patternLockUntil || 0
+      });
+      recordIntrusion(pin.length, 'fail');
+      state.pinBusy = false;
+      state.lockPin = '';
+      renderPinDots();
+      if (fails >= WIPE_THRESHOLD && isWipeArmed()) {
+        return wipeAllData('wipe');
+      }
+      state.lockMsg = { text: '비밀번호가 일치하지 않습니다.' + (cd > 0 ? ' (' + cd + '초 후 다시 시도)' : ''), err: true };
+      renderLockStatus();
+      return null;
+    }, function () {
+      state.pinBusy = false;
+      state.lockMsg = { text: '확인 중 오류가 발생했습니다.', err: true };
+      renderLockStatus();
+    });
+  }
+  function appendLockPinKey(k) {
+    if (!state.lockOpen || state.lockMode !== 'legacy-pin') return;
+    if (state.pinBusy || state.patternBusy) return;
+    if (k === 'del') {
+      state.lockMsg = null;
+      state.lockPin = state.lockPin.slice(0, -1);
+      renderPinDots();
+      renderLockStatus();
+      return;
+    }
+    if (!/^[0-9]$/.test(k)) return;
+    if (state.lockPin.length >= 12) return;
+    state.lockMsg = null;
+    state.lockPin += k;
+    renderPinDots();
+    renderLockStatus();
+  }
+
+  /* ============================================================
+   * 복구 코드 모달 (패턴 분실 / 5회 실패 잠금 폴백)
+   * ============================================================ */
+  function openRecoveryModal() {
     openModal(function (card, close) {
       card.appendChild(el('h2', { class: 'modal-title', text: '복구 코드로 열기' }));
-      card.appendChild(el('p', { class: 'modal-text', text: '초기 설정 때 발급받은 복구 코드를 입력하세요. 복구 코드는 마스터 금고만 열 수 있으며, 미끼 금고는 열지 않습니다.' }));
+      card.appendChild(el('p', { class: 'modal-text', text: '금고를 만들 때 발급받은 복구 코드를 입력하세요. 패턴을 잊었거나 5회 연속 틀려 일시 잠겼을 때 이 코드로 금고를 열 수 있습니다.' }));
       var input = el('input', { class: 'field mono', id: 'recoveryInput', type: 'text', autoComplete: 'off', placeholder: 'XXXX-XXXX-XXXX-XXXX' });
       card.appendChild(input);
       var errEl = el('div', { class: 'error-text', id: 'recoveryError' });
       card.appendChild(errEl);
       var row = el('div', { class: 'modal-actions' });
-      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', text: '취소', on: { click: close } }));
+      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'recoveryCancelBtn', text: '취소', on: { click: close } }));
       var submit = el('button', { class: 'btn btn-primary', type: 'button', id: 'recoverySubmitBtn', text: '복구 코드로 열기' });
       row.appendChild(submit);
       card.appendChild(row);
@@ -1436,15 +1487,39 @@ select.field { padding-right: 34px; }
             recordIntrusion(code.length, 'recovery');
             errEl.textContent = '복구 코드가 일치하지 않습니다.';
             submit.disabled = false;
-            return;
+            return null;
           }
           resetGuard();
-          closeModal();
-          showToast('복구 코드로 금고를 열었습니다.');
-          return openVault(res);
-        }, function () { submit.disabled = false; errEl.textContent = '복구에 실패했습니다.'; });
+          closeModal(true);
+          return openVault(res).then(function () {
+            if (state.unlocked) showToast('복구 코드로 금고를 열었습니다. 보안 탭에서 패턴을 새로 설정할 수 있습니다.');
+          });
+        }, function () {
+          submit.disabled = false;
+          errEl.textContent = '복구에 실패했습니다.';
+        });
       });
     });
+  }
+  function showRecoveryReissueModal(code) {
+    openModal(function (card, close) {
+      card.appendChild(el('div', { class: 'modal-sub', text: 'RECOVERY CODE · 1회만 표시' }));
+      card.appendChild(el('h2', { class: 'modal-title', text: '새 복구 코드가 발급되었습니다' }));
+      card.appendChild(el('p', { class: 'modal-text', text: '기존 복구 코드는 무효화되었습니다. 새 복구 코드는 이 화면에서 한 번만 표시되며 어디에도 저장되지 않습니다.' }));
+      card.appendChild(el('div', { class: 'recovery-box mono', id: 'recoveryReissueCode', text: code }));
+      var copyBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'recoveryReissueCopyBtn', text: '복구 코드 복사' });
+      copyBtn.style.width = '100%';
+      copyBtn.addEventListener('click', function () { copyText(code); });
+      card.appendChild(copyBtn);
+      var ack = el('input', { type: 'checkbox', id: 'recoveryReissueAck' });
+      card.appendChild(el('label', { class: 'check-row', htmlFor: 'recoveryReissueAck' }, [ack, el('span', { text: '새 복구 코드를 안전한 곳에 저장했습니다.' })]));
+      var doneBtn = el('button', { class: 'btn btn-primary', type: 'button', id: 'recoveryReissueDoneBtn', text: '확인', disabled: true });
+      doneBtn.style.width = '100%';
+      doneBtn.style.marginTop = '12px';
+      ack.addEventListener('change', function () { doneBtn.disabled = !ack.checked; });
+      doneBtn.addEventListener('click', function () { closeModal(); showToast('새 복구 코드가 적용되었습니다.'); });
+      card.appendChild(doneBtn);
+    }, { dismissible: false });
   }
 
   /* ============================================================
@@ -1460,6 +1535,7 @@ select.field { padding-right: 34px; }
     }
     clearNode(vaultMain);
     clearNode(fabHolder);
+    activeSecPad = null;
     if (state.tab === 'notes') renderNotes();
     else if (state.tab === 'photos') renderPhotos();
     else if (state.tab === 'files') renderFiles();
@@ -1519,7 +1595,7 @@ select.field { padding-right: 34px; }
     if (!files.length) {
       vaultMain.appendChild(el('div', { class: 'empty-card' }, [
         el('div', { class: 'empty-title', text: '아직 저장된 파일이 없습니다' }),
-        el('div', { text: '문서·문서 파일은 암호화되어 저장되며, 필요할 때 복호화해 내려받을 수 있습니다.' })
+        el('div', { text: '문서·파일은 암호화되어 저장되며, 필요할 때 복호화해 내려받을 수 있습니다.' })
       ]));
     } else {
       files.forEach(function (item) {
@@ -1560,10 +1636,127 @@ select.field { padding-right: 34px; }
     card.appendChild(el('div', { class: 'sec-head', text: heading }));
     return card;
   }
+
   function renderSecurity() {
     var wrap = el('div');
 
-    /* 자동 잠금 + 자폭 */
+    /* 1) 패턴 잠금 (변경 / 레거시 금고 패턴 등록) */
+    var cPat = secCard('LOCK PATTERN · 잠금 패턴');
+    var patSlot = findHeaderSlotBySalt(state.settings.patternSalt);
+    var patRegistered = !!state.settings.patternSalt && patSlot >= 0;
+    if (!patRegistered) state.patternEditMode = false;
+    if (patRegistered && !state.patternEditMode) {
+      cPat.appendChild(secRow('패턴 잠금 등록됨', '앱을 열면 이 3×3 패턴으로 금고를 엽니다. 패턴 원문과 해시는 어디에도 저장되지 않고, 별도 랜덤 솔트 + PBKDF2-SHA256(310,000회)로 같은 암호화 키(DEK)를 감쌉니다.', null));
+      var patMsg = el('div', { class: 'status-line', id: 'patternSetupMsg' });
+      var patChangeBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'patternChangeBtn', text: '패턴 변경' });
+      patChangeBtn.addEventListener('click', function () {
+        state.patternEditMode = true;
+        state.patternStage = 0;
+        state.patternFirst = null;
+        renderVault();
+      });
+      cPat.appendChild(el('div', { class: 'sec-row stack' }, [el('div', { class: 'btn-row' }, [patChangeBtn]), patMsg]));
+    } else {
+      cPat.appendChild(el('div', { class: 'sec-row stack' }, [
+        el('div', { class: 'sec-info' }, [
+          el('div', { class: 'sec-label', text: patRegistered ? '패턴 변경' : '3×3 패턴 등록' }),
+          el('div', { class: 'sec-desc', text: patRegistered
+            ? '새 패턴을 두 번 그려 변경합니다. 기존 패턴은 즉시 무효화되며 복구 코드는 그대로 유효합니다.'
+            : '최소 4개 이상의 점을 연결한 3×3 패턴을 두 번 그려 등록합니다. 패턴 자체나 해시는 저장되지 않고, 별도 랜덤 솔트 + PBKDF2-SHA256(310,000회)로 같은 암호화 키(DEK)를 감쌉니다.' })
+        ])
+      ]));
+      var patMsgEl = el('div', { class: 'status-line', id: 'patternSetupMsg', text: '새 패턴을 그려 주세요 (최소 4점).' });
+      var setupCanvas = el('canvas', { id: 'patternSetupPad', class: 'pattern-canvas', width: '300', height: '300', 'aria-label': '3×3 패턴 등록 패드' });
+      setupCanvas.style.touchAction = 'none';
+      var secPad = createPatternPad(setupCanvas, {
+        holdMs: 220,
+        onComplete: function (str, count) {
+          if (count < PATTERN_MIN_DOTS) {
+            patMsgEl.className = 'status-line err';
+            patMsgEl.textContent = '4개 이상의 점을 연결하세요.';
+            return;
+          }
+          if (state.patternStage === 0) {
+            state.patternStage = 1;
+            state.patternFirst = str;
+            patMsgEl.className = 'status-line';
+            patMsgEl.textContent = '확인을 위해 한 번 더 그려 주세요.';
+            return;
+          }
+          if (state.patternStage === 1) {
+            if (state.patternFirst !== str) {
+              state.patternStage = 0;
+              state.patternFirst = null;
+              patMsgEl.className = 'status-line err';
+              patMsgEl.textContent = '패턴이 일치하지 않습니다. 처음부터 다시 그려 주세요.';
+              return;
+            }
+            state.patternStage = 2;
+            state.patternFirst = null;
+            secPad.setEnabled(false);
+            patMsgEl.className = 'status-line';
+            patMsgEl.textContent = '패턴을 저장하는 중…';
+            registerPattern(str).then(function () {
+              state.patternStage = 0;
+              state.patternEditMode = false;
+              renderVault();
+              showToast('패턴을 저장했습니다. 다음부터 앱을 열면 이 패턴으로 잠금을 해제합니다.');
+            }, function (e) {
+              state.patternStage = 0;
+              secPad.setEnabled(true);
+              patMsgEl.className = 'status-line err';
+              patMsgEl.textContent = (e && e.message === 'used') ? '이미 사용 중인 패턴입니다.' : '패턴 저장에 실패했습니다.';
+            });
+          }
+        }
+      });
+      secPad.setHideLine(loadUiPref().hidePatternLine);
+      activeSecPad = secPad;
+      var patBox = el('div', { class: 'pattern-setup' }, [setupCanvas, patMsgEl]);
+      if (patRegistered) {
+        var patCancelBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'patternCancelBtn', text: '취소' });
+        patCancelBtn.addEventListener('click', function () {
+          state.patternEditMode = false;
+          state.patternStage = 0;
+          state.patternFirst = null;
+          renderVault();
+        });
+        patBox.appendChild(patCancelBtn);
+      }
+      cPat.appendChild(el('div', { class: 'sec-row stack' }, [patBox]));
+    }
+    wrap.appendChild(cPat);
+
+    /* 2) 패턴 표시 — 패턴 선 숨기기 토글 */
+    var cDisp = secCard('PATTERN DISPLAY · 패턴 표시');
+    var hideToggle = el('input', { type: 'checkbox', class: 'switch', id: 'hideLineToggle', checked: loadUiPref().hidePatternLine });
+    hideToggle.addEventListener('change', function () {
+      saveUiPref({ hidePatternLine: hideToggle.checked });
+      var pref = !!hideToggle.checked;
+      if (lockPad) lockPad.setHideLine(pref);
+      if (setupPad) setupPad.setHideLine(pref);
+      if (activeSecPad) activeSecPad.setHideLine(pref);
+      showToast(pref ? '패턴 선을 숨깁니다.' : '패턴 선을 표시합니다.');
+    });
+    cDisp.appendChild(secRow('패턴 선 숨기기', '켜면 패턴을 그리는 동안 연결선이 보이지 않고 점만 표시됩니다. (선 안 보이기)', hideToggle));
+    wrap.appendChild(cDisp);
+
+    /* 3) 복구 코드 재발급 */
+    var cRec = secCard('RECOVERY CODE · 복구 코드');
+    cRec.appendChild(secRow('복구 코드 재발급', '복구 코드는 발급 때 한 번만 표시되고 어디에도 저장되지 않아 다시 확인할 수 없습니다. 분실에 대비해 새 복구 코드로 재발급할 수 있고, 재발급 즉시 기존 복구 코드는 무효화됩니다.', null));
+    var recMsg = el('div', { class: 'status-line', id: 'recoveryReissueMsg' });
+    var reissueBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'recoveryReissueBtn', text: '복구 코드 재발급' });
+    reissueBtn.addEventListener('click', function () {
+      openConfirm('복구 코드 재발급', '새 복구 코드를 발급합니다. 기존 복구 코드는 즉시 무효화됩니다. 계속할까요?', '재발급', function () {
+        return reissueRecoveryCode().then(function (newCode) {
+          showRecoveryReissueModal(newCode);
+        }, function () { showToast('복구 코드 재발급에 실패했습니다.'); });
+      }, true);
+    });
+    cRec.appendChild(el('div', { class: 'sec-row stack' }, [el('div', { class: 'btn-row' }, [reissueBtn]), recMsg]));
+    wrap.appendChild(cRec);
+
+    /* 4) 자동 잠금 + 자폭 */
     var c1 = secCard('AUTO LOCK · 자동 잠금');
     var idleSel = el('select', { class: 'field', id: 'idleSelect' });
     IDLE_OPTIONS.forEach(function (sec) {
@@ -1580,286 +1773,19 @@ select.field { padding-right: 34px; }
         showToast('자동 잠금 시간을 ' + (v === 30 ? '30초' : v === 60 ? '1분' : '3분') + '으로 변경했습니다.');
       });
     });
-    c1.appendChild(secRow('유휴 자동 잠금', '앱이 백그라운드로 전환되거나 이 시간 동안 입력이 없으면 즉시 잠그고 계산기로 돌아갑니다.', idleSel));
+    c1.appendChild(secRow('유휴 자동 잠금', '앱이 백그라운드로 전환되거나 이 시간 동안 입력이 없으면 즉시 잠그고 잠금 화면으로 돌아갑니다.', idleSel));
     var wipeToggle = el('input', { type: 'checkbox', class: 'switch', id: 'wipeToggle', checked: state.wipeOn10 });
     wipeToggle.addEventListener('change', function () {
       saveSettings({ wipeOn10: wipeToggle.checked }).then(function () {
         showToast(wipeToggle.checked ? '연속 10회 실패 시 자동 소거가 켜졌습니다.' : '자동 소거가 꺼졌습니다.');
       });
     });
-    c1.appendChild(secRow('연속 10회 실패 시 자동 소거', 'PIN을 10회 연속 틀리면 헤더와 모든 암호문을 영구 삭제합니다. 복구할 수 없습니다.', wipeToggle));
+    c1.appendChild(secRow('연속 10회 실패 시 자동 소거', '패턴을 10회 연속 틀리면 헤더와 모든 암호문을 영구 삭제합니다. 복구할 수 없습니다.', wipeToggle));
     wrap.appendChild(c1);
 
-    /* 마스터 PIN 변경 */
-    var c2 = secCard('MASTER PIN · 마스터 PIN');
-    var pinNew = el('input', { class: 'field', id: 'pinNew', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '새 PIN (6~12자리 숫자)' });
-    var pinNew2 = el('input', { class: 'field', id: 'pinNew2', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '새 PIN 확인' });
-    var pinMsg = el('div', { class: 'status-line', id: 'pinChangeMsg' });
-    var pinBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'pinChangeBtn', text: '마스터 PIN 변경' });
-    pinBtn.addEventListener('click', function () {
-      var np = pinNew.value.trim(), np2 = pinNew2.value.trim();
-      pinMsg.className = 'status-line err';
-      pinMsg.textContent = '';
-      var pinSlot = (state.meta.unlockedVia === 'pin' && state.meta.slot !== null && state.meta.slot !== undefined)
-        ? state.meta.slot
-        : findHeaderSlotBySalt(state.settings.pinSalt);
-      if (pinSlot === null || pinSlot === undefined || pinSlot < 0) { pinMsg.textContent = '복구 코드로 연 세션에서는 PIN을 변경할 수 없습니다. PIN으로 다시 열어 주세요.'; return; }
-      if (!PIN_RE.test(np)) { pinMsg.textContent = 'PIN은 6~12자리 숫자여야 합니다.'; return; }
-      if (np !== np2) { pinMsg.textContent = '새 PIN 확인이 일치하지 않습니다.'; return; }
-      if (!state.dekRaw || state.dekRaw.length !== 32) { pinMsg.textContent = '키 상태가 올바르지 않습니다.'; return; }
-      pinBtn.disabled = true;
-      tryUnlockSecret(np, 'pin').then(function (exists) {
-        if (exists) throw new Error('used');
-        var dekCopy = new Uint8Array(state.dekRaw);
-        return buildHeader({ type: 'pin', kindId: state.meta.kindId, vaultId: state.meta.vaultId, dekBytes: dekCopy, secret: np, createdAt: state.meta.createdAt || Date.now() }).then(function (hdr) {
-          try { dekCopy.fill(0); } catch (e) {}
-          var list = loadHeaders();
-          if (pinSlot >= list.length) throw new Error('slot');
-          list[pinSlot] = hdr;
-          saveHeaders(list);
-          if (state.meta.unlockedVia === 'pin') {
-            state.meta.slot = pinSlot;
-            state.meta.headerSalt = hdr.salt;
-          }
-          return saveSettings({ pinSalt: hdr.salt }).then(function () {
-            pinNew.value = ''; pinNew2.value = '';
-            pinMsg.className = 'status-line';
-            pinMsg.textContent = '마스터 PIN을 변경했습니다. 새 PIN으로 열 수 있습니다.';
-            showToast('마스터 PIN을 변경했습니다.');
-          });
-        });
-      }).catch(function (e) {
-        pinMsg.className = 'status-line err';
-        pinMsg.textContent = e && e.message === 'used' ? '이미 사용 중인 PIN입니다.' : 'PIN 변경에 실패했습니다.';
-      }).then(function () { pinBtn.disabled = false; });
-    });
-    var pinForm = el('div', { class: 'sec-form' }, [pinNew, pinNew2, pinBtn, pinMsg]);
-    var c2body = el('div', { class: 'sec-row stack' }, [
-      el('div', { class: 'sec-info' }, [
-        el('div', { class: 'sec-label', text: '마스터 PIN 변경' }),
-        el('div', { class: 'sec-desc', text: '같은 암호화 키를 유지한 채 새 PIN으로 헤더만 다시 감쌉니다. 복구 코드는 그대로 유효합니다.' })
-      ]),
-      pinForm
-    ]);
-    c2.appendChild(c2body);
-    wrap.appendChild(c2);
-
-    /* 3×3 패턴 잠금 */
-    var cPat = secCard('PATTERN LOCK · 패턴 잠금');
-    var patSlot = findHeaderSlotBySalt(state.settings.patternSalt);
-    var patRegistered = !!state.settings.patternSalt && patSlot >= 0;
-    if (!patRegistered) state.patternEditMode = false;
-    if (patRegistered && !state.patternEditMode) {
-      cPat.appendChild(secRow('패턴 잠금 등록됨', (state.meta.kindId === 'decoy' ? '미끼 금고' : '이 금고') + '가 3×3 패턴으로 열립니다. 계산기에서 = 을 길게 누르거나 비밀 수식+ = 으로 잠금 화면을 열면 패턴 패드가 바로 뜹니다. 패턴 자체나 해시는 저장되지 않습니다.', null));
-      var patMsg = el('div', { class: 'status-line', id: 'patternSetupMsg' });
-      var patChangeBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'patternChangeBtn', text: '패턴 변경' });
-      var patRemoveBtn = el('button', { class: 'btn btn-danger btn-sm', type: 'button', id: 'patternRemoveBtn', text: '패턴 삭제' });
-      patChangeBtn.addEventListener('click', function () {
-        state.patternEditMode = true;
-        state.patternStage = 0;
-        state.patternFirst = null;
-        renderVault();
-      });
-      patRemoveBtn.addEventListener('click', function () {
-        openConfirm('패턴 삭제', (state.meta.kindId === 'decoy' ? '미끼 금고' : '이 금고') + '의 패턴 잠금을 삭제할까요? 마스터 PIN과 복구 코드는 그대로 유효합니다.', '삭제', function () {
-          return removePattern().then(function () {
-            state.patternEditMode = false;
-            renderVault();
-            showToast('패턴 잠금을 삭제했습니다.');
-          });
-        }, true);
-      });
-      cPat.appendChild(el('div', { class: 'sec-row stack' }, [el('div', { class: 'btn-row' }, [patChangeBtn, patRemoveBtn]), patMsg]));
-    } else {
-      cPat.appendChild(el('div', { class: 'sec-row stack' }, [
-        el('div', { class: 'sec-info' }, [
-          el('div', { class: 'sec-label', text: patRegistered ? '패턴 변경' : '3×3 패턴 등록' }),
-          el('div', { class: 'sec-desc', text: '최소 4개 이상의 점을 연결한 3×3 패턴을 두 번 그려 등록합니다. 패턴 자체나 해시는 저장되지 않고, 별도 랜덤 솔트 + PBKDF2-SHA256(310,000회)로 같은 암호화 키(DEK)를 한 번 더 감쌉니다. 패턴을 5회 연속 틀리면 패턴이 일시 잠기며 마스터 비밀번호로만 해제할 수 있습니다.' })
-        ])
-      ]));
-      var patMsgEl = el('div', { class: 'status-line', id: 'patternSetupMsg', text: '새 패턴을 그려 주세요 (최소 4점).' });
-      var setupCanvas = el('canvas', { id: 'patternSetupPad', class: 'pattern-canvas', width: '300', height: '300', 'aria-label': '3×3 패턴 등록 패드' });
-      setupCanvas.style.touchAction = 'none';
-      var setupPad = null;
-      setupPad = createPatternPad(setupCanvas, {
-        holdMs: 220,
-        onComplete: function (str, count) {
-          if (count < PATTERN_MIN_DOTS) {
-            patMsgEl.className = 'status-line err';
-            patMsgEl.textContent = '4개 이상의 점을 연결하세요.';
-            return;
-          }
-          if (state.patternStage === 0) {
-            state.patternStage = 1;
-            state.patternFirst = str;
-            patMsgEl.className = 'status-line';
-            patMsgEl.textContent = '같은 패턴을 한 번 더 그려 주세요.';
-            return;
-          }
-          if (state.patternStage === 1) {
-            if (state.patternFirst !== str) {
-              state.patternStage = 0;
-              state.patternFirst = null;
-              patMsgEl.className = 'status-line err';
-              patMsgEl.textContent = '패턴이 일치하지 않습니다. 처음부터 다시 그려 주세요.';
-              return;
-            }
-            state.patternStage = 2;
-            state.patternFirst = null;
-            if (setupPad) setupPad.setEnabled(false);
-            patMsgEl.className = 'status-line';
-            patMsgEl.textContent = '패턴을 등록하는 중…';
-            registerPattern(str).then(function () {
-              state.patternStage = 0;
-              state.patternEditMode = false;
-              renderVault();
-              showToast('패턴 잠금을 등록했습니다. = 길게 누르기로 잠금 화면을 열 수 있습니다.');
-            }, function (e) {
-              state.patternStage = 0;
-              if (setupPad) setupPad.setEnabled(true);
-              patMsgEl.className = 'status-line err';
-              patMsgEl.textContent = (e && e.message === 'used') ? '다른 금고에서 이미 사용 중인 패턴입니다.' : '패턴 등록에 실패했습니다.';
-            });
-          }
-        }
-      });
-      var patBox = el('div', { class: 'pattern-setup' }, [setupCanvas, patMsgEl]);
-      if (patRegistered) {
-        var patCancelBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'patternCancelBtn', text: '취소' });
-        patCancelBtn.addEventListener('click', function () {
-          state.patternEditMode = false;
-          state.patternStage = 0;
-          state.patternFirst = null;
-          renderVault();
-        });
-        patBox.appendChild(patCancelBtn);
-      }
-      cPat.appendChild(el('div', { class: 'sec-row stack' }, [patBox]));
-    }
-    wrap.appendChild(cPat);
-
-    /* 비밀 수식 트리거 */
-    var cTrig = secCard('SECRET TRIGGER · 비밀 수식');
-    var trigNow = loadTrig();
-    cTrig.appendChild(secRow(trigNow ? '비밀 수식 설정됨' : '비밀 수식 설정 안 됨', '계산기에 이 수식을 입력하고 = 을 누르면 잠금 화면이 열립니다. 수식은 잠금 화면을 여는 트리거일 뿐 잠금 키가 아니며, 원문 대신 랜덤 솔트가 붙은 SHA-256 해시만 저장됩니다. (기본 트리거: = 길게 누르기)', null));
-    var trigInput = el('input', { class: 'field', id: 'triggerInput', type: 'text', maxLength: 32, autoComplete: 'off', placeholder: '예: 12+34' });
-    var trigMsg = el('div', { class: 'status-line', id: 'triggerMsg' });
-    var trigSetBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'triggerSetBtn', text: trigNow ? '비밀 수식 변경' : '비밀 수식 설정' });
-    var trigClearBtn = el('button', { class: 'btn btn-danger btn-sm', type: 'button', id: 'triggerClearBtn', text: '비밀 수식 해제' });
-    if (!trigNow) trigClearBtn.style.display = 'none';
-    trigSetBtn.addEventListener('click', function () {
-      var raw = trigInput.value.trim();
-      var norm = normalizeTriggerExpr(raw);
-      trigMsg.className = 'status-line err';
-      trigMsg.textContent = '';
-      if (!norm || norm.length > 32) { trigMsg.textContent = '수식을 입력하세요 (32자 이내).'; return; }
-      if (PIN_RE.test(norm)) { trigMsg.textContent = '6~12자리 숫자만으로는 비밀 수식으로 설정할 수 없습니다. 연산자를 포함하세요.'; return; }
-      if (!/[+\-*/]/.test(norm)) { trigMsg.textContent = '+, -, ×, ÷ 중 하나 이상 포함한 계산 수식을 입력하세요.'; return; }
-      var ev = evaluateExpression(norm);
-      if (!ev.ok) { trigMsg.textContent = '계산기에서 계산 가능한 수식을 입력하세요.'; return; }
-      var salt = bytesToB64(randomBytes(16));
-      triggerHash({ salt: salt }, norm).then(function (h) {
-        saveTrig({ salt: salt, hash: h });
-        trigInput.value = '';
-        trigMsg.className = 'status-line';
-        trigMsg.textContent = '비밀 수식이 설정되었습니다.';
-        trigClearBtn.style.display = '';
-        trigSetBtn.textContent = '비밀 수식 변경';
-        showToast('비밀 수식이 설정되었습니다. 수식+ = 으로 잠금 화면이 열립니다.');
-      });
-    });
-    trigClearBtn.addEventListener('click', function () {
-      clearTrig();
-      trigInput.value = '';
-      trigMsg.className = 'status-line';
-      trigMsg.textContent = '비밀 수식을 해제했습니다.';
-      trigClearBtn.style.display = 'none';
-      trigSetBtn.textContent = '비밀 수식 설정';
-      showToast('비밀 수식을 해제했습니다.');
-    });
-    cTrig.appendChild(el('div', { class: 'sec-row stack' }, [
-      el('div', { class: 'sec-form' }, [trigInput, el('div', { class: 'btn-row' }, [trigSetBtn, trigClearBtn]), trigMsg])
-    ]));
-    wrap.appendChild(cTrig);
-
-    /* 미끼 금고 */
-    var c3 = secCard('DURESS · 미끼 금고');
-    if (state.settings.decoyConfigured) {
-      c3.appendChild(secRow('상태', '미끼 금고가 설정되어 있습니다. 미끼 PIN을 계산기에 입력하고 = 을 누르면 위장용 가짜 금고가 열립니다.', null));
-      var dCur = el('input', { class: 'field', id: 'decoyCurPin', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '현재 미끼 PIN' });
-      var dNew = el('input', { class: 'field', id: 'decoyNewPin', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '새 미끼 PIN (6~12자리)' });
-      var dNew2 = el('input', { class: 'field', id: 'decoyNewPin2', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '새 미끼 PIN 확인' });
-      var dMsg = el('div', { class: 'status-line', id: 'decoyMsg' });
-      var dBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'decoyChangeBtn', text: '미끼 PIN 변경' });
-      dBtn.addEventListener('click', function () {
-        var cur = dCur.value.trim(), np = dNew.value.trim(), np2 = dNew2.value.trim();
-        dMsg.className = 'status-line err'; dMsg.textContent = '';
-        if (!PIN_RE.test(np)) { dMsg.textContent = '새 미끼 PIN은 6~12자리 숫자여야 합니다.'; return; }
-        if (np !== np2) { dMsg.textContent = '새 미끼 PIN 확인이 일치하지 않습니다.'; return; }
-        if (cur === np) { dMsg.textContent = '현재 미끼 PIN과 다른 PIN을 입력하세요.'; return; }
-        dBtn.disabled = true;
-        tryUnlockSecret(cur, 'pin').then(function (res) {
-          if (!res || res.meta.kindId !== 'decoy') throw new Error('cur');
-          return tryUnlockSecret(np, 'pin').then(function (exists) {
-            if (exists) throw new Error('used');
-            var dekCopy = b64ToBytes(res.meta.dek);
-            return buildHeader({ type: 'pin', kindId: 'decoy', vaultId: res.meta.vaultId, dekBytes: dekCopy, secret: np, createdAt: res.meta.createdAt || Date.now() }).then(function (hdr) {
-              try { dekCopy.fill(0); } catch (e) {}
-              var list = loadHeaders();
-              list[res.slot] = hdr;
-              saveHeaders(list);
-              dCur.value = ''; dNew.value = ''; dNew2.value = '';
-              dMsg.className = 'status-line';
-              dMsg.textContent = '미끼 PIN을 변경했습니다.';
-              showToast('미끼 PIN을 변경했습니다.');
-            });
-          });
-        }).catch(function (e) {
-          dMsg.className = 'status-line err';
-          var m = e && e.message;
-          dMsg.textContent = m === 'cur' ? '현재 미끼 PIN이 일치하지 않습니다.' : (m === 'used' ? '이미 사용 중인 PIN입니다.' : '미끼 PIN 변경에 실패했습니다.');
-        }).then(function () { dBtn.disabled = false; });
-      });
-      c3.appendChild(el('div', { class: 'sec-row stack' }, [
-        el('div', { class: 'sec-info' }, [
-          el('div', { class: 'sec-label', text: '미끼 PIN 변경' }),
-          el('div', { class: 'sec-desc', text: '현재 미끼 PIN을 확인한 뒤 새 미끼 PIN으로 다시 감쌉니다.' })
-        ]),
-        el('div', { class: 'sec-form' }, [dCur, dNew, dNew2, dBtn, dMsg])
-      ]));
-    } else {
-      c3.appendChild(secRow('미끼 금고 설정', '미끼 PIN은 완전히 독립된 salt·키로 암호화된 가짜 금고를 엽니다. 강압 상황에서 미끼 PIN + = 을 입력하면 아무 표시 없이 위장용 메모·사진이 든 금고가 열립니다.', null));
-      var dPin = el('input', { class: 'field', id: 'decoyPin', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '미끼 PIN (6~12자리 숫자)' });
-      var dPin2 = el('input', { class: 'field', id: 'decoyPin2', type: 'password', inputMode: 'numeric', maxLength: 12, autoComplete: 'off', placeholder: '미끼 PIN 확인' });
-      var dMsg2 = el('div', { class: 'status-line', id: 'decoyMsg' });
-      var dBtn2 = el('button', { class: 'btn btn-gold btn-sm', type: 'button', id: 'decoyCreateBtn', text: '미끼 금고 만들기' });
-      dBtn2.addEventListener('click', function () {
-        var p = dPin.value.trim(), p2 = dPin2.value.trim();
-        dMsg2.className = 'status-line err'; dMsg2.textContent = '';
-        if (!PIN_RE.test(p)) { dMsg2.textContent = '미끼 PIN은 6~12자리 숫자여야 합니다.'; return; }
-        if (p !== p2) { dMsg2.textContent = '미끼 PIN 확인이 일치하지 않습니다.'; return; }
-        dBtn2.disabled = true;
-        createDecoyVault(p).then(function () {
-          dBtn2.disabled = false;
-        }, function (e) {
-          dBtn2.disabled = false;
-          dMsg2.className = 'status-line err';
-          dMsg2.textContent = (e && e.message === 'used') ? '이미 사용 중인 PIN입니다.' : '미끼 금고 생성에 실패했습니다.';
-        });
-      });
-      c3.appendChild(el('div', { class: 'sec-row stack' }, [
-        el('div', { class: 'sec-info' }, [
-          el('div', { class: 'sec-label', text: '미끼 금고 만들기' }),
-          el('div', { class: 'sec-desc', text: '미끼 금고에는 위장용 메모 2개와 사진 1개가 자동으로 채워집니다. 언제든 미끼 PIN으로 열어 진짜처럼 보이게 할 수 있습니다.' })
-        ]),
-        el('div', { class: 'sec-form' }, [dPin, dPin2, dBtn2, dMsg2])
-      ]));
-    }
-    wrap.appendChild(c3);
-
-    /* 침입 로그 */
+    /* 5) 침입 로그 */
     var c4 = secCard('INTRUSION LOG · 침입 시도 로그');
-    c4.appendChild(secRow('기록', '실패한 PIN 시도 시각과 입력 길이만 기록합니다. 입력한 PIN 값 자체는 어디에도 저장하지 않습니다.', null));
+    c4.appendChild(secRow('기록', '실패한 시도 시각과 입력 점 개수(또는 길이)만 기록합니다. 입력한 패턴·비밀번호·복구 코드 값 자체는 어디에도 저장하지 않습니다.', null));
     var logs = loadIntrusions();
     var intrList = el('div', { class: 'intr-list', id: 'intrList' });
     if (!logs.length) {
@@ -1872,7 +1798,7 @@ select.field { padding-right: 34px; }
         intrList.appendChild(el('div', { class: 'intr-row' }, [
           el('span', { text: fmtDate(entry.t) }),
           el('span', {}, [
-            el('span', { text: (entry.len | 0) + '자리 · ' }),
+            el('span', { text: (entry.len | 0) + (entry.r === 'pfail' || entry.r === 'plocked' ? '점 · ' : '자리 · ') }),
             el('span', { class: tagClass, text: label })
           ])
         ]));
@@ -1889,77 +1815,34 @@ select.field { padding-right: 34px; }
     c4.appendChild(clearBtn);
     wrap.appendChild(c4);
 
-    /* 암호화 백업 */
+    /* 6) 암호화 백업 */
     var c5 = secCard('ENCRYPTED BACKUP · 암호화 백업');
-    c5.appendChild(secRow('백업 내보내기 / 가져오기', '이미 AES-256-GCM으로 암호화된 헤더와 암호문만 담긴 .aegisvault 파일입니다. PIN·평문은 포함되지 않습니다.', null));
+    c5.appendChild(secRow('백업 내보내기 / 가져오기', '이미 AES-256-GCM으로 암호화된 헤더와 암호문만 담긴 .aegisvault 파일입니다. 패턴·복구 코드·평문은 포함되지 않습니다.', null));
     var exportBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'exportBackupBtn', text: '백업 내보내기 (.aegisvault)' });
     var importBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'importBackupBtn', text: '백업 가져오기' });
     exportBtn.addEventListener('click', function () { exportBackup().catch(function () { showToast('백업 내보내기에 실패했습니다.'); }); });
     importBtn.addEventListener('click', function () {
-      openConfirm('백업 가져오기', '현재 금고의 모든 데이터(미끼 금고 포함)가 백업 파일의 내용으로 교체됩니다. 계속할까요?', '계속', function () {
+      openConfirm('백업 가져오기', '현재 금고의 모든 암호화 데이터가 백업 파일의 내용으로 교체됩니다. 계속할까요?', '계속', function () {
         pickFile('.aegisvault,application/json', function (file) { return importBackupFile(file, { fromSetup: false }); });
       }, false);
     });
     c5.appendChild(el('div', { class: 'sec-row stack' }, [el('div', { class: 'btn-row' }, [exportBtn, importBtn])]));
     wrap.appendChild(c5);
 
-    /* 위험 구역 */
+    /* 7) 위험 구역 */
     var c6 = secCard('DANGER ZONE · 초기화');
-    c6.appendChild(secRow('금고 초기화', '이 기기의 금고 데이터와 헤더, 미끼 금고, 침입 로그를 모두 영구 삭제합니다. 복구할 수 없습니다.', null));
+    c6.appendChild(secRow('금고 초기화', '이 기기의 금고 데이터와 헤더, 침입 로그를 모두 영구 삭제합니다. 복구할 수 없습니다.', null));
     var resetBtn = el('button', { class: 'btn btn-danger btn-sm', type: 'button', id: 'resetVaultBtn', text: '모든 금고 데이터 삭제' });
     resetBtn.style.margin = '0 15px 15px';
     resetBtn.addEventListener('click', function () {
-      openConfirm('금고 초기화', '모든 금고 데이터(본 금고·미끼 금고·헤더·침입 로그)를 영구 삭제합니다. 이 작업은 되돌릴 수 없습니다.', '영구 삭제', function () {
-        wipeAllData().then(function () {
-          showToast('모든 금고 데이터가 삭제되었습니다.');
-          if (loadHeaders().length === 0) showSetupModal();
-        });
+      openConfirm('금고 초기화', '모든 금고 데이터(헤더·암호문·침입 로그)를 영구 삭제합니다. 이 작업은 되돌릴 수 없습니다.', '영구 삭제', function () {
+        return wipeAllData('reset');
       }, true);
     });
     c6.appendChild(resetBtn);
     wrap.appendChild(c6);
 
     vaultMain.appendChild(wrap);
-  }
-
-  /* ============================================================
-   * Decoy vault creation
-   * ============================================================ */
-  function createDecoyVault(pin) {
-    return tryUnlockSecret(pin, 'pin').then(function (exists) {
-      if (exists) throw new Error('used');
-      var dekBytes = randomBytes(32);
-      var vaultId = newId();
-      var now = Date.now();
-      var pinHdr = null;
-      return buildHeader({ type: 'pin', kindId: 'decoy', vaultId: vaultId, dekBytes: dekBytes, secret: pin, createdAt: now }).then(function (hdr) {
-        pinHdr = hdr;
-        var list = loadHeaders();
-        list.push(hdr);
-        saveHeaders(list);
-        return importDek(dekBytes);
-      }).then(function (dekKey) {
-        var day = 86400000;
-        return putEncryptedItem(dekKey, vaultId, { kind: 'settings', idleSec: 60, wipeOn10: false, decoyConfigured: false, patternSalt: null, pinSalt: pinHdr ? pinHdr.salt : null, createdAt: now, updatedAt: now }).then(function () {
-          return putEncryptedItem(dekKey, vaultId, { kind: 'note', title: '장보기 메모', body: '우유 1L, 계란 한 판, 사과 4개\n김치찌개용 돼지고기 300g, 두부 1모', createdAt: now - day * 2, updatedAt: now - day * 2 });
-        }).then(function () {
-          return putEncryptedItem(dekKey, vaultId, { kind: 'note', title: '집 메모', body: '관리비 납부일: 매월 25일\n와이파이: home_5g / 0312-5588\n현관 비밀번호는 따로 적지 않기', createdAt: now - day * 5, updatedAt: now - day * 5 });
-        }).then(function () {
-          var b64 = DECOY_PHOTO_DATA_URL.slice(DECOY_PHOTO_DATA_URL.indexOf(',') + 1);
-          var size = Math.floor(b64.length * 3 / 4);
-          return putEncryptedItem(dekKey, vaultId, { kind: 'photo', name: 'IMG_2041.jpg', mime: 'image/jpeg', size: size, dataUrl: DECOY_PHOTO_DATA_URL, createdAt: now - day * 3, updatedAt: now - day * 3 });
-        }).then(function () {
-          try { dekBytes.fill(0); } catch (e) {}
-          return saveSettings({ decoyConfigured: true });
-        }).then(function () {
-          renderVault();
-          showToast('미끼 금고가 설정되었습니다. 미끼 PIN을 입력하고 = 을 누르면 열립니다.');
-        });
-      }, function (e) {
-        try { dekBytes.fill(0); } catch (e2) {}
-        throw e;
-      });
-    });
   }
 
   /* ============================================================
@@ -1972,7 +1855,7 @@ select.field { padding-right: 34px; }
       if (exists && exists.slot !== curSlot) throw new Error('used');
       var dekCopy = new Uint8Array(state.dekRaw);
       return buildHeader({
-        type: 'pattern', kindId: state.meta.kindId, vaultId: state.meta.vaultId,
+        type: 'pattern', kindId: 'real', vaultId: state.meta.vaultId,
         dekBytes: dekCopy, secret: patternStr, createdAt: state.meta.createdAt || Date.now()
       }).then(function (hdr) {
         try { dekCopy.fill(0); } catch (e) {}
@@ -1980,31 +1863,49 @@ select.field { padding-right: 34px; }
         var replacing = curSlot >= 0 && curSlot < list.length;
         if (replacing) list[curSlot] = hdr;
         else list.push(hdr);
-        saveHeaders(list);
-        if (!replacing) savePtnCount(loadPtnCount() + 1);
-        if (state.meta.unlockedVia === 'pin' && state.meta.headerSalt) {
-          var s = findHeaderSlotBySalt(state.meta.headerSalt);
-          if (s >= 0) state.meta.slot = s;
+        // 레거시(v1.0.0~1.0.1) 마스터 PIN 헤더는 패턴 등록 시 정리한다.
+        var pinSalt = state.meta.unlockedVia === 'pin' ? state.meta.headerSalt : null;
+        if (pinSalt) {
+          for (var pi = 0; pi < list.length; pi++) {
+            if (list[pi] && list[pi].salt === pinSalt) { list.splice(pi, 1); break; }
+          }
         }
-        var patch = { patternSalt: hdr.salt };
-        if (!state.settings.pinSalt && state.meta.unlockedVia === 'pin' && state.meta.headerSalt) patch.pinSalt = state.meta.headerSalt;
-        return saveSettings(patch).then(function () { return hdr; });
+        saveHeaders(list);
+        savePtnCount(1);
+        var newIdx = -1;
+        for (var i = 0; i < list.length; i++) { if (list[i] && list[i].salt === hdr.salt) { newIdx = i; break; } }
+        if (state.meta.unlockedVia === 'pattern' || state.meta.unlockedVia === 'pin') {
+          state.meta.slot = newIdx;
+          state.meta.headerSalt = hdr.salt;
+          state.meta.unlockedVia = 'pattern';
+        }
+        return saveSettings({ patternSalt: hdr.salt }).then(function () { return hdr; });
       });
     });
   }
-  function removePattern() {
-    var slot = findHeaderSlotBySalt(state.settings.patternSalt);
-    if (slot >= 0) {
+  function reissueRecoveryCode() {
+    if (!state.unlocked || !state.dekRaw || state.dekRaw.length !== 32) return Promise.reject(new Error('state'));
+    var newCode = generateRecoveryCode();
+    var curSlot = findHeaderSlotBySalt(state.settings.recoverySalt);
+    if (curSlot < 0 && state.meta.unlockedVia === 'recovery' && state.meta.headerSalt) curSlot = findHeaderSlotBySalt(state.meta.headerSalt);
+    var dekCopy = new Uint8Array(state.dekRaw);
+    return buildHeader({
+      type: 'recovery', kindId: 'real', vaultId: state.meta.vaultId,
+      dekBytes: dekCopy, secret: normalizeRecovery(newCode), createdAt: state.meta.createdAt || Date.now()
+    }).then(function (hdr) {
+      try { dekCopy.fill(0); } catch (e) {}
       var list = loadHeaders();
-      list.splice(slot, 1);
+      if (curSlot >= 0 && curSlot < list.length) list[curSlot] = hdr;
+      else list.push(hdr);
       saveHeaders(list);
-      savePtnCount(Math.max(0, loadPtnCount() - 1));
-      if (state.meta.unlockedVia === 'pin' && state.meta.headerSalt) {
-        var s = findHeaderSlotBySalt(state.meta.headerSalt);
-        if (s >= 0) state.meta.slot = s;
-      }
-    }
-    return saveSettings({ patternSalt: null });
+      return saveSettings({ recoverySalt: hdr.salt }).then(function () {
+        if (state.meta.unlockedVia === 'recovery') {
+          for (var i = 0; i < list.length; i++) { if (list[i] && list[i].salt === hdr.salt) { state.meta.slot = i; break; } }
+          state.meta.headerSalt = hdr.salt;
+        }
+        return newCode;
+      });
+    });
   }
 
   /* ---------- Canvas 3×3 패턴 패드 (터치·마우스 드래그) ---------- */
@@ -2154,252 +2055,6 @@ select.field { padding-right: 34px; }
       setHideLine: function (v) { hideLine = !!v; draw(); },
       isEnabled: function () { return enabled; }
     };
-  }
-
-  /* ============================================================
-   * 잠금 화면 (3×3 패턴 / 마스터 비밀번호)
-   * ============================================================ */
-  var lockTick = null;
-  var lockPad = null;
-  var lockPinOkBtn = null;
-  var eqLpTimer = null;
-
-  function fmtRemain(ms) {
-    var s = Math.max(0, Math.ceil(ms / 1000));
-    if (s >= 60) return Math.floor(s / 60) + '분 ' + (s % 60) + '초';
-    return s + '초';
-  }
-  function openLockScreen(source) {
-    if (state.unlocked || state.lockOpen) return;
-    if (state.modalOpen) return;
-    if (loadHeaders().length === 0) return;
-    state.lockOpen = true;
-    state.lockPin = '';
-    state.lockMsg = null;
-    var wantPattern = hasPattern();
-    var g = loadGuard();
-    var pLocked = (g.patternLockUntil || 0) > Date.now();
-    state.lockMode = (wantPattern && !pLocked) ? 'pattern' : 'pin';
-    if (wantPattern && pLocked) state.lockMsg = { text: '패턴이 일시 잠겼습니다. 마스터 비밀번호로 해제하세요.', err: true };
-    lockScreen.classList.remove('hidden');
-    syncLockUi();
-    startLockTicker();
-  }
-  function closeLockScreen() {
-    stopLockTicker();
-    if (!state.lockOpen) {
-      lockScreen.classList.add('hidden');
-      return;
-    }
-    state.lockOpen = false;
-    state.lockPin = '';
-    state.lockMsg = null;
-    lockScreen.classList.add('hidden');
-    if (lockPad) lockPad.clear();
-  }
-  function startLockTicker() {
-    stopLockTicker();
-    lockTick = setInterval(function () {
-      if (!state.lockOpen) { stopLockTicker(); return; }
-      renderLockStatus();
-    }, 500);
-  }
-  function stopLockTicker() {
-    if (lockTick) { clearInterval(lockTick); lockTick = null; }
-  }
-  function renderPinDots() {
-    clearNode(pinDotsEl);
-    if (!state.lockPin) {
-      pinDotsEl.appendChild(el('span', { class: 'pin-placeholder', text: 'PIN 6~12자리' }));
-      return;
-    }
-    for (var i = 0; i < state.lockPin.length; i++) {
-      pinDotsEl.appendChild(el('span', { class: 'pin-dot', text: '●' }));
-    }
-  }
-  function syncLockUi() {
-    var isPattern = state.lockMode === 'pattern';
-    var patAvail = hasPattern();
-    patternPane.classList.toggle('hidden', !isPattern);
-    pinPane.classList.toggle('hidden', isPattern);
-    lockSub.textContent = isPattern ? '3×3 패턴으로 잠금 해제' : '마스터 비밀번호로 잠금 해제';
-    if (lockModeToggle) {
-      lockModeToggle.classList.toggle('hidden', !patAvail);
-      lockModeToggle.textContent = isPattern ? '비밀번호로 풀기' : '패턴으로 풀기';
-    }
-    hideLineToggle.checked = loadUiPref().hidePatternLine;
-    if (lockPad) lockPad.setHideLine(hideLineToggle.checked);
-    renderPinDots();
-    renderLockStatus();
-  }
-  function renderLockStatus() {
-    if (!state.lockOpen) return;
-    var g = loadGuard();
-    var now = Date.now();
-    var cdLeft = Math.max(0, (g.lockUntil || 0) - now);
-    var pLeft = Math.max(0, (g.patternLockUntil || 0) - now);
-    var busy = pinBusy || state.patternBusy;
-    var text = '', err = false;
-    if (busy) {
-      text = (state.lockMsg && state.lockMsg.text) ? state.lockMsg.text : '확인 중…';
-      err = false;
-    } else if (state.lockMode === 'pattern' && pLeft > 0) {
-      text = '패턴이 일시 잠겼습니다. 마스터 비밀번호로 해제하세요. (' + fmtRemain(pLeft) + ')';
-      err = true;
-    } else if (pLeft > 0) {
-      var patBase = (state.lockMsg && state.lockMsg.text) ? state.lockMsg.text : '패턴이 일시 잠겼습니다. 마스터 비밀번호로 해제하세요.';
-      text = patBase + (cdLeft > 0 ? ' (' + fmtRemain(cdLeft) + ' 후 입력 가능)' : '');
-      err = true;
-    } else if (cdLeft > 0) {
-      text = '잠시 후 다시 시도하세요. (' + fmtRemain(cdLeft) + ')';
-      err = true;
-    } else if (state.lockMsg && state.lockMsg.text) {
-      text = state.lockMsg.text;
-      err = !!state.lockMsg.err;
-    } else if (state.lockMode === 'pattern') {
-      text = '패턴을 그려 주세요. (최소 4점)';
-    } else {
-      text = '';
-    }
-    lockStatus.textContent = text;
-    lockStatus.className = 'lock-status' + (err ? ' err' : '');
-    if (lockPad) lockPad.setEnabled(state.lockMode === 'pattern' && !busy && cdLeft <= 0 && pLeft <= 0);
-    if (lockPinOkBtn) lockPinOkBtn.disabled = busy || cdLeft > 0;
-  }
-  function handleLockPatternComplete(patternStr, dotCount) {
-    if (!state.lockOpen || state.lockMode !== 'pattern') return;
-    if (state.patternBusy || pinBusy) return;
-    if (dotCount < PATTERN_MIN_DOTS) {
-      state.lockMsg = { text: '4개 이상의 점을 연결하세요.', err: true };
-      renderLockStatus();
-      return;
-    }
-    var g = loadGuard();
-    var now = Date.now();
-    if (g.patternLockUntil && now < g.patternLockUntil) {
-      recordIntrusion(dotCount, 'plocked');
-      state.lockMode = 'pin';
-      state.lockMsg = { text: '패턴이 일시 잠겼습니다. 마스터 비밀번호로 해제하세요.', err: true };
-      syncLockUi();
-      return;
-    }
-    if (g.lockUntil && now < g.lockUntil) {
-      recordIntrusion(dotCount, 'locked');
-      state.lockMsg = { text: '잠시 후 다시 시도하세요.', err: true };
-      renderLockStatus();
-      return;
-    }
-    state.patternBusy = true;
-    state.lockMsg = { text: '확인 중…', err: false };
-    renderLockStatus();
-    tryUnlockSecret(patternStr, 'pattern').then(function (res) {
-      state.patternBusy = false;
-      if (res) {
-        resetGuard();
-        closeLockScreen();
-        return openVault(res).then(function () { showToast('패턴으로 금고를 열었습니다.'); });
-      }
-      var g2 = loadGuard();
-      var nf = (g2.fails || 0) + 1;
-      var npf = (g2.pfails || 0) + 1;
-      var cd = cooldownFor(nf);
-      var locked = npf >= PATTERN_MAX_FAILS;
-      saveGuard({
-        fails: nf,
-        lockUntil: cd > 0 ? Date.now() + cd * 1000 : 0,
-        lastFail: Date.now(),
-        pfails: locked ? 0 : npf,
-        patternLockUntil: locked ? Date.now() + PATTERN_LOCK_MS : (g2.patternLockUntil || 0)
-      });
-      recordIntrusion(dotCount, 'pfail');
-      if (nf >= WIPE_THRESHOLD && isWipeArmed()) {
-        wipeAllData();
-        return;
-      }
-      if (locked) {
-        state.lockMode = 'pin';
-        state.lockMsg = { text: '패턴을 5회 연속 틀렸습니다. 일시 잠겼습니다. 마스터 비밀번호로 해제하세요.', err: true };
-        syncLockUi();
-      } else {
-        state.lockMsg = { text: '패턴이 일치하지 않습니다. (남은 기회 ' + (PATTERN_MAX_FAILS - npf) + '회)', err: true };
-        renderLockStatus();
-      }
-    }, function () {
-      state.patternBusy = false;
-      state.lockMsg = { text: '확인 중 오류가 발생했습니다.', err: true };
-      renderLockStatus();
-    });
-  }
-  function submitLockPin() {
-    if (!state.lockOpen || state.lockMode !== 'pin') return;
-    if (pinBusy || state.patternBusy) return;
-    var pin = state.lockPin;
-    var g = loadGuard();
-    var now = Date.now();
-    if (g.lockUntil && now < g.lockUntil) {
-      if (pin.length) recordIntrusion(pin.length, 'locked');
-      state.lockMsg = { text: '잠시 후 다시 시도하세요.', err: true };
-      renderLockStatus();
-      return;
-    }
-    if (!PIN_RE.test(pin)) {
-      state.lockMsg = { text: 'PIN은 6~12자리 숫자입니다.', err: true };
-      renderLockStatus();
-      return;
-    }
-    pinBusy = true;
-    state.lockMsg = { text: '확인 중…', err: false };
-    renderLockStatus();
-    tryUnlockSecret(pin, 'pin').then(function (res) {
-      if (res) {
-        resetGuard();
-        pinBusy = false;
-        state.lockPin = '';
-        closeLockScreen();
-        return openVault(res).then(function () { showToast('금고를 열었습니다.'); });
-      }
-      var g2 = loadGuard();
-      var fails = (g2.fails || 0) + 1;
-      var cd = cooldownFor(fails);
-      saveGuard({
-        fails: fails,
-        lockUntil: cd > 0 ? Date.now() + cd * 1000 : 0,
-        lastFail: Date.now(),
-        pfails: g2.pfails || 0,
-        patternLockUntil: g2.patternLockUntil || 0
-      });
-      recordIntrusion(pin.length, 'fail');
-      pinBusy = false;
-      state.lockPin = '';
-      renderPinDots();
-      if (fails >= WIPE_THRESHOLD && isWipeArmed()) {
-        wipeAllData();
-        return;
-      }
-      state.lockMsg = { text: 'PIN이 일치하지 않습니다.' + (cd > 0 ? ' (' + cd + '초 후 다시 시도)' : ''), err: true };
-      renderLockStatus();
-    }, function () {
-      pinBusy = false;
-      state.lockMsg = { text: '확인 중 오류가 발생했습니다.', err: true };
-      renderLockStatus();
-    });
-  }
-  function appendLockPinKey(k) {
-    if (!state.lockOpen || state.lockMode !== 'pin') return;
-    if (pinBusy || state.patternBusy) return;
-    if (k === 'del') {
-      state.lockMsg = null;
-      state.lockPin = state.lockPin.slice(0, -1);
-      renderPinDots();
-      renderLockStatus();
-      return;
-    }
-    if (!/^[0-9]$/.test(k)) return;
-    if (state.lockPin.length >= 12) return;
-    state.lockMsg = null;
-    state.lockPin += k;
-    renderPinDots();
-    renderLockStatus();
   }
 
   /* ============================================================
@@ -2651,25 +2306,6 @@ select.field { padding-right: 34px; }
   }
 
   /* ============================================================
-   * Confirm modal
-   * ============================================================ */
-  function openConfirm(title, message, okLabel, onOk, danger) {
-    openModal(function (card, close) {
-      card.appendChild(el('h2', { class: 'modal-title', text: title }));
-      card.appendChild(el('p', { class: 'modal-text', text: message }));
-      var row = el('div', { class: 'modal-actions' });
-      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'confirmCancelBtn', text: '취소', on: { click: close } }));
-      var okBtn = el('button', { class: 'btn ' + (danger ? 'btn-danger' : 'btn-primary'), type: 'button', id: 'confirmOkBtn', text: okLabel });
-      okBtn.addEventListener('click', function () {
-        closeModal();
-        try { Promise.resolve(onOk()).catch(function () { showToast('작업에 실패했습니다.'); }); } catch (e) {}
-      });
-      row.appendChild(okBtn);
-      card.appendChild(row);
-    });
-  }
-
-  /* ============================================================
    * Encrypted backup
    * ============================================================ */
   function exportBackup() {
@@ -2743,11 +2379,10 @@ select.field { padding-right: 34px; }
         resetGuard();
         try { localStorage.removeItem(LS_INTR); } catch (e) {}
         savePtnCount(typeof bundle.patternCount === 'number' ? bundle.patternCount : 0);
-        closeModal();
+        closeModal(true);
         if (state.unlocked) lockVault('import');
-        showScreen('calc');
-        resetCalcToIdle();
-        showToast('암호화 백업을 가져왔습니다. PIN을 입력하고 = 을 눌러 여세요.');
+        else openLockScreen();
+        showToast('암호화 백업을 가져왔습니다.');
       });
     }).catch(function (e) {
       showToast(e && e.message === 'format' ? '유효한 .aegisvault 백업 파일이 아닙니다.' : '백업 파일을 읽지 못했습니다.');
@@ -2757,116 +2392,58 @@ select.field { padding-right: 34px; }
   /* ============================================================
    * Event wiring
    * ============================================================ */
-  // calculator buttons
-  calcKeypad.addEventListener('click', function (e) {
-    var btn = e.target && e.target.closest ? e.target.closest('button[data-key]') : null;
-    if (!btn) return;
-    if (state.lockOpen) return;
-    calcKey(btn.getAttribute('data-key'));
-  });
-  // calculator keyboard (desktop convenience)
-  document.addEventListener('keydown', function (e) {
-    if (state.unlocked) return;
-    var t = e.target;
-    var tag = t && t.tagName ? String(t.tagName).toUpperCase() : '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    if (state.modalOpen) return;
-    var k = e.key;
-    if (state.lockOpen) {
-      if (k === 'Escape') { closeLockScreen(); return; }
-      if (state.lockMode === 'pin') {
-        if (/^[0-9]$/.test(k)) appendLockPinKey(k);
-        else if (k === 'Backspace') appendLockPinKey('del');
-        else if (k === 'Enter' || k === '=') submitLockPin();
-      }
-      return;
-    }
-    if (/^[0-9]$/.test(k) || k === '.' || k === '%') { calcKey(k); }
-    else if (k === '+') calcKey('+');
-    else if (k === '-') calcKey('-');
-    else if (k === '*') calcKey('×');
-    else if (k === '/') { e.preventDefault(); calcKey('÷'); }
-    else if (k === 'Enter' || k === '=') calcKey('=');
-    else if (k === 'Backspace') calcKey('back');
-    else if (k === 'Escape' || k === 'Delete') calcKey('AC');
-  });
-  // long-press on calculator display -> recovery / setup (hidden gesture)
-  var lpTimer = null;
-  function startLongPress() {
-    if (state.unlocked) return;
-    if (lpTimer) return;
-    lpTimer = setTimeout(function () {
-      lpTimer = null;
-      if (state.unlocked) return;
-      if (state.modalOpen) return;
-      if (loadHeaders().length === 0) showSetupModal();
-      else showRecoveryModal();
-    }, 1800);
-  }
-  function cancelLongPress() {
-    if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
-  }
-  ['mousedown', 'touchstart', 'pointerdown'].forEach(function (ev) {
-    calcDisplay.addEventListener(ev, startLongPress, { passive: true });
-  });
-  ['mouseup', 'mouseleave', 'touchend', 'touchcancel', 'pointerup', 'pointercancel'].forEach(function (ev) {
-    calcDisplay.addEventListener(ev, cancelLongPress);
+  // 최초 설정 패드
+  setupPad = createPatternPad(setupPadCanvas, {
+    holdMs: 220,
+    onStart: function () { if (!state.setupBusy && state.setupStage === 0) setSetupMsg('4개 이상의 점을 연결하세요.', false); },
+    onComplete: handleSetupPatternComplete
   });
 
-  // 잠금 화면: 3×3 패턴 패드 · 마스터 PIN 패드
+  // 잠금 화면 패드
   lockPad = createPatternPad(patternPadCanvas, {
     onStart: function () { state.lockMsg = null; },
     onComplete: handleLockPatternComplete
   });
+
+  // 설정 화면: 기존 백업 가져오기
+  setupRestoreBtn.addEventListener('click', function () {
+    if (state.setupBusy) return;
+    pickFile('.aegisvault,application/json', function (file) {
+      return importBackupFile(file, { fromSetup: true });
+    });
+  });
+
+  // 복구 코드 표시 화면
+  recoveryCopyBtn.addEventListener('click', function () {
+    copyText(state.revealCode || recoveryRevealCode.textContent);
+  });
+  recoveryAck.addEventListener('change', function () {
+    recoveryStartBtn.disabled = !recoveryAck.checked;
+  });
+  recoveryStartBtn.addEventListener('click', function () {
+    if (recoveryStartBtn.disabled || !state.unlocked) return;
+    state.revealCode = null;
+    recoveryRevealCode.textContent = '';
+    showScreen('vault');
+    renderVault();
+    showToast('금고를 시작합니다. 패턴을 잊었다면 복구 코드로 열 수 있습니다.');
+  });
+
+  // 잠금 화면: 레거시 PIN 패드 + 복구 코드 버튼
   lockPinOkBtn = pinKeypad.querySelector('button[data-pkey="ok"]');
   pinKeypad.addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('button[data-pkey]') : null;
     if (!btn) return;
     var pk = btn.getAttribute('data-pkey');
-    if (pk === 'ok') submitLockPin();
+    if (pk === 'ok') submitLegacyPin();
     else appendLockPinKey(pk);
   });
-  hideLineToggle.addEventListener('change', function () {
-    saveUiPref({ hidePatternLine: hideLineToggle.checked });
-    if (lockPad) lockPad.setHideLine(hideLineToggle.checked);
+  forgotBtn.addEventListener('click', function () {
+    if (state.patternBusy || state.pinBusy) return;
+    openRecoveryModal();
   });
-  lockModeToggle.addEventListener('click', function () {
-    if (!state.lockOpen || !hasPattern()) return;
-    if (pinBusy || state.patternBusy) return;
-    state.lockMode = state.lockMode === 'pattern' ? 'pin' : 'pattern';
-    state.lockPin = '';
-    state.lockMsg = null;
-    if (lockPad) lockPad.clear();
-    syncLockUi();
-  });
-  lockCloseBtn.addEventListener('click', function () { closeLockScreen(); });
 
-  // 계산기 = 키 길게 누르기 → 잠금 화면
-  var eqKeyBtn = calcKeypad.querySelector('button[data-key="="]');
-  function startEqLongPress() {
-    if (state.unlocked || state.lockOpen || state.modalOpen) return;
-    if (eqLpTimer) return;
-    eqLpTimer = setTimeout(function () {
-      eqLpTimer = null;
-      if (state.unlocked || state.lockOpen || state.modalOpen) return;
-      if (loadHeaders().length === 0) return;
-      openLockScreen('equals-long-press');
-    }, EQ_LONGPRESS_MS);
-  }
-  function cancelEqLongPress() {
-    if (eqLpTimer) { clearTimeout(eqLpTimer); eqLpTimer = null; }
-  }
-  if (eqKeyBtn) {
-    ['pointerdown', 'touchstart', 'mousedown'].forEach(function (ev) {
-      eqKeyBtn.addEventListener(ev, startEqLongPress, { passive: true });
-    });
-    ['pointerup', 'pointerleave', 'pointercancel', 'touchend', 'touchcancel', 'mouseup', 'mouseleave'].forEach(function (ev) {
-      eqKeyBtn.addEventListener(ev, cancelEqLongPress);
-    });
-    eqKeyBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  }
-
-  // lock button + tabs
+  // 금고 잠그기 + 탭
   lockBtn.addEventListener('click', function () { lockVault('manual'); });
   vaultTabs.addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('button[data-tab]') : null;
@@ -2876,6 +2453,22 @@ select.field { padding-right: 34px; }
       state.tab = tab;
       state.lastActivity = Date.now();
       renderVault();
+    }
+  });
+
+  // keyboard (desktop convenience; legacy PIN only)
+  document.addEventListener('keydown', function (e) {
+    if (state.unlocked) return;
+    var t = e.target;
+    var tag = t && t.tagName ? String(t.tagName).toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (state.modalOpen) return;
+    if (lockScreen.classList.contains('hidden')) return;
+    if (state.lockMode === 'legacy-pin') {
+      var k = e.key;
+      if (/^[0-9]$/.test(k)) appendLockPinKey(k);
+      else if (k === 'Backspace') appendLockPinKey('del');
+      else if (k === 'Enter' || k === '=') submitLegacyPin();
     }
   });
 
@@ -2896,8 +2489,10 @@ select.field { padding-right: 34px; }
       }
       return;
     }
-    if (state.lockOpen) closeLockScreen();
-    if (!state.unlocked) return;
+    if (!state.unlocked) {
+      if (state.modalOpen && state.modalDismissible) closeModal(true);
+      return;
+    }
     if (Date.now() < pickerGuardUntil) {
       state.pendingLockAfterPicker = true;
       return;
@@ -2905,11 +2500,11 @@ select.field { padding-right: 34px; }
     lockVault('visibility');
   });
   window.addEventListener('pagehide', function () {
-    closeLockScreen();
+    if (state.modalOpen) closeModal(true);
     if (state.unlocked) lockVault('pagehide');
   });
   document.addEventListener('freeze', function () {
-    if (state.lockOpen) closeLockScreen();
+    if (state.modalOpen) closeModal(true);
     if (state.unlocked) lockVault('freeze');
   }, true);
 
@@ -2924,17 +2519,12 @@ select.field { padding-right: 34px; }
 
   // Android hardware back
   window.__aegisBack = function () {
-    if (state.lockOpen) {
-      closeLockScreen();
+    if (state.unlocked) {
+      lockVault('back');
       return true;
     }
     if (state.modalOpen) {
-      if (state.setupOpen) return false;
-      closeModal();
-      return true;
-    }
-    if (state.unlocked) {
-      lockVault('back');
+      if (state.modalDismissible) closeModal();
       return true;
     }
     return false;
@@ -2942,11 +2532,11 @@ select.field { padding-right: 34px; }
 
   /* ---------- boot ---------- */
   function boot() {
-    showScreen('calc');
-    resetCalcToIdle();
-    if (loadHeaders().length === 0) {
-      showSetupModal();
-    }
+    migrateLegacyStorage();
+    updateClocks();
+    setInterval(updateClocks, 1000);
+    if (loadHeaders().length === 0) openSetupScreen();
+    else openLockScreen();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

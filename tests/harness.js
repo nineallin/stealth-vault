@@ -1,6 +1,6 @@
 'use strict';
 /**
- * AEGIS VAULT test harness — real DOM (jsdom) + real WebCrypto + in-memory IndexedDB.
+ * AEGIS VAULT v1.0.2 test harness — real DOM (jsdom) + real WebCrypto + in-memory IndexedDB.
  */
 const fs = require('fs');
 const path = require('path');
@@ -69,6 +69,15 @@ function bootApp(opts = {}) {
       window.alert = (m) => dialogs.push({ type: 'alert', m: String(m) });
       window.confirm = (m) => { dialogs.push({ type: 'confirm', m: String(m) }); return false; };
       window.prompt = (m) => { dialogs.push({ type: 'prompt', m: String(m) }); return null; };
+      if (opts.clipboard) {
+        window.__copied = [];
+        try {
+          Object.defineProperty(window.navigator, 'clipboard', {
+            value: { writeText: (t) => { window.__copied.push(String(t)); return Promise.resolve(); } },
+            configurable: true
+          });
+        } catch (e) {}
+      }
       if (opts.seedLocal && typeof opts.seedLocal === 'object') {
         for (const k of Object.keys(opts.seedLocal)) {
           try { window.localStorage.setItem(k, String(opts.seedLocal[k])); } catch (e) {}
@@ -82,15 +91,6 @@ function bootApp(opts = {}) {
   function $(sel) { return document.querySelector(sel); }
   function $$(sel) { return Array.from(document.querySelectorAll(sel)); }
   function byId(id) { return document.getElementById(id); }
-
-  function clickKey(key) {
-    const btn = document.querySelector('.calc-key[data-key="' + key + '"]');
-    if (!btn) throw new Error('no calc key ' + key);
-    btn.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
-  }
-  function typeDigits(digits) {
-    for (const ch of String(digits)) clickKey(ch);
-  }
   function clickEl(elOrSel) {
     const el = typeof elOrSel === 'string' ? document.querySelector(elOrSel) : elOrSel;
     if (!el) throw new Error('clickEl: not found ' + elOrSel);
@@ -98,6 +98,7 @@ function bootApp(opts = {}) {
     return el;
   }
   function setValue(el, value) {
+    if (!el) throw new Error('setValue: element missing');
     el.value = value;
     el.dispatchEvent(new window.Event('input', { bubbles: true }));
     el.dispatchEvent(new window.Event('change', { bubbles: true }));
@@ -120,30 +121,91 @@ function bootApp(opts = {}) {
   }
   function toastText() { return byId('toast') ? byId('toast').textContent : ''; }
 
-  async function createVault(pin, opts2 = {}) {
-    await waitFor(() => byId('setupPin'), 5000, 'setup modal');
-    setValue(byId('setupPin'), pin);
-    if (opts2.pin2 !== undefined) setValue(byId('setupPin2'), opts2.pin2); else setValue(byId('setupPin2'), pin);
-    if (opts2.ack !== false) byId('setupAck').checked = true;
-    clickEl(byId('setupCreate'));
-    if (opts2.expectFail) return null;
-    await waitFor(() => byId('vaultScreen') && !byId('vaultScreen').classList.contains('hidden'), 15000, 'vault opened after setup');
-    return true;
+  /* ---------- 3x3 pattern pad: canvas logical dot centers (60|150|240) ---------- */
+  function drawPattern(dots, opts2 = {}) {
+    const canvas = opts2.canvas || byId('patternPad') || byId('setupPad') || byId('patternSetupPad');
+    if (!canvas) throw new Error('drawPattern: no canvas');
+    const pt = (i) => ({ x: 60 + (i % 3) * 90, y: 60 + Math.floor(i / 3) * 90 });
+    const down = pt(dots[0]);
+    canvas.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, clientX: down.x, clientY: down.y }));
+    for (let k = 1; k < dots.length; k++) {
+      const p = pt(dots[k]);
+      window.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true, clientX: p.x, clientY: p.y }));
+    }
+    const up = pt(dots[dots.length - 1]);
+    window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, clientX: up.x, clientY: up.y }));
   }
-  async function unlockWithPin(pin, timeout = 15000) {
-    const sel = document.querySelector('#vaultScreen:not(.hidden)');
-    if (sel) return true;
-    clickKey('AC');
-    typeDigits(pin);
-    clickKey('=');
+
+  /** 최초 실행: 패턴 2회 확인 → 복구 코드 화면 → 동의 → [금고 시작하기] → 금고 진입. 반환: 복구 코드 */
+  async function setupVault(dots, opts2 = {}) {
+    await waitFor(() => byId('setupScreen') && !byId('setupScreen').classList.contains('hidden'), 6000, 'setup screen');
+    drawPattern(dots, { canvas: byId('setupPad') });
+    await waitFor(() => byId('setupTitle') && byId('setupTitle').textContent.includes('한 번 더'), 5000, 'setup confirm stage');
+    drawPattern(dots, { canvas: byId('setupPad') });
+    await waitFor(() => byId('revealScreen') && !byId('revealScreen').classList.contains('hidden'), 25000, 'recovery reveal screen');
+    const code = byId('recoveryRevealCode').textContent.trim();
+    if (opts2.stopAtReveal) return code;
+    if (byId('recoveryStartBtn').disabled !== true) throw new Error('recoveryStartBtn should be disabled before ack');
+    byId('recoveryAck').checked = true;
+    byId('recoveryAck').dispatchEvent(new window.Event('change', { bubbles: true }));
+    clickEl(byId('recoveryStartBtn'));
+    await waitFor(() => byId('vaultScreen') && !byId('vaultScreen').classList.contains('hidden'), 5000, 'vault opened after setup');
+    return code;
+  }
+
+  async function unlockWithPattern(dots, timeout = 25000) {
+    if (byId('vaultScreen') && !byId('vaultScreen').classList.contains('hidden')) return true;
     try {
-      await waitFor(() => byId('vaultScreen') && !byId('vaultScreen').classList.contains('hidden'), timeout, 'vault opened with pin');
+      await waitFor(() => byId('lockScreen') && !byId('lockScreen').classList.contains('hidden'), 4000, 'lock screen visible');
+    } catch (e) { return false; }
+    drawPattern(dots, { canvas: byId('patternPad') });
+    try {
+      await waitFor(() => byId('vaultScreen') && !byId('vaultScreen').classList.contains('hidden'), timeout, 'vault opened with pattern');
       return true;
     } catch (e) {
       return false;
     }
   }
-  function lock() { clickEl(byId('lockBtn')); }
+
+  async function lock() {
+    if (!byId('vaultScreen') || byId('vaultScreen').classList.contains('hidden')) throw new Error('lock(): vault not visible');
+    clickEl(byId('lockBtn'));
+    await waitFor(() => byId('lockScreen') && !byId('lockScreen').classList.contains('hidden'), 4000, 'lock screen after lock');
+  }
+
+  function clickLockPin(pin) {
+    for (const ch of String(pin)) {
+      const btn = document.querySelector('.pin-key[data-pkey="' + ch + '"]');
+      if (!btn) throw new Error('no pin key ' + ch);
+      clickEl(btn);
+    }
+    clickEl(document.querySelector('.pin-key[data-pkey="ok"]'));
+  }
+
+  async function submitRecoveryCode(code, timeout = 15000) {
+    await waitFor(() => byId('recoveryInput'), 4000, 'recovery modal');
+    setValue(byId('recoveryInput'), code);
+    clickEl(byId('recoverySubmitBtn'));
+    try {
+      await waitFor(() => byId('vaultScreen') && !byId('vaultScreen').classList.contains('hidden'), timeout, 'vault opened with recovery code');
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** 레거시(v1.0.0~1.0.1) 금고용: 구버전 HTML을 부팅해 PIN 금고를 만든다 */
+  async function createLegacyVaultOldHtml(oldApp, pin, opts2 = {}) {
+    await waitFor(() => oldApp.byId('setupPin'), 5000, 'legacy setup modal');
+    const recoveryCode = oldApp.byId('setupRecoveryCode') ? oldApp.byId('setupRecoveryCode').textContent.trim() : '';
+    oldApp.setValue(oldApp.byId('setupPin'), pin);
+    oldApp.setValue(oldApp.byId('setupPin2'), pin);
+    oldApp.byId('setupAck').checked = true;
+    oldApp.clickEl(oldApp.byId('setupCreate'));
+    await waitFor(() => oldApp.byId('vaultScreen') && !oldApp.byId('vaultScreen').classList.contains('hidden'), 20000, 'legacy vault opened');
+    return recoveryCode;
+  }
+
   function switchTab(tab) {
     const btn = document.querySelector('.vault-tab[data-tab="' + tab + '"]');
     clickEl(btn);
@@ -211,7 +273,6 @@ function bootApp(opts = {}) {
     return out;
   }
   function storageSearchText(dump) {
-    // searchable view: localStorage JSON + every record's iv/ct as latin1 AND base64
     let s = JSON.stringify(dump.local) + '\n';
     for (const r of dump.idb) {
       s += r.id + '\n' + r.ivLatin1 + '\n' + r.ctLatin1 + '\n' + r.ivB64 + '\n' + r.ctB64 + '\n';
@@ -258,8 +319,9 @@ function bootApp(opts = {}) {
 
   return {
     dom, window, document, errors, consoleErrors, dialogs,
-    $, $$, byId, clickKey, typeDigits, clickEl, setValue, isVisible, makeFile, setPickerFile,
-    toastText, createVault, unlockWithPin, lock, switchTab, addNote, addPhoto, addFile,
+    $, $$, byId, clickEl, setValue, isVisible, makeFile, setPickerFile, toastText,
+    drawPattern, setupVault, unlockWithPattern, lock, clickLockPin, submitRecoveryCode,
+    createLegacyVaultOldHtml, switchTab, addNote, addPhoto, addFile,
     dumpStorage, storageSearchText, seedIdb, getDownloads, getBlobForUrl, readBlob, cleanup, sleep, waitFor
   };
 }
