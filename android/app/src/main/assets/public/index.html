@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0F1115">
-<meta name="app-version" content="1.0.5">
+<meta name="app-version" content="1.0.6">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob: https://lockon.local; font-src 'none'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <title>락온</title>
 <style>
@@ -282,15 +282,35 @@ select.field { padding-right: 34px; }
   opacity: 0; animation: doorCaptionIn 1.2s ease .55s forwards;
 }
 @keyframes doorCaptionIn { to { opacity: 1; } }
-.door-skip {
-  position: absolute; right: 16px; bottom: calc(18px + var(--safe-bottom));
-  min-height: 44px; padding: 0 17px; border-radius: 999px;
-  border: 1px solid rgba(255,255,255,.26); background: rgba(8, 11, 17, .62); color: #f1f5fb;
-  font-size: 13px; font-weight: 600; letter-spacing: .2px;
-  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-  box-shadow: 0 8px 22px rgba(0,0,0,.45);
+
+/* ============ LockOn v1.0.6: 30일 무료 체험 · 주간 패스 / 평생 이용권 ============ */
+.pass-badge {
+  display: inline-flex; align-items: center; align-self: flex-start; width: fit-content;
+  padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .3px;
+  border: 1px solid rgba(229,192,123,.42); color: #f3d79b; background: rgba(229,192,123,.08);
 }
-.door-skip:active { transform: scale(.96); }
+.pass-badge.trial { color: #9fe7b8; border-color: rgba(110,220,150,.42); background: rgba(60,160,100,.14); }
+.pass-badge.ending { color: #f3d79b; border-color: rgba(229,192,123,.55); background: rgba(229,192,123,.1); }
+.pass-badge.expired { color: var(--danger-ink); border-color: rgba(248,113,113,.42); background: rgba(248,113,113,.09); }
+.pass-badge.weekly { color: #bcd9ff; border-color: rgba(120,170,240,.45); background: rgba(70,130,220,.14); }
+.pass-badge.lifetime { color: #231708; border-color: rgba(229,192,123,.7); background: linear-gradient(180deg, #f3d79b, #e5c07b); }
+.pass-option {
+  border: 1px solid var(--line-soft); border-radius: 14px; padding: 12px 13px; margin: 8px 0;
+  background: rgba(19,26,39,.55); display: flex; flex-direction: column; gap: 4px;
+}
+.pass-option.recommended { border-color: rgba(229,192,123,.55); background: rgba(229,192,123,.07); }
+.pass-option-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pass-option-name { font-size: 14px; font-weight: 800; color: var(--text); }
+.pass-option-price { font-size: 14px; font-weight: 800; color: var(--gold-hi); }
+.pass-option-desc { font-size: 12px; color: var(--muted); line-height: 1.55; word-break: keep-all; }
+.pass-rec-tag {
+  font-size: 10.5px; font-weight: 800; letter-spacing: .4px; padding: 3px 8px; border-radius: 999px;
+  color: #1b1408; background: linear-gradient(180deg, #f3d79b, #e5c07b);
+}
+.pass-notice { font-size: 11.5px; color: var(--muted); line-height: 1.6; margin: 6px 0 2px; word-break: keep-all; }
+.billing-sim-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.quota-banner.pass { background: rgba(120,170,240,.09); border-color: rgba(120,170,240,.38); }
+.quota-banner.pass .quota-banner-text { color: #cfe3ff; }
 
 /* ============ LockOn v1.0.3: PBKDF2 로딩 스피너 (골드 회전 링 + 경과 시간) ============ */
 .busy-overlay {
@@ -441,7 +461,7 @@ select.field { padding-right: 34px; }
           <img class="brand-mark" src="lockon-logo.png" alt="LockOn 로고">
           <div>
             <div class="brand-name">LockOn</div>
-            <div class="brand-sub">락온 · Zero-Knowledge Vault v1.0.5 · <span id="vaultStatusLabel">암호화 활성</span></div>
+            <div class="brand-sub">락온 · Zero-Knowledge Vault v1.0.6 · <span id="vaultStatusLabel">암호화 활성</span></div>
           </div>
         </div>
         <button id="lockBtn" class="btn-lock" type="button" aria-label="잠그기">잠그기</button>
@@ -466,7 +486,6 @@ select.field { padding-right: 34px; }
   <img id="doorFallbackImg" class="door-media hidden" src="vault-door-open-anim.webp" alt="" aria-hidden="true">
   <div class="door-vignette"></div>
   <div class="door-caption">LockOn · 금고 열림</div>
-  <button id="doorSkipBtn" class="door-skip" type="button">건너뛰기</button>
 </div>
 
 <!-- LockOn v1.0.4: PBKDF2(600,000회) 로딩 스피너 -->
@@ -485,7 +504,7 @@ select.field { padding-right: 34px; }
   'use strict';
 
   /* ============================================================
-   * LockOn (락온) v1.0.5 — Zero-Knowledge 금고 (패턴 전용 · Keystore 기기 바인딩 · 대용량 영상 스트리밍 암호화)
+   * LockOn (락온) v1.0.6 — Zero-Knowledge 금고 (패턴 전용 · Keystore 기기 바인딩 · 대용량 영상 스트리밍 암호화 · 30일 체험/이용권)
    *  - 복구 코드 완전 제거: 패턴(최소 6점)으로만 금고를 보관한다
    *  - 첫 화면: 금고 문 배경 + 휴대폰 잠금화면 스타일 3×3 패턴 설정 / 해제
    *  - 잠금 해제 시 금고 문 열림 영상(vault-door-open.mp4, 폴백 애니메이션 WebP) 재생
@@ -496,6 +515,10 @@ select.field { padding-right: 34px; }
    *  - v1.0.5: 대용량 영상·파일은 네이티브 스트리밍 저장소(vault_blobs/{id}.lck, 1MB 청크 AES-256-GCM)에
    *    암호화 저장하고 https://lockon.local/blob/{id} 가상 호스트 206 Range 스트리밍으로 금고에서 바로 재생
    *  - v1.0.5: 무료 100MB 한도(0~79% 방해 없음 · 80% 예고 배너 · 100% 도달/초과 추가 시 Pro 안내, 기존 파일은 평생 무료)
+   *  - v1.0.6: 요금제를 체험 라인(QUOTA_CONFIG.mode = 'trial')으로 전환 — 30일 무료 체험(용량 제한 없음)
+   *    → D-7~D-1 예고 배너 → 체험 종료 후 새 사진·영상·파일 추가 시 이용권 선택 모달(일주일 패스 ₩3,900 / 평생권 ₩29,900·$33)
+   *    → 체험 종료·패스 만료 후에도 기존 파일의 열람·재생·다운로드·삭제와 메모는 평생 무료
+   *  - v1.0.6: 금고 문 열림 영상의 스킵 버튼 제거(광고처럼 보인다는 지시) — 영상 종료·안전 타이머로 자연 전환, 하드웨어 뒤로가기만 기존처럼 닫기 처리
    *  - 외부 네트워크·CDN 의존성 0건, DOM API(textContent/createElement)만 사용
    *  - 내부 매직/저장소 키/패키지는 v1.0.0~v1.0.4와 호환 유지
    * ============================================================ */
@@ -510,8 +533,9 @@ select.field { padding-right: 34px; }
   var LS_PTN = 'av_ptn';
   var LS_TRIG = 'av_trig';
   var LS_UI = 'av_ui';
-  var LS_PRO = 'av_pro';
-  var APP_VERSION = '1.0.5';
+  var LS_PRO = 'av_pro';        // v1.0.6: 이용권 상태(주간 패스/평생권, 테스트 모드)
+  var LS_TRIAL = 'av_trial';    // v1.0.6: 30일 무료 체험 시작 시점
+  var APP_VERSION = '1.0.6';
   var DOOR_MAX_MS = 5800;      // ended 이벤트가 없어도 금고 메인으로 전환하는 안전 타이머
   var DOOR_FADE_MS = 420;
   var PATTERN_MIN_DOTS = 6;    // v1.0.4: 보안을 위해 최소 6점 강제
@@ -530,16 +554,28 @@ select.field { padding-right: 34px; }
   var MAX_PHOTO_BYTES = 8 * 1024 * 1024;
   var MAX_FILE_BYTES = 10 * 1024 * 1024;
   var MAX_PREVIEW_CHARS = 4000;
-  /* v1.0.5: 대용량 영상 스트리밍 저장소 + 무료 100MB 한도 설정 (추후 요금제 교체를 위해 상수/설정 객체로 분리) */
+  /* v1.0.5: 대용량 영상 스트리밍 저장소 + 요금제 설정 (v1.0.6: 체험 라인 — 30일 무료 체험 → 주간 패스 / 평생 이용권) */
   var BLOB_HOST = 'https://lockon.local';   // 로컬 가상 호스트(shouldInterceptRequest 가로채기 · 외부 네트워크 0)
   var MAX_SMALL_VIDEO_BYTES = 15 * 1024 * 1024; // 브리지 없는 브라우저·미니앱 폴백 재생 상한(15MB)
   var QUOTA_CONFIG = {
-    mode: 'quota',                        // 'quota' | 추후 'trial' 등으로 교체 예정
+    mode: 'trial',                        // 'trial'(v1.0.6 기본: 30일 무료 체험 → 주간 패스 / 평생 이용권) | 'quota'(v1.0.5 호환: 무료 100MB 한도)
+    /* --- v1.0.6 체험 라인 --- */
+    trialDays: 30,                        // 무료 체험 30일
+    trialWarnDays: 7,                     // D-7 ~ D-1 예고 배너
+    weeklyDays: 7,                        // 일주일 패스 7일
+    weeklyPriceLabel: '₩3,900 ($2.99)',
+    weeklyPriceKo: '₩3,900',
+    weeklyPriceUs: '$2.99',
+    lifetimePriceLabel: '₩29,900 ($33 글로벌 기준)',
+    lifetimePriceKo: '₩29,900',
+    lifetimePriceUs: '$33',
+    weeklySavingNote: '주간권 약 7.7회 가격',
+    billingNotice: '체험 종료·패스 만료 후에도 기존 파일 열람·재생·다운로드는 평생 무료입니다. (실제 출시 시 Google Play 결제 검증 연동 예정)',
+    /* --- v1.0.5 quota 모드(호환 유지) --- */
     freeLimitBytes: 100 * 1024 * 1024,    // 무료 한도 100MB
     warnRatio: 0.8,                       // 80% 예고 배너
     proPriceLabel: '₩9,900 ~ ₩12,900 (1회)',
     proWeeklyLabel: '주간권·평생권은 추후 도입 예정',
-    trialDays: 30,
     testMode: true                        // 결제 연동 전 테스트 버전(실제 과금 없음)
   };
 
@@ -577,7 +613,6 @@ select.field { padding-right: 34px; }
   var doorOverlay = document.getElementById('doorOverlay');
   var doorVideo = document.getElementById('doorVideo');
   var doorFallbackImg = document.getElementById('doorFallbackImg');
-  var doorSkipBtn = document.getElementById('doorSkipBtn');
   var busyOverlay = document.getElementById('busyOverlay');
   var busyText = document.getElementById('busyText');
   var busySub = document.getElementById('busySub');
@@ -615,7 +650,7 @@ select.field { padding-right: 34px; }
     blobKey: null,
     activeVideo: null,
     activeVideoObjectUrl: null,
-    quotaWarnDismissed: false,
+    billingBannerDismissed: false,
     pendingBlobKind: null
   };
   var pickerGuardUntil = 0;
@@ -1423,8 +1458,10 @@ select.field { padding-right: 34px; }
       state.patternEditMode = false;
       state.patternStage = 0;
       state.patternFirst = null;
-      state.quotaWarnDismissed = false;
+      state.billingBannerDismissed = false;
       state.pendingBlobKind = null;
+      // v1.0.6: 최초 금고 생성 또는 v1.0.6 업그레이드 후 첫 실행 시 30일 무료 체험 시작 시점을 기록
+      ensureTrialStarted();
       saveOpt({ wipe: state.wipeOn10 });
       state.tab = 'notes';
       state.lastActivity = Date.now();
@@ -1494,6 +1531,7 @@ select.field { padding-right: 34px; }
       localStorage.removeItem(LS_UI);
       localStorage.removeItem(LS_TRIG);
       localStorage.removeItem(LS_PRO);
+      localStorage.removeItem(LS_TRIAL);
     } catch (e) {}
     releaseNativeSessionKey();
     try { var wnb = getBlobBridge(); if (wnb && typeof wnb.wipeBlobs === 'function') wnb.wipeBlobs(); } catch (e) {}
@@ -1631,6 +1669,8 @@ select.field { padding-right: 34px; }
       slotIndex = list.length - 1;
       saveHeaders(list);
       savePtnCount(1);
+      // v1.0.6: 새 금고 생성 시 30일 무료 체험 시작
+      saveTrial(now);
       return importDek(dekBytes);
     }).then(function (key) {
       return putEncryptedItem(key, vaultId, {
@@ -1934,7 +1974,7 @@ select.field { padding-right: 34px; }
     clearNode(vaultMain);
     clearNode(fabHolder);
     activeSecPad = null;
-    if (state.tab !== 'security') renderQuotaBanner();
+    if (state.tab !== 'security') renderBillingBanner();
     if (state.tab === 'notes') renderNotes();
     else if (state.tab === 'photos') renderPhotos();
     else if (state.tab === 'videos') renderVideos();
@@ -1987,6 +2027,7 @@ select.field { padding-right: 34px; }
       vaultMain.appendChild(grid);
     }
     makeFab('+ 사진 추가', function () {
+      if (!gateNewAdd()) return;
       pickFile(ALLOWED_IMAGE_MIMES.join(','), handlePhotoFile);
     });
   }
@@ -2014,6 +2055,7 @@ select.field { padding-right: 34px; }
       });
     }
     makeFab('+ 파일 추가', function () {
+      if (!gateNewAdd()) return;
       pickFile(null, handleGenericFile);
     });
     if (getBlobBridge()) {
@@ -2193,29 +2235,75 @@ select.field { padding-right: 34px; }
     cDisp.appendChild(secRow('패턴 선 숨기기', '켜면 패턴 잠금 해제 중 연결선이 보이지 않고 점만 표시됩니다. (최초 설정 화면에서는 안내를 위해 선을 표시)', hideToggle));
     wrap.appendChild(cDisp);
 
-    /* 3b) v1.0.5 저장 공간 · 무료 100MB 한도 · 테스트용 Pro */
-    var cStore = secCard('STORAGE · 저장 공간 · 무료 한도 100MB');
-    var qNow = quotaState();
-    var qPct = Math.min(999, Math.floor(qNow.ratio * 100));
-    var qline = qNow.pro
-      ? 'Pro 활성화됨(테스트 모드) — 무료 한도 100MB 제한이 해제되었습니다. 현재 사용 ' + fmtBytes(qNow.used)
-      : '무료 한도 100MB 중 ' + fmtBytes(qNow.used) + ' (' + qPct + '%) 사용 중'
-        + (qNow.ratio >= 1 ? ' · 한도 도달(기존 파일 열람·재생·다운로드·삭제는 평생 무료)'
-          : (qNow.ratio >= QUOTA_CONFIG.warnRatio ? ' · 80% 이상 사용 — 예고 배너 표시' : ''));
-    cStore.appendChild(secRow('무료 저장 공간 사용량', '사진·영상·파일의 저장 용량을 합산합니다. 0~79%는 방해 없이 사용, 80%부터 닫기 가능한 예고 배너, 100% 도달·초과 추가 시도 시 Pro 안내 모달이 표시됩니다. 한도를 넘어도 이미 저장된 파일의 열람·영상 재생·다운로드·삭제는 절대 막지 않습니다(평생 무료).', null));
+    /* 3b) v1.0.6 BILLING · 무료 체험 · 이용권 (+ 저장 공간) */
+    var cStore = secCard('BILLING · 무료 체험 · 이용권');
+    var tsNow = trialStatus();
+    var bBadge = billingBadge(tsNow);
+    var usedNow = vaultUsedBytes();
+    var itemCnt = 0;
+    for (var mi = 0; mi < state.items.length; mi++) {
+      var mk = state.items[mi] && state.items[mi].kind;
+      if (mk === 'photo' || mk === 'video' || mk === 'file') itemCnt++;
+    }
     cStore.appendChild(el('div', { class: 'sec-row stack' }, [
-      el('div', { class: 'sec-desc', id: 'quotaUsageText', text: qline }),
+      el('span', { class: 'pass-badge ' + bBadge.cls, id: 'billingStatusBadge', text: bBadge.text }),
+      el('div', { class: 'sec-desc', id: 'billingStatusText', text: billingStatusLine(tsNow) }),
+      el('div', { class: 'sec-desc', id: 'quotaUsageText', text: '암호화 저장소 사용량: ' + fmtBytes(usedNow) + ' (사진·영상·파일 ' + itemCnt + '개)' }),
       el('div', { class: 'sec-desc', id: 'deviceStorageText', text: deviceStorageSummary() }),
       el('div', { class: 'sec-desc', id: 'streamInfoText', text: '대용량 영상 스트리밍 암호화: ' + (getBlobBridge() ? 'Android 네이티브 저장소(vault_blobs) · 1MB 청크 AES-256-GCM · Range 206 로컬 재생 · 평문 임시 파일 0' : '브라우저·미니앱 모드 — 15MB 이하 소형 영상만 지원(대용량 스트리밍은 안드로이드 앱 전용)') }),
-      el('div', { class: 'sec-desc', id: 'proPriceText', text: 'Pro 가격: ' + QUOTA_CONFIG.proPriceLabel + ' · ' + QUOTA_CONFIG.proWeeklyLabel + ' · 결제 연동 전 테스트 버전(테스트 모드)' })
+      el('div', { class: 'sec-desc', id: 'passPriceText', text: '일주일 패스 ' + QUOTA_CONFIG.weeklyPriceLabel + ' (7일 · 자동결제 없음 · 1회성) · 평생 이용권 ' + QUOTA_CONFIG.lifetimePriceLabel + ' (1회 결제 평생 무제한 · ' + QUOTA_CONFIG.weeklySavingNote + ') · 테스트 모드(실제 과금 없음)' }),
+      el('div', { class: 'sec-desc', id: 'billingNoticeText', text: QUOTA_CONFIG.billingNotice })
     ]));
-    var proToggle = el('input', { type: 'checkbox', class: 'switch', id: 'proTestToggle', checked: isProActive() });
-    proToggle.addEventListener('change', function () {
-      savePro(proToggle.checked);
-      renderVault();
-      showToast(proToggle.checked ? '테스트용 Pro가 활성화되었습니다. (테스트 모드 · 실제 과금 없음)' : '테스트용 Pro가 꺼졌습니다.');
-    });
-    cStore.appendChild(secRow('테스트용 Pro 활성화 (테스트 모드)', '결제 연동 전 테스트 버전용 토글입니다. 켜면 무료 100MB 한도가 해제되고 80% 예고 배너와 Pro 안내가 표시되지 않습니다. 실제 과금은 없습니다.', proToggle));
+
+    /* 테스트용 시뮬레이션 — 체험 D-5 임박 / 만료 / 초기화 / 주간 패스 / 평생권 */
+    var simGrid1 = el('div', { class: 'billing-sim-grid' }, [
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'simTrialD5Btn', text: '체험 D-5 임박 테스트', on: { click: function () {
+        saveTrial(Date.now() - (QUOTA_CONFIG.trialDays - 5) * DAY_MS);
+        savePass('');
+        state.billingBannerDismissed = false;
+        renderVault();
+        showToast('무료 체험 D-5 임박 상태로 설정했습니다. (테스트 모드)');
+      } } }),
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'simTrialExpiredBtn', text: '체험 만료 시뮬레이션', on: { click: function () {
+        saveTrial(Date.now() - (QUOTA_CONFIG.trialDays + 1) * DAY_MS);
+        savePass('');
+        state.billingBannerDismissed = false;
+        renderVault();
+        showToast('무료 체험이 만료된 상태로 설정했습니다. (테스트 모드)');
+      } } }),
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'simTrialResetBtn', text: '체험 초기화 (D-30)', on: { click: function () {
+        saveTrial(Date.now());
+        state.billingBannerDismissed = false;
+        renderVault();
+        showToast('무료 체험을 D-30부터 다시 시작합니다. (테스트 모드)');
+      } } })
+    ]);
+    cStore.appendChild(el('div', { class: 'sec-row stack' }, [
+      el('div', { class: 'sec-label', text: '무료 체험 시뮬레이션 (테스트 모드)' }),
+      el('div', { class: 'sec-desc', text: '체험 시작 시점을 조정해 D-5 임박·만료 상태를 폰에서 바로 확인합니다. 실제 과금은 없습니다.' }),
+      simGrid1
+    ]));
+    var simGrid2 = el('div', { class: 'billing-sim-grid' }, [
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'simWeeklyBtn', text: tsNow.pass.active && tsNow.pass.plan === 'weekly' ? '주간 패스 해제' : '테스트용 주간 패스 활성화', on: { click: function () {
+        var cur = passState();
+        if (cur.active && cur.plan === 'weekly') { savePass(''); showToast('테스트용 주간 패스를 해제했습니다.'); }
+        else { savePass('weekly'); showToast('테스트용 주간 패스가 활성화되었습니다. 7일 동안 새 파일을 추가할 수 있습니다.'); }
+        state.billingBannerDismissed = false;
+        renderVault();
+      } } }),
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'simLifetimeBtn', text: tsNow.pass.active && tsNow.pass.plan === 'lifetime' ? '평생권 해제' : '테스트용 평생권 활성화', on: { click: function () {
+        var cur = passState();
+        if (cur.active && cur.plan === 'lifetime') { savePass(''); showToast('테스트용 평생권을 해제했습니다.'); }
+        else { savePass('lifetime'); showToast('테스트용 평생권이 활성화되었습니다. 평생 무제한으로 새 파일을 추가할 수 있습니다.'); }
+        state.billingBannerDismissed = false;
+        renderVault();
+      } } })
+    ]);
+    cStore.appendChild(el('div', { class: 'sec-row stack' }, [
+      el('div', { class: 'sec-label', text: '이용권 시뮬레이션 (테스트 모드)' }),
+      el('div', { class: 'sec-desc', text: '테스트용 주간 패스(7일)와 평생권을 바로 켜고 끕니다. 실제 과금은 없습니다.' }),
+      simGrid2
+    ]));
     wrap.appendChild(cStore);
 
     /* 4) 자동 잠금 + 자폭 */
@@ -2890,27 +2978,107 @@ select.field { padding-right: 34px; }
       }
     } catch (e) {}
   }
-  /* ---------- 무료 100MB 한도 + 테스트용 Pro ---------- */
+  /* ---------- v1.0.6 체험 라인: 30일 무료 체험 + 주간 패스 / 평생 이용권 (테스트 모드) ---------- */
+  /* 상태 저장(비밀 정보 아님 · 테스트 모드 시뮬레이션용):
+   *   av_trial = { startAt }        — 30일 무료 체험 시작 시점 (최초 금고 생성·v1.0.6 업그레이드 첫 실행 시 기록)
+   *   av_pro   = { pro, test, plan, since, until }
+   *              plan 'weekly'   → until(7일) 까지 활성
+   *              plan 'lifetime' → 만료 없음(무제한)
+   *   금고 초기화 시 두 키 모두 삭제된다.
+   *   실제 스토어 출시 시에는 Google Play Billing 구매 토큰을 서버에서 검증해 체험/이용권 시간을 판정한다
+   *   (이 테스트 버전은 INTERNET 권한이 없어 실제 결제·서버 검증이 없다). */
+  var DAY_MS = 86400000;
+  function loadTrial() {
+    try {
+      var o = JSON.parse(localStorage.getItem(LS_TRIAL) || 'null');
+      if (o && typeof o === 'object') return { startAt: Number(o.startAt) || 0 };
+    } catch (e) {}
+    return { startAt: 0 };
+  }
+  function saveTrial(startAt) {
+    try {
+      localStorage.setItem(LS_TRIAL, JSON.stringify({ startAt: Number(startAt) || Date.now(), trialDays: QUOTA_CONFIG.trialDays }));
+    } catch (e) {}
+  }
+  function ensureTrialStarted() {
+    var t = loadTrial();
+    if (!t.startAt || t.startAt <= 0) { saveTrial(Date.now()); t = loadTrial(); }
+    return t;
+  }
   function loadPro() {
     try {
       var o = JSON.parse(localStorage.getItem(LS_PRO) || 'null');
-      if (o && typeof o === 'object') return { pro: !!o.pro, test: !!o.test, since: Number(o.since) || 0 };
+      if (o && typeof o === 'object') {
+        var plan = o.plan === 'weekly' ? 'weekly' : (o.plan === 'lifetime' ? 'lifetime' : (o.pro ? 'lifetime' : ''));
+        return { pro: !!o.pro, test: !!o.test, plan: plan, since: Number(o.since) || 0, until: Number(o.until) || 0 };
+      }
     } catch (e) {}
-    return { pro: false, test: false, since: 0 };
+    return { pro: false, test: false, plan: '', since: 0, until: 0 };
   }
-  function savePro(on) {
+  function savePass(plan) {
     try {
-      if (on) localStorage.setItem(LS_PRO, JSON.stringify({ pro: true, test: true, since: Date.now() }));
-      else localStorage.removeItem(LS_PRO);
+      if (plan === 'weekly') {
+        var now = Date.now();
+        localStorage.setItem(LS_PRO, JSON.stringify({ pro: true, test: true, plan: 'weekly', since: now, until: now + QUOTA_CONFIG.weeklyDays * DAY_MS }));
+      } else if (plan === 'lifetime') {
+        localStorage.setItem(LS_PRO, JSON.stringify({ pro: true, test: true, plan: 'lifetime', since: Date.now(), until: 0 }));
+      } else {
+        localStorage.removeItem(LS_PRO);
+      }
     } catch (e) {}
+  }
+  function savePro(on) { savePass(on ? 'lifetime' : ''); }
+  function passState() {
+    var p = loadPro();
+    var now = Date.now();
+    if (!p.pro) return { active: false, plan: '', expired: false, remainMs: 0, remainDays: 0 };
+    if (p.plan === 'weekly') {
+      var remain = p.until - now;
+      if (remain > 0) return { active: true, plan: 'weekly', expired: false, remainMs: remain, remainDays: Math.max(1, Math.ceil(remain / DAY_MS)) };
+      return { active: false, plan: 'weekly', expired: true, remainMs: 0, remainDays: 0 };
+    }
+    /* 'lifetime' 또는 v1.0.5 Pro 토글(plan 없음) → 평생으로 간주 */
+    return { active: true, plan: 'lifetime', expired: false, remainMs: Infinity, remainDays: 0 };
   }
   function isProActive() {
-    if (QUOTA_CONFIG.mode === 'trial') {
-      var p = loadPro();
-      if (p.pro) return true;
-      return !!(p.since && (Date.now() - p.since) < QUOTA_CONFIG.trialDays * 86400000);
-    }
+    if (QUOTA_CONFIG.mode === 'trial') return passState().active;
     return loadPro().pro;
+  }
+  function trialStatus() {
+    var t = loadTrial();
+    var now = Date.now();
+    var startAt = t.startAt || now;
+    var totalDays = QUOTA_CONFIG.trialDays;
+    var endAt = startAt + totalDays * DAY_MS;
+    var remainMs = endAt - now;
+    var remainDays = remainMs > 0 ? Math.ceil(remainMs / DAY_MS) : 0;
+    var phase = remainMs <= 0 ? 'expired' : (remainDays <= QUOTA_CONFIG.trialWarnDays ? 'ending' : 'trial');
+    var pass = passState();
+    var status;
+    if (pass.active) status = pass.plan === 'weekly' ? 'weekly' : 'lifetime';
+    else if (phase === 'expired') status = 'expired';
+    else if (phase === 'ending') status = 'ending';
+    else status = 'trial';
+    return {
+      started: !!t.startAt, startAt: startAt, endAt: endAt,
+      phase: phase, remainMs: Math.max(0, remainMs), remainDays: remainDays,
+      totalDays: totalDays, pass: pass, status: status,
+      canAdd: pass.active || remainMs > 0
+    };
+  }
+  function billingBadge(ts) {
+    if (ts.status === 'weekly') return { text: '주간 패스 D-' + ts.pass.remainDays, cls: 'weekly' };
+    if (ts.status === 'lifetime') return { text: '평생 이용권', cls: 'lifetime' };
+    if (ts.status === 'expired') return { text: '체험 종료', cls: 'expired' };
+    if (ts.status === 'ending') return { text: '무료 체험 D-' + ts.remainDays, cls: 'ending' };
+    return { text: '무료 체험 D-' + ts.remainDays, cls: 'trial' };
+  }
+  function billingStatusLine(ts) {
+    if (ts.status === 'lifetime') return '평생 이용권 활성 — 만료 없이 모든 사진·영상·파일을 무제한으로 추가할 수 있습니다.';
+    if (ts.status === 'weekly') return '주간 패스 D-' + ts.pass.remainDays + ' 남음 — ' + ts.pass.remainDays + '일 후 만료되며, 만료 후에는 새 파일 추가만 다시 제한됩니다. (자동결제 없음 · 1회성 · 테스트 모드)';
+    if (ts.status === 'expired') return '무료 체험이 종료되었습니다 — 새 사진·영상·파일 추가 시 이용권이 필요합니다. 기존 파일의 열람·영상 재생·다운로드·삭제와 메모는 평생 무료입니다.';
+    if (ts.status === 'ending') return '무료 체험 D-' + ts.remainDays + ' 남음 — 곧 종료됩니다. 지금 추가한 파일도 종료 후 평생 무료로 열람·재생·다운로드할 수 있습니다.';
+    return '무료 체험 D-' + ts.remainDays + ' 남음 — 체험 기간 동안 용량 제한 없이 모든 사진·영상·파일을 추가할 수 있습니다.';
   }
   function vaultUsedBytes() {
     var sum = 0;
@@ -2923,6 +3091,7 @@ select.field { padding-right: 34px; }
     return sum;
   }
   function quotaState() {
+    /* v1.0.5 quota 모드 호환 상태 (trial 모드에서는 참고용 사용량만 제공) */
     var used = vaultUsedBytes();
     var limit = QUOTA_CONFIG.freeLimitBytes;
     var ratio = limit > 0 ? used / limit : 0;
@@ -2935,6 +3104,13 @@ select.field { padding-right: 34px; }
     };
   }
   function ensureQuotaForSize(addSize) {
+    if (QUOTA_CONFIG.mode === 'trial') {
+      /* v1.0.6: 체험 중이거나 이용권이 활성이면 용량 제한 없음. 종료·만료 시 새 추가만 이용권 모달로 안내 */
+      var ts = trialStatus();
+      if (ts.canAdd) return true;
+      openPassModal(ts.pass.expired ? 'weekly_expired' : 'expired');
+      return false;
+    }
     var q = quotaState();
     if (q.pro) return true;
     if (q.used >= q.limit) { openProModal('limit', q); return false; }
@@ -2946,7 +3122,67 @@ select.field { padding-right: 34px; }
     }
     return true;
   }
+  /* 새 사진·영상·파일 추가 진입 전 관문 — 체험 종료·패스 만료 상태면 파일 선택기를 열지 않고 바로 이용권 모달 */
+  function gateNewAdd() {
+    if (QUOTA_CONFIG.mode !== 'trial') return true;
+    var ts = trialStatus();
+    if (ts.canAdd) return true;
+    openPassModal(ts.pass.expired ? 'weekly_expired' : 'expired');
+    return false;
+  }
+  function openPassModal(reason) {
+    var ts = trialStatus();
+    openModal(function (card, close) {
+      card.appendChild(el('div', { class: 'modal-sub', text: 'LOCKON PASS · 이용권 선택 (테스트 모드)' }));
+      var title = reason === 'weekly_expired' ? '주간 패스가 만료되었습니다'
+        : ((reason === 'expired' || reason === 'trial_ended') ? '무료 체험이 종료되었습니다' : 'LockOn 이용권 안내');
+      card.appendChild(el('h2', { class: 'modal-title', id: 'passModalTitle', text: title }));
+      var intro = (ts.status === 'trial' || ts.status === 'ending')
+        ? '무료 체험이 D-' + ts.remainDays + ' 남아 있습니다. 종료 후에도 기존 파일은 평생 무료로 열람·재생·다운로드할 수 있습니다.'
+        : '기존에 저장한 사진·영상·메모·파일의 열람·영상 재생·다운로드·삭제는 평생 무료로 계속 사용할 수 있습니다. 새 사진·영상·파일을 추가하려면 이용권을 선택해 주세요.';
+      card.appendChild(el('p', { class: 'modal-text', id: 'passModalText', text: intro }));
+      /* 선택지 1: 일주일 패스 */
+      card.appendChild(el('div', { class: 'pass-option', id: 'passWeeklyOption' }, [
+        el('div', { class: 'pass-option-head' }, [
+          el('span', { class: 'pass-option-name', text: '일주일 패스' }),
+          el('span', { class: 'pass-option-price', id: 'passWeeklyPrice', text: QUOTA_CONFIG.weeklyPriceLabel })
+        ]),
+        el('div', { class: 'pass-option-desc', id: 'passWeeklyDesc', text: '7일 단기 이용 · 자동결제 없음 · 1회성' })
+      ]));
+      /* 선택지 2: 평생 이용권 (추천) */
+      card.appendChild(el('div', { class: 'pass-option recommended', id: 'passLifetimeOption' }, [
+        el('div', { class: 'pass-option-head' }, [
+          el('span', { class: 'pass-option-name', text: '평생 이용권' }),
+          el('span', { class: 'pass-rec-tag', id: 'passLifetimeRecTag', text: '추천' })
+        ]),
+        el('div', { class: 'pass-option-head' }, [
+          el('span', { class: 'pass-option-name', text: '1회 결제 · 평생 무제한' }),
+          el('span', { class: 'pass-option-price', id: 'passLifetimePrice', text: QUOTA_CONFIG.lifetimePriceLabel })
+        ]),
+        el('div', { class: 'pass-option-desc', id: 'passLifetimeDesc', text: '한 번 결제로 평생 무제한 · ' + QUOTA_CONFIG.weeklySavingNote + ' (' + QUOTA_CONFIG.weeklyPriceKo + ' × 7.7)' })
+      ]));
+      card.appendChild(el('p', { class: 'pass-notice', id: 'passTestNotice', text: '테스트 모드 — 실제 과금이 없는 테스트 버전입니다. 이 버전은 INTERNET 권한이 없어 결제가 진행되지 않으며, 실제 출시 시 Google Play 결제·영수증 서버 검증으로 체험 시간 우회를 막습니다.' }));
+      var row = el('div', { class: 'modal-actions' });
+      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'passCloseBtn', text: '닫기', on: { click: close } }));
+      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'passWeeklyBtn', text: '테스트용 주간 패스 활성화', on: { click: function () {
+        savePass('weekly');
+        state.billingBannerDismissed = false;
+        closeModal();
+        renderVault();
+        showToast('테스트용 주간 패스가 활성화되었습니다. 7일 동안 새 파일을 추가할 수 있습니다. (테스트 모드 · 실제 과금 없음)');
+      } } }));
+      row.appendChild(el('button', { class: 'btn btn-primary', type: 'button', id: 'passLifetimeBtn', text: '테스트용 평생권 활성화', on: { click: function () {
+        savePass('lifetime');
+        state.billingBannerDismissed = false;
+        closeModal();
+        renderVault();
+        showToast('테스트용 평생권이 활성화되었습니다. 평생 무제한으로 새 파일을 추가할 수 있습니다. (테스트 모드 · 실제 과금 없음)');
+      } } }));
+      card.appendChild(row);
+    });
+  }
   function openProModal(reason, q) {
+    /* v1.0.5 quota 모드 호환 모달 */
     q = q || quotaState();
     var pct = Math.min(999, Math.floor(q.ratio * 100));
     openModal(function (card, close) {
@@ -2964,7 +3200,7 @@ select.field { padding-right: 34px; }
       var row = el('div', { class: 'modal-actions' });
       row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'proCloseBtn', text: '닫기', on: { click: close } }));
       row.appendChild(el('button', { class: 'btn btn-primary', type: 'button', id: 'proActivateTestBtn', text: '테스트용 Pro 활성화', on: { click: function () {
-        savePro(true);
+        savePass('lifetime');
         closeModal();
         renderVault();
         showToast('테스트용 Pro가 활성화되었습니다. (테스트 모드 · 실제 과금 없음)');
@@ -2972,24 +3208,53 @@ select.field { padding-right: 34px; }
       card.appendChild(row);
     });
   }
-  function renderQuotaBanner() {
+  function appendBanner(text, cls, buttons, ids) {
+    ids = ids || {};
+    var banner = el('div', { class: 'quota-banner' + (cls ? ' ' + cls : ''), id: ids.banner || 'billingBanner', role: 'status' }, [
+      el('div', { class: 'quota-banner-text', id: ids.text || 'billingBannerText', text: text }),
+      el('div', { class: 'quota-banner-actions' }, buttons)
+    ]);
+    vaultMain.appendChild(banner);
+    return banner;
+  }
+  function renderBillingBanner() {
+    if (QUOTA_CONFIG.mode === 'trial') {
+      var ts = trialStatus();
+      if (ts.status === 'lifetime') return;
+      if (state.billingBannerDismissed) return;
+      var closeBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'billingBannerClose', text: '닫기', 'aria-label': '이용권 안내 닫기', on: { click: function () { state.billingBannerDismissed = true; renderVault(); } } });
+      if (ts.status === 'weekly') {
+        appendBanner('주간 패스 D-' + ts.pass.remainDays + ' 남음 · 새 사진·영상·파일을 자유롭게 추가할 수 있어요', 'pass', [closeBtn]);
+        return;
+      }
+      if (ts.status === 'trial') return; /* D-30 ~ D-8: 방해 배너 없음 */
+      if (ts.status === 'ending') {
+        appendBanner('무료 체험이 ' + ts.remainDays + '일 남았어요 · 종료 후에도 기존 파일은 평생 무료 열람', '', [
+          el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'billingInfoBtn', text: '이용권 안내', on: { click: function () { openPassModal('info'); } } }),
+          closeBtn
+        ]);
+        return;
+      }
+      appendBanner('무료 체험이 종료되었습니다 · 기존 파일은 평생 무료로 열람·재생·다운로드할 수 있고, 새 파일 추가 시 이용권이 필요합니다', 'reached', [
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'billingInfoBtn', text: '이용권 보기', on: { click: function () { openPassModal('expired'); } } }),
+        closeBtn
+      ]);
+      return;
+    }
+    /* v1.0.5 quota 모드 호환 배너 */
     var q = quotaState();
     if (q.pro) return;
     if (q.ratio < QUOTA_CONFIG.warnRatio) return;
     var reached = q.ratio >= 1;
-    if (state.quotaWarnDismissed && !reached) return;
+    if (state.billingBannerDismissed && !reached) return;
     var pct = Math.min(999, Math.floor(q.ratio * 100));
     var text = reached
       ? '무료 한도 100MB를 모두 사용했습니다 (' + fmtBytes(q.used) + ' · ' + pct + '%). 기존 파일의 열람·영상 재생·다운로드·삭제는 계속 무료이며, 새 파일 추가 시 Pro 안내가 표시됩니다.'
       : '무료 한도 100MB 중 ' + fmtBytes(q.used) + ' (' + pct + '%) 사용 중 · Pro에서 무제한';
-    var banner = el('div', { class: 'quota-banner' + (reached ? ' reached' : ''), id: 'quotaWarnBanner', role: 'status' }, [
-      el('div', { class: 'quota-banner-text', id: 'quotaWarnText', text: text }),
-      el('div', { class: 'quota-banner-actions' }, [
-        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'quotaProBtn', text: 'Pro 안내', on: { click: function () { openProModal(reached ? 'limit' : 'info', quotaState()); } } }),
-        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'quotaWarnClose', text: '닫기', 'aria-label': '무료 한도 안내 닫기', on: { click: function () { state.quotaWarnDismissed = true; renderVault(); } } })
-      ])
-    ]);
-    vaultMain.appendChild(banner);
+    appendBanner(text, reached ? 'reached' : '', [
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'quotaProBtn', text: 'Pro 안내', on: { click: function () { openProModal(reached ? 'limit' : 'info', quotaState()); } } }),
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'quotaWarnClose', text: '닫기', 'aria-label': '무료 한도 안내 닫기', on: { click: function () { state.billingBannerDismissed = true; renderVault(); } } })
+    ], { banner: 'quotaWarnBanner', text: 'quotaWarnText' });
   }
   function deviceStorageSummary() {
     var nb = getBlobBridge();
@@ -3008,8 +3273,10 @@ select.field { padding-right: 34px; }
   function startBlobImport(kind) {
     var nb = getBlobBridge();
     if (!nb) return false;
+    if (!gateNewAdd()) return true;
     if (!ensureQuotaForSize(0)) return true;
-    var maxBytes = isProActive() ? 0 : Math.max(0, QUOTA_CONFIG.freeLimitBytes - vaultUsedBytes());
+    /* v1.0.6 trial 모드: 용량 제한 없이 maxBytes = 0(기기 여유 공간 한도). v1.0.5 quota 모드만 남은 무료 한도 전달 */
+    var maxBytes = (QUOTA_CONFIG.mode === 'trial' || isProActive()) ? 0 : Math.max(0, QUOTA_CONFIG.freeLimitBytes - vaultUsedBytes());
     state.pendingBlobKind = kind === 'file' ? 'file' : 'video';
     pickerGuardUntil = Date.now() + 120000; // 선택 창이 열린 동안 자동 재잠금 예외
     var res;
@@ -3027,11 +3294,13 @@ select.field { padding-right: 34px; }
   function startVideoAdd() {
     if (!state.unlocked) return;
     if (startBlobImport('video')) return;
+    if (!gateNewAdd()) return;
     pickFile('video/*', handleSmallVideoFile);
   }
   function startLargeFileAdd() {
     if (!state.unlocked) return;
     if (startBlobImport('file')) return;
+    if (!gateNewAdd()) return;
     showToast('대용량 스트리밍 파일은 안드로이드 앱 전용입니다.');
   }
   function handleSmallVideoFile(file) {
@@ -3121,6 +3390,12 @@ select.field { padding-right: 34px; }
     }
     state.pendingBlobKind = null;
     if (res.status === 'quota_exceeded') {
+      if (QUOTA_CONFIG.mode === 'trial') {
+        /* 체험(trial) 모드에서는 maxBytes = 0(기기 여유 공간 한도)으로 전달하므로 quota_exceeded = 기기 저장 공간 부족 */
+        showToast('기기 저장 공간이 부족해 저장하지 못했습니다.');
+        finishBlobPickerLock();
+        return;
+      }
       var q = quotaState();
       if (res.attempted) q.addSize = Number(res.attempted) || 0;
       openProModal('over', q);
@@ -3303,12 +3578,6 @@ select.field { padding-right: 34px; }
 
   // 금고 잠그기 + 탭
   lockBtn.addEventListener('click', function () { lockVault('manual'); });
-  // 금고 문 열림 영상 건너뛰기 (우측 하단)
-  if (doorSkipBtn) {
-    doorSkipBtn.addEventListener('click', function () {
-      if (typeof doorFinish === 'function') doorFinish(true);
-    });
-  }
   vaultTabs.addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('button[data-tab]') : null;
     if (!btn || !state.unlocked) return;
@@ -3411,6 +3680,10 @@ select.field { padding-right: 34px; }
       blobKeyNull: !state.blobKey,
       activeVideo: !!state.activeVideo,
       proActive: isProActive(),
+      billingStatus: trialStatus().status,
+      trialRemainDays: trialStatus().remainDays,
+      passPlan: passState().plan,
+      canAdd: trialStatus().canAdd,
       itemCount: state.items ? state.items.length : 0,
       settingsNull: !state.settings,
       metaNull: !state.meta,

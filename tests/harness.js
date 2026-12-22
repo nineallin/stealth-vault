@@ -326,7 +326,8 @@ function bootApp(opts = {}) {
   function cleanup() { try { dom.window.close(); } catch (e) {} }
   function probe() { return typeof window.__aegisProbe === 'function' ? window.__aegisProbe() : null; }
   function skipDoor() {
-    if (byId('doorSkipBtn') && byId('doorOverlay') && !byId('doorOverlay').classList.contains('hidden')) clickEl(byId('doorSkipBtn'));
+    // v1.0.6: 금고 문 영상의 건너뛰기 버튼 제거 — 화면 버튼 대신 Android 하드웨어 뒤로가기(__aegisBack)로 문 영상만 닫는다(테스트 단축용)
+    if (byId('doorOverlay') && !byId('doorOverlay').classList.contains('hidden') && typeof window.__aegisBack === 'function') window.__aegisBack();
   }
 
   return {

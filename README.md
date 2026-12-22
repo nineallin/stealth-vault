@@ -1,13 +1,13 @@
 # LockOn (락온) — 제로-지식 프라이빗 숨김 금고
 
-- `www/index.html` — 완전 오프라인 단일 HTML 앱 (외부 CDN·외부 요청 0건), **v1.0.5**
+- `www/index.html` — 완전 오프라인 단일 HTML 앱 (외부 CDN·외부 요청 0건), **v1.0.6**
   - **브랜드**: `LockOn` / `락온` (금고 휠 + ON 심볼 로고 `www/lockon-logo.png`, 프로젝트 루트 원본 `downloads/vault-logo-1-vaulton.png`). 패키지 ID `com.aegisvault.app`, 내부 매직 `AEGIS_VAULT_V1`, 저장소 키 `av_*`, 기존 키스토어(`b071b6ef…c0b8a285`)는 v1.0.0~v1.0.4와 그대로 호환
   - **첫 화면 = 금고 문 배경 + 휴대폰 잠금화면 스타일 3×3 패턴**: 닫힌 금고 문(`www/vault-door-closed.png`) 위에 어두운 반투명 스크림, 패턴 패드는 반투명 블러 유리로 또렷하게 표시. 상단에 LockOn 심볼 + 워드마크
     - 최초 실행: 「잠금 해제 패턴을 그려 주세요」(최소 6점) → 「확인을 위해 한 번 더 그려 주세요」 일치 확인 → 금고 생성 → 금고 문 열림 영상 → 금고 화면
     - 이후 실행: 시계·잠금 아이콘·안내 문구가 있는 패턴 해제 화면 (복구 코드 없음 — 패턴을 잊으면 초기화만 가능)
     - 패턴 5회 연속 실패 → 30초, 7회 → 5분, 9회 → 30분 쿨다운, 10회째 자동 소거 옵션 ON이면 전체 삭제
     - v1.0.0~1.0.3 레거시 금고: 패턴이 있으면 패턴 화면, PIN만 있으면 「이전 버전 금고」 PIN 패드로 1회 연 뒤 보안 탭에서 패턴 등록(헤더는 정리). 레거시 위장(kindId=`decoy`) 헤더·레코드는 영구 무시
-  - **금고 문 열림 영상 (v1.0.3)**: 패턴·레거시 PIN 해제 성공, 최초 설정 완료 시 `www/vault-door-open.mp4`(5초, 720×1280, H.264+AAC, faststart, ~1.6MB)를 풀스크린 재생(`playsinline`, `preload="auto"`, `currentTime=0`, `play()` → 소리 막힘 시 `muted=true` 재시도, `ended` 또는 5.8초 안전 타이머 → 페이드 전환). 우측 하단 `건너뛰기` 버튼. `<video>`가 불가능한 미니앱 등에서는 5초 애니메이션 WebP `www/vault-door-open-anim.webp` (~810KB) 자동 폴백
+  - **금고 문 열림 영상 (v1.0.3)**: 패턴·레거시 PIN 해제 성공, 최초 설정 완료 시 `www/vault-door-open.mp4`(5초, 720×1280, H.264+AAC, faststart, ~1.6MB)를 풀스크린 재생(`playsinline`, `preload="auto"`, `currentTime=0`, `play()` → 소리 막힘 시 `muted=true` 재시도, `ended` 또는 5.8초 안전 타이머 → 페이드 전환). v1.0.6: 우측 하단 스킵 버튼 제거(광고처럼 보인다는 지시) — 화면 버튼 없이 영상 종료·5.8초 안전 타이머로 자연 전환하고, Android 하드웨어 뒤로가기만 기존처럼 문 영상을 닫는다. `<video>`가 불가능한 미니앱 등에서는 5초 애니메이션 WebP `www/vault-door-open-anim.webp` (~810KB) 자동 폴백
   - **금고 생성 최적화**: `PBKDF2-HMAC-SHA256 600,000회` 단일 파생 + 골드 스피너/경과 시간 + `requestAnimationFrame` → `setTimeout(…, 30)` 양보
   - **제로-지식 암호화**: 랜덤 256-bit DEK를 패턴 KEK가 래핑(별도 랜덤 16바이트 salt + PBKDF2 600,000회 + AES-256-GCM, 헤더·아이템마다 12바이트 랜덤 IV) + Android Keystore 기기 비밀값(Pepper) HMAC 기기 바인딩. 패턴 원문·해시, 평문은 어떤 저장소에도 기록하지 않음
   - **v1.0.5: 대용량 영상 스트리밍 암호화 저장소 (Android 네이티브)**
@@ -17,11 +17,17 @@
     - 금고 내 재생: `https://lockon.local/blob/{id}?mime=…` 로컬 가상 호스트(외부 네트워크 0 · `INTERNET` 권한 0)를 `LockOnWebViewClient.shouldInterceptRequest` 에서 가로채 `Range: bytes=start-end` 만 해당 청크를 메모리에서 복호화해 `206 Partial Content` 로 응답. 세션 잠금 시 `403 Forbidden`. 평문 임시 파일 0바이트
     - 세션 키: 금고 해제 시 암호화 settings 의 32바이트 `blobKey` 를 네이티브 메모리에만 전달(`setSessionKey`), 잠금·백그라운드 전환(`lockSession`/`onPause`/`onStop`) 시 `Arrays.fill(key, 0)` 즉시 0 초기화. 잠금 시 `<video>` pause() + src 제거 + 세션 키 초기화
     - 브라우저·미니앱(브리지 없는 환경): 15MB 이하 소형 영상만 IndexedDB + ObjectURL 폴백 재생, 대용량 스트리밍은 "안드로이드 앱 전용" 안내 배지
-  - **v1.0.5: 무료 100MB 한도 UX (모듈화된 `QUOTA_CONFIG`)**
-    - `mode: 'quota'` · `freeLimitBytes: 100MB` · `warnRatio: 0.8` · `proPriceLabel: '₩9,900 ~ ₩12,900 (1회)'` (추후 `trial`/주간·평생권으로 교체 가능)
-    - 0~79%: 방해 없음(보안 탭에 사용량·기기 여유 공간 표시) / 80~99%: 닫기 가능한 예고 배너 / 100% 도달·초과 추가 시도: Pro 안내 모달(실제 과금 없는 **테스트용 Pro 활성화 토글**, 테스트 모드 명시)
-    - **한도를 넘어도 이미 저장된 파일의 열람·영상 재생·다운로드·삭제는 평생 무료** (한도는 새 사진·영상·파일 추가에만 적용, 메모는 영향 없음)
-  - 보안 탭: 패턴 변경, 선 숨기기 토글, 자동 잠금(30초/1분/3분), 연속 10회 실패 자동 소거, 침입 로그, 암호화 백업(`.aegisvault`), 저장 공간·무료 한도·테스트용 Pro, 금고 초기화(네이티브 `wipeBlobs` 포함)
+  - **v1.0.6: 30일 무료 체험 → 주간 패스 / 평생 이용권 (`QUOTA_CONFIG.mode = 'trial'`)**
+    - `QUOTA_CONFIG`: `mode: 'trial'` · `trialDays: 30` · `trialWarnDays: 7` · `weeklyDays: 7` · 일주일 패스 `₩3,900 ($2.99)` · 평생 이용권 `₩29,900 ($33 글로벌 기준)` · `weeklySavingNote: '주간권 약 7.7회 가격'` · `testMode: true`. v1.0.5의 `quota`(무료 100MB) 상수·코드 경로는 호환용으로 남겨 두고 기본은 `trial`.
+    - 상태 저장(비밀 정보 아님): `av_trial = { startAt }` — 최초 금고 생성 또는 v1.0.6 업그레이드 후 첫 해제 시 기록. `av_pro = { pro, test, plan: 'weekly'|'lifetime', since, until }` — 주간 패스는 `until = since + 7일`, 평생권은 `until: 0`(만료 없음). 금고 초기화(`wipeAllData`) 시 둘 다 삭제.
+    - D-30~D-8(체험 중): 용량 제한 없이 모든 사진·영상·파일 추가(방해 배너 없음), 네이티브 스트리밍 가져오기에 `maxBytes = 0`(기기 여유 공간 한도) 전달. 보안 탭에 `무료 체험 D-n` 배지·`무료 체험 D-n 남음` 문구 표시.
+    - D-7~D-1(종료 임박): 닫기 가능한 부드러운 예고 배너 — 「무료 체험이 n일 남았어요 · 종료 후에도 기존 파일은 평생 무료 열람」 + `이용권 안내`.
+    - 체험 종료(D-0 초과) & 이용권 없음: **새 사진·영상·파일 추가 시도 시에만** 이용권 선택 모달(파일 선택기를 열기 전 `gateNewAdd()`가 차단). 선택지 2종 비교 — **일주일 패스** `₩3,900 ($2.99)` · 7일 단기 이용(자동결제 없음, 1회성) / **평생 이용권 (추천)** `₩29,900 ($33 글로벌 기준)` · 1회 결제 평생 무제한(주간권 약 7.7회 가격). 테스트 모드 고지("실제 과금이 없는 테스트 버전 · INTERNET 권한이 없어 결제가 진행되지 않으며, 실제 출시 시 Google Play 결제·영수증 서버 검증으로 체험 시간 우회를 막습니다") + 테스트 버튼 2개(`테스트용 주간 패스 활성화`, `테스트용 평생권 활성화`).
+    - **체험 종료·패스 만료 후에도 이미 저장된 파일의 열람·영상 재생·다운로드·삭제와 메모 추가·수정은 평생 무료** — 제한은 새 사진·영상·파일 추가에만 적용.
+    - 주간 패스 활성 중: 배너·보안 탭 배지에 `주간 패스 D-n` 카운트다운, 만료 시 다시 새 추가만 제한(만료 모달 「주간 패스가 만료되었습니다」). 평생권 활성 중: 배너 없음, 무제한·만료 없음.
+    - 보안 탭 `BILLING · 무료 체험 · 이용권` 카드: 상태 배지(`무료 체험 D-n` / `체험 종료` / `주간 패스 D-n` / `평생 이용권`) + 상태 문구 + 암호화 저장소 사용량(`#quotaUsageText`) + 기기 여유 공간(StatFs, `#deviceStorageText`) + 스트리밍 방식 안내 + 가격·고지(`체험 종료·패스 만료 후에도 기존 파일 열람·재생·다운로드는 평생 무료입니다. (실제 출시 시 Google Play 결제 검증 연동 예정)`) + 테스트용 시뮬레이션 버튼 5종(`체험 D-5 임박 테스트`, `체험 만료 시뮬레이션`, `체험 초기화 (D-30)`, `테스트용 주간 패스 활성화/해제`, `테스트용 평생권 활성화/해제`).
+    - 알려진 한계(테스트 버전): `INTERNET` 권한 0개로 실제 결제·서버 영수증 검증이 없어 `av_trial`/`av_pro`는 기기 로컬의 비밀 아닌 값이다. 실제 스토어 출시 시 Google Play Billing 구매 토큰의 서버 검증으로 체험 시간 우회를 막아야 한다.
+  - 보안 탭: 패턴 변경, 선 숨기기 토글, 자동 잠금(30초/1분/3분), 연속 10회 실패 자동 소거, 침입 로그, 암호화 백업(`.aegisvault`), STORAGE/BILLING(무료 체험·이용권·시뮬레이션), 금고 초기화(네이티브 `wipeBlobs` 포함)
   - `FLAG_SECURE`(화면 캡처·최근 앱 썸네일 차단), `hardwareAccelerated="true"`, WebView `setMediaPlaybackRequiresUserGesture(false)`, `INTERNET` 권한 0개, `allowBackup=false`
   - CSP: `media-src 'self' data: blob: https://lockon.local` (로컬 가상 호스트만 허용, 외부 도메인 0)
 - `capacitor.config.json` — appId `com.aegisvault.app` (유지), appName `락온`
@@ -31,7 +37,7 @@
   - `LockOnBlobStore.java` — `vault_blobs` 저장소, `ACTION_OPEN_DOCUMENT`/`ACTION_CREATE_DOCUMENT` 스트리밍, `https://lockon.local/blob/{id}` 206 Range 응답, StatFs 저장 공간, 진행률/결과 JS 콜백
   - `LockOnWebViewClient.java` — Capacitor `BridgeWebViewClient` 앞단에서 `lockon.local` 요청만 가로채는 프록시
 - 런처 아이콘·스플래시: `vault-logo-1-vaulton.png` 기반 LockOn 휠 로고로 전 해상도 교체
-- APK 빌드: `HOME=/workspace/.toolchain/home` + `.toolchain` JDK/Android SDK/Gradle 캐시 사용 (debug 키스토어 지문 `b071b6ef…c0b8a285`)
-- 릴리스 APK: `apk/lockon-v1.0.5.apk` (`versionCode 6`, `versionName "1.0.5"`), 다운로드 사본 `downloads/락온-LockOn-테스트-v1.0.5.apk`
-- 테스트: `tests/run-tests.js` — 24개 그룹 / 932개 단언 0 fail (`tests/test-results.txt`) + `tests/vaultblobcipher-jvm.txt` (33 passed)
+- APK 빌드: `HOME=/workspace/.toolchain/home GRADLE_USER_HOME=/workspace/.toolchain/gradle-home` + `.toolchain` JDK/Android SDK 사용, `-Duser.home=/workspace/.toolchain/home`(debug keystore 경로) (debug 키스토어 지문 `b071b6ef…c0b8a285`)
+- 릴리스 APK: `apk/lockon-v1.0.6.apk` (`versionCode 7`, `versionName "1.0.6"`), 다운로드 사본 `downloads/락온-LockOn-테스트-v1.0.6.apk`
+- 테스트: `tests/run-tests.js` — 25개 그룹 / 1015개 단언 0 fail (`tests/test-results.txt`) + `tests/vaultblobcipher-jvm.txt` (33 passed)
 - 미니앱: `f1838849-4b55-4596-9063-4fc10b5432c0` (제목 `락온`, WebP 애니메이션 폴백 포함 · .mp4 제외)

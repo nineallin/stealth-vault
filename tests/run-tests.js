@@ -1,6 +1,6 @@
 'use strict';
 /**
- * LockOn (락온) v1.0.5 — 대용량 영상 스트리밍 암호화 · 금고 내 재생 · 무료 100MB 한도 전수 자동 검증
+ * LockOn (락온) v1.0.6 — 대용량 영상 스트리밍 암호화 · 금고 내 재생 · 무료 100MB 한도 전수 자동 검증
  * 실행: node run-tests.js
  * 실제 DOM(jsdom) + 실제 WebCrypto(PBKDF2 600,000회/AES-GCM) + IndexedDB(fake-indexeddb) +
  * Android Keystore 브리지 목업(window.LockOnNative)에서 배포용 www/index.html 을 그대로 구동해 검증한다.
@@ -190,7 +190,7 @@ async function main() {
       assertEq(ret, null, 'v1.0.4 setup returns no recovery code');
       assert(app.isVisible('vaultScreen'), 'vault visible right after setup');
       assert(app.isVisible('doorOverlay'), 'vault door open video starts right after setup');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
       assertEq(app.byId('vaultStatusLabel').textContent, '암호화 활성', 'vault status label');
       assertEq(app.document.querySelector('.vault-tab.active').getAttribute('data-tab'), 'notes', 'vault opens on notes tab');
@@ -236,7 +236,7 @@ async function main() {
     const app = bootApp({ nativeBridge: nb.bridge });
     try {
       await app.setupVault(PAT);
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
       const NOTE_TITLE = '프로젝트 계약서 메모';
       const NOTE_BODY = 'CONFIDENTIAL_MEMO_BODY_7f3a9c — 급여 협상 조건과 타임라인';
@@ -267,7 +267,9 @@ async function main() {
       }
       assertEq(ivSet.size, 4, 'all item IVs are unique');
       assertEq(dump.local.av_ptn, JSON.stringify({ count: 1 }), 'av_ptn stores count only');
-      assertEq(localStorageKeyNames(dump).split(',').sort().join(','), 'av_guard,av_hdrs,av_ptn', 'localStorage holds only opaque headers, pattern count, zeroed guard');
+      assertEq(localStorageKeyNames(dump).split(',').sort().join(','), 'av_guard,av_hdrs,av_ptn,av_trial', 'localStorage holds only opaque headers, pattern count, zeroed guard, and non-secret trial start (av_trial)');
+      const trialMeta = JSON.parse(dump.local.av_trial || 'null');
+      assert(!!trialMeta && typeof trialMeta.startAt === 'number' && !('pattern' in trialMeta), 'av_trial stores only trial start timestamp (no secret material)');
 
       // 평문·패턴 0건 검증
       const hay = app.storageSearchText(dump);
@@ -287,7 +289,7 @@ async function main() {
       const pLocked = app.probe();
       assert(pLocked.dekNull && pLocked.dekRawNull && pLocked.settingsNull && pLocked.metaNull && pLocked.itemCount === 0, 'locked: DEK/cache/state cleared');
       assertEq(await app.unlockWithPattern(PAT), true, 'unlock with correct 6-dot pattern');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
       assert(app.byId('vaultMain').textContent.includes(NOTE_TITLE), 'note title decrypted after unlock');
       app.switchTab('photos');
@@ -339,7 +341,7 @@ async function main() {
         req.onerror = () => reject(req.error);
       });
       assertEq(await app.unlockWithPattern(PAT), true, 'unlock after tampering still succeeds');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 3');
       let visible = 0;
       for (const tab of ['notes', 'photos', 'files']) {
@@ -357,7 +359,7 @@ async function main() {
     const app = bootApp({ nativeBridge: nb.bridge });
     try {
       await app.setupVault(PAT);
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
       await app.addNote('패턴 잠금 테스트 메모', 'PATTERN_LOCK_SECRET_91d2');
       await app.lock();
@@ -418,7 +420,7 @@ async function main() {
       g = guardOf(app);
       assertEq(g.fails, 0, 'successful unlock resets fail count');
       assertEq(g.lockUntil, 0, 'successful unlock clears lockUntil');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
       assert(app.byId('vaultMain').textContent.includes('패턴 잠금 테스트 메모'), 'vault data intact and decrypted');
       assertEq(app.errors.length, 0, 'no runtime errors in wrong-pattern test');
@@ -431,7 +433,7 @@ async function main() {
     const app = bootApp({ nativeBridge: nb.bridge });
     try {
       await app.setupVault(PAT);
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
       await app.addNote('소거 대상 메모', 'WIPE_ME_12345');
       app.switchTab('security');
@@ -465,7 +467,7 @@ async function main() {
     const app = bootApp({ nativeBridge: nb.bridge });
     try {
       await app.setupVault(PAT);
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
       await app.addNote('유지 메모', 'KEEP_ME_67890');
       await app.lock();
@@ -483,7 +485,7 @@ async function main() {
       clearCooldownOnly(app);
       await waitFor(() => !app.byId('patternPad').classList.contains('disabled'), 4000, 'pad enabled');
       assertEq(await app.unlockWithPattern(PAT), true, 'vault opens with correct pattern after 10th failure lockout');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
       assert(app.byId('vaultMain').textContent.includes('유지 메모'), 'data intact after 10th failure with wipe OFF');
       assertEq(app.errors.length, 0, 'no runtime errors in wipe-OFF test');
@@ -520,7 +522,7 @@ async function main() {
     const app = bootApp({ nativeBridge: nb.bridge });
     try {
       await app.setupVault(PAT);
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
       app.switchTab('security');
       await waitFor(() => app.byId('patternChangeBtn'), 4000, 'security tab');
@@ -542,7 +544,7 @@ async function main() {
     const app = bootApp({ nativeBridge: nb.bridge });
     try {
       await app.setupVault(PAT);
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
       await app.addNote('자동잠금 메모', 'AUTOLOCK_SECRET_555');
       // 상세 모달을 열어 둔 상태에서 백그라운드 전환
@@ -563,7 +565,7 @@ async function main() {
 
       // Android onPause() → __aegisNativeAutoLock('pause')
       assertEq(await app.unlockWithPattern(PAT), true, 're-unlock after visibility lock');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
       app.window.__aegisNativeAutoLock('pause');
       assert(app.isVisible('lockScreen') && !app.isVisible('vaultScreen'), 'native onPause auto-locks to lock screen');
@@ -572,14 +574,14 @@ async function main() {
 
       // Android onStop() → __aegisNativeAutoLock('stop')
       assertEq(await app.unlockWithPattern(PAT), true, 'unlock for onStop test');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 3');
       app.window.__aegisNativeAutoLock('stop');
       assert(app.isVisible('lockScreen') && !app.isVisible('vaultScreen'), 'native onStop auto-locks to lock screen');
 
       // 파일 선택기 예외: 선택기 Intent 중에는 잠그지 않고, 선택 완료 후 잠근다
       assertEq(await app.unlockWithPattern(PAT), true, 'unlock for picker exemption test');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 4');
       app.switchTab('files');
       await waitFor(() => app.byId('fabBtn'), 3000, 'files fab');
@@ -601,7 +603,7 @@ async function main() {
 
       // 선택 취소(cancel)도 예외 처리 후 잠금
       assertEq(await app.unlockWithPattern(PAT), true, 'unlock after picker lock');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 5');
       app.switchTab('files');
       await waitFor(() => app.byId('fabBtn'), 3000, 'files fab 2');
@@ -614,7 +616,7 @@ async function main() {
       await waitFor(() => app.isVisible('lockScreen'), 3000, 'locks after picker cancel');
       // 저장된 파일 확인
       assertEq(await app.unlockWithPattern(PAT), true, 'unlock to verify picked file saved');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 6');
       app.switchTab('files');
       await waitFor(() => app.document.querySelectorAll('.item-card').length === 1, 3000, 'picked file was saved despite later auto-lock');
@@ -636,7 +638,7 @@ async function main() {
 
       // pagehide
       assertEq(await app.unlockWithPattern(PAT), true, 'unlock for pagehide test');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 7');
       app.window.dispatchEvent(new app.window.Event('pagehide'));
       assert(app.isVisible('lockScreen') && !app.isVisible('vaultScreen'), 'pagehide locks to lock screen');
@@ -644,7 +646,7 @@ async function main() {
       assert(!p.unlocked && p.dekNull && p.dekRawNull && p.itemCount === 0, 'pagehide wipes DEK');
       // 데이터는 그대로
       assertEq(await app.unlockWithPattern(PAT), true, 'data intact after multiple auto-locks');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 8');
       assert(app.byId('vaultMain').textContent.includes('자동잠금 메모'), 'note still decryptable after locks');
       assertEq(app.errors.length, 0, 'no runtime errors in auto-lock test');
@@ -657,7 +659,7 @@ async function main() {
     const app = bootApp({ nativeBridge: nb.bridge });
     try {
       await app.setupVault(PAT);
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
       const XSS_TITLE = '<img src=x onerror="window.__xssA=1">';
       const XSS_BODY = '<script>window.__xssB=1</script>\n<svg onload="window.__xssC=1"></svg>\n<b onmouseover="window.__xssD=1">bold?</b>';
@@ -711,7 +713,7 @@ async function main() {
     const app = bootApp({ nativeBridge: nb.bridge });
     try {
       await app.setupVault(PAT);
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
       const BACKUP_BODY = 'BACKUP_SECRET_BODY_zzz999';
       await app.addNote('백업 테스트 메모', BACKUP_BODY);
@@ -776,7 +778,7 @@ async function main() {
       assertEq(ptnOf(app).count, 1, 'pattern count restored from backup');
       await waitFor(async () => (await app.dumpStorage()).idb.length === 4, 8000, 'items restored');
       assertEq(await app.unlockWithPattern(PAT), true, 'unlock restored vault with original pattern (same device pepper)');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
       await waitFor(() => app.byId('vaultMain').textContent.includes('백업 테스트 메모'), 4000, 'restored note list');
       app.clickEl(app.document.querySelector('.item-card'));
@@ -796,7 +798,7 @@ async function main() {
   });
 
   /* ---------- 8. Android 정적 · APK 검증 ---------- */
-  await test('8. Android 정적·APK 검증: FLAG_SECURE·Keystore 브리지·SAF 저장·onPause/onStop 자동잠금·INTERNET 0·서명·versionCode 6/1.0.5·내장 해시 일치', async () => {
+  await test('8. Android 정적·APK 검증: FLAG_SECURE·Keystore 브리지·SAF 저장·onPause/onStop 자동잠금·INTERNET 0·서명·versionCode 7/1.0.6·내장 해시 일치', async () => {
     const mainJava = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/java/com/aegisvault/app/MainActivity.java'), 'utf8');
     assert(mainJava.includes('WindowManager.LayoutParams.FLAG_SECURE'), 'MainActivity.java references FLAG_SECURE');
     assert(/getWindow\(\)\.setFlags\(\s*WindowManager\.LayoutParams\.FLAG_SECURE,\s*WindowManager\.LayoutParams\.FLAG_SECURE\s*\)/.test(mainJava), 'MainActivity applies FLAG_SECURE in setFlags');
@@ -847,14 +849,14 @@ async function main() {
     assert(strings.includes('<string name="title_activity_main">락온</string>'), 'activity label = 락온');
     const gradle = fs.readFileSync(path.join(PROJECT, 'android/app/build.gradle'), 'utf8');
     assert(gradle.includes('applicationId "com.aegisvault.app"'), 'applicationId com.aegisvault.app (unchanged)');
-    assert(gradle.includes('versionName "1.0.5"'), 'gradle versionName 1.0.5');
-    assert(gradle.includes('versionCode 6'), 'gradle versionCode 6');
+    assert(gradle.includes('versionName "1.0.6"'), 'gradle versionName 1.0.6');
+    assert(gradle.includes('versionCode 7'), 'gradle versionCode 7');
     const capCfg = JSON.parse(fs.readFileSync(path.join(PROJECT, 'capacitor.config.json'), 'utf8'));
     assertEq(capCfg.appId, 'com.aegisvault.app', 'capacitor appId');
     assertEq(capCfg.appName, '락온', 'capacitor appName 락온');
     assertEq(capCfg.webDir, 'www', 'capacitor webDir');
     const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT, 'package.json'), 'utf8'));
-    assertEq(pkg.version, '1.0.5', 'package.json version = 1.0.5');
+    assertEq(pkg.version, '1.0.6', 'package.json version = 1.0.6');
 
     const html = fs.readFileSync(HTML_PATH, 'utf8');
     const htmlNoLocalHost = html.split('https://lockon.local').join('');
@@ -866,9 +868,9 @@ async function main() {
     assert(!/<script[^>]+src=/i.test(html), 'no external script src');
 
     // APK checks
-    const apkPath = path.join(PROJECT, 'apk/lockon-v1.0.5.apk');
+    const apkPath = path.join(PROJECT, 'apk/lockon-v1.0.6.apk');
     assert(fs.existsSync(apkPath), 'APK exists at project apk/ path: ' + apkPath);
-    const dlApk = '/workspace/downloads/락온-LockOn-테스트-v1.0.5.apk';
+    const dlApk = '/workspace/downloads/락온-LockOn-테스트-v1.0.6.apk';
     assert(fs.existsSync(dlApk), 'APK exists at downloads path');
     const sha = (p) => cp.execSync('sha256sum "' + p + '"').toString().split(' ')[0];
     assertEq(sha(apkPath), sha(dlApk), 'project APK and downloads APK are byte-identical');
@@ -879,7 +881,7 @@ async function main() {
     assert(/Verified using v1 scheme \(JAR signing\): true/.test(verify) && /Verified using v2 scheme \(APK Signature Scheme v2\): true/.test(verify), 'APK signed with both v1 and v2 schemes');
     assert(verify.toLowerCase().includes('signer #1 certificate sha-256 digest: b071b6ef5e41e713e747bf593e652c0caf6993b83c170977b86bfae5c0b8a285'), 'APK signer cert SHA-256 matches the existing keystore (overwrite install)');
     const badging = cp.execSync(path.join(bt, 'aapt') + ' dump badging "' + apkPath + '" 2>&1', { env: envJ }).toString();
-    assert(badging.includes("package: name='com.aegisvault.app' versionCode='6' versionName='1.0.5'"), 'aapt badging package/version correct (versionCode 6, versionName 1.0.5)');
+    assert(badging.includes("package: name='com.aegisvault.app' versionCode='7' versionName='1.0.6'"), 'aapt badging package/version correct (versionCode 7, versionName 1.0.6)');
     assert(badging.includes("application-label:'락온'"), "aapt badging application-label = '락온'");
     assert(!badging.includes("uses-permission: name='android.permission.INTERNET'"), 'APK requests no INTERNET permission');
     const perms = badging.split('\n').filter(l => l.startsWith('uses-permission:'));
@@ -920,7 +922,7 @@ async function main() {
     const app = bootApp({ nativeBridge: nb.bridge });
     try {
       await app.setupVault(PAT);
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
       await app.addNote('패턴 변경 테스트 메모', 'PATTERN_CHANGE_SECRET_77a1');
       app.switchTab('security');
@@ -975,7 +977,7 @@ async function main() {
       app.byId('lockHideLineToggle').dispatchEvent(new app.window.Event('change', { bubbles: true }));
       assertEq(uiPrefOf(app).hidePatternLine, true, 'lock screen toggle persists hidePatternLine ON');
       await app.unlockWithPattern(PAT2);
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
       app.switchTab('security');
       await waitFor(() => app.byId('hideLineToggle'), 3000, 'security hide toggle after unlock');
@@ -991,7 +993,7 @@ async function main() {
       assert(app.byId('vaultScreen').classList.contains('hidden'), 'old pattern no longer unlocks');
       assert(app.byId('lockStatus').textContent.includes('일치하지 않습니다'), 'mismatch notice after old pattern');
       assertEq(await app.unlockWithPattern(PAT2), true, 'new pattern unlocks after change');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
       assert(app.byId('vaultMain').textContent.includes('패턴 변경 테스트 메모'), 'data intact after pattern change');
       assertEq(app.errors.length, 0, 'no runtime errors in pattern change test');
@@ -1006,7 +1008,7 @@ async function main() {
     let boundDump;
     try {
       await bound.setupVault(PAT);
-      bound.clickEl(bound.byId('doorSkipBtn'));
+      bound.skipDoor();
       await waitFor(() => !bound.isVisible('doorOverlay'), 3000, 'door skipped');
       const hb = headersOf(bound)[0];
       assertEq(hb.binding, 'keystore-hmac-sha256-v1', 'bound vault header carries binding marker');
@@ -1021,7 +1023,7 @@ async function main() {
     const plain = bootApp();
     try {
       await plain.setupVault(PAT);
-      plain.clickEl(plain.byId('doorSkipBtn'));
+      plain.skipDoor();
       await waitFor(() => !plain.isVisible('doorOverlay'), 3000, 'door skipped (plain)');
       const hp = headersOf(plain)[0];
       assertEq(hp.binding, 'none', 'browser/mini-app vault header binding = none');
@@ -1109,7 +1111,7 @@ async function main() {
       await waitFor(() => app.isVisible('lockScreen'), 4000, 'v1.0.4 boots to lock screen for v1.0.3 vault');
       assertEq(headersOf(app).length, 2, 'v1.0.3 headers loaded untouched before unlock');
       assertEq(await app.unlockWithPattern(PAT), true, 'v1.0.3 pattern opens the vault in v1.0.4');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => app.byId('migrationNoticeOkBtn'), 3000, 'legacy migration notice shown after door');
       const noticeText = app.byId('migrationNoticeText').textContent;
       assert(noticeText.includes('복구 코드 키를 삭제'), 'migration notice explains recovery key deletion');
@@ -1133,7 +1135,7 @@ async function main() {
       // 두 번째 해제부터는 마이그레이션 안내 없음
       await app.lock();
       assertEq(await app.unlockWithPattern(PAT), true, 'migrated vault unlocks with same pattern');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
       await sleep(700);
       assertEq(app.byId('migrationNoticeOkBtn'), null, 'no migration notice on subsequent unlocks');
@@ -1181,7 +1183,7 @@ async function main() {
       clearCooldownOnly(app);
       app.clickLockPin(PIN);
       await waitFor(() => app.isVisible('vaultScreen'), 15000, 'legacy PIN opens vault in v1.0.4');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => app.byId('migrationNoticeOkBtn'), 3000, 'legacy PIN migration notice');
       assert(app.byId('migrationNoticeText').textContent.includes('복구 코드 키를 삭제'), 'PIN unlock notice: recovery key removed');
       assert(app.byId('migrationNoticeText').textContent.includes('새 패턴'), 'PIN unlock notice guides to register new pattern');
@@ -1212,7 +1214,7 @@ async function main() {
       await app.lock();
       assert(!app.byId('lockPatternPane').classList.contains('hidden') && app.byId('pinPane').classList.contains('hidden'), 'after migration lock screen is pattern-only');
       assert(await app.unlockWithPattern(PAT_L), 'migrated vault opens with new 6-dot pattern');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
       assert(app.byId('vaultMain').textContent.includes(LEGACY_TITLE), 'migrated note decrypted via pattern');
       assertEq(app.errors.length, 0, 'no runtime errors in v1.0.0 migration test');
@@ -1220,12 +1222,12 @@ async function main() {
   });
 
   /* ---------- 12. 정적 보안 검사 ---------- */
-  await test('12. v1.0.5 정적 보안 검사: 위장/미끼/계산기 잔재 0, 패턴 평문 저장 금지, 필수 상수·함수·문구', async () => {
+  await test('12. v1.0.6 정적 보안 검사: 위장/미끼/계산기 잔재 0, 패턴 평문 저장 금지, 필수 상수·함수·문구', async () => {
     const html = fs.readFileSync(HTML_PATH, 'utf8');
-    assert(html.includes('<meta name="app-version" content="1.0.5">'), 'index.html app-version = 1.0.5');
-    assert(html.includes("var APP_VERSION = '1.0.5'"), 'APP_VERSION = 1.0.5');
+    assert(html.includes('<meta name="app-version" content="1.0.6">'), 'index.html app-version = 1.0.6');
+    assert(html.includes("var APP_VERSION = '1.0.6'"), 'APP_VERSION = 1.0.6');
     const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT, 'package.json'), 'utf8'));
-    assertEq(pkg.version, '1.0.5', 'package.json version = 1.0.5');
+    assertEq(pkg.version, '1.0.6', 'package.json version = 1.0.6');
 
     // 미끼 금고·계산기·마스터 PIN·비밀 수식 UI 잔재 없음
     assert(!html.includes('미끼'), 'no decoy vault wording anywhere in index.html');
@@ -1268,7 +1270,8 @@ async function main() {
     assert(html.includes('crypto.getRandomValues') && html.includes('crypto.subtle'), 'WebCrypto only (no custom crypto)');
     assertEq((html.match(/innerHTML/g) || []).length, 0, 'no innerHTML usage');
     const lsConsts = html.match(/var LS_[A-Z]+ = 'av_[a-z]+';/g) || [];
-    assertEq(new Set(lsConsts).size, 8, 'storage key constants: headers/guard/intr/opt/ptn/trig/ui/pro');
+    assertEq(new Set(lsConsts).size, 9, 'storage key constants: headers/guard/intr/opt/ptn/trig/ui/pro/trial');
+    assert(html.includes("var LS_TRIAL = 'av_trial'"), 'LS_TRIAL = av_trial (v1.0.6 tryout state key)');
     // 스피너/yield 유지
     const yfp = (html.match(/function yieldForPaint\(\)[\s\S]*?\n  \}/) || [''])[0];
     assert(yfp.indexOf('requestAnimationFrame(function () {') >= 0 && yfp.indexOf('setTimeout(function () { clearTimeout(guard); finish(); }, 30)') > yfp.indexOf('requestAnimationFrame(function () {'), 'yieldForPaint: requestAnimationFrame -> setTimeout(30)');
@@ -1276,7 +1279,7 @@ async function main() {
   });
 
   /* ---------- 13. 브랜드·로고·금고 문 에셋 유지 ---------- */
-  await test('13. LockOn(락온) v1.0.5 브랜드·로고·금고 문 에셋 유지: 워드마크·아이콘·스플래시·mp4·애니메이션 WebP·스크림/스피너 CSS', async () => {
+  await test('13. LockOn(락온) v1.0.6 브랜드·로고·금고 문 에셋 유지: 워드마크·아이콘·스플래시·mp4·애니메이션 WebP·스크림/스피너 CSS', async () => {
     const html = fs.readFileSync(HTML_PATH, 'utf8');
     assert(html.includes('<title>락온</title>'), 'page title = 락온');
     assert(!html.includes('VAULTON') && !html.includes('볼튼'), 'no leftover VAULTON wording');
@@ -1285,8 +1288,8 @@ async function main() {
     assert(html.includes('<div class="brand-name">LockOn</div>'), 'vault header wordmark LockOn');
     assert((html.match(/class="brand-top-name">LockOn</g) || []).length >= 2, 'setup/lock brand wordmark LockOn (reveal screen removed)');
     assert(html.includes('락온 · ZERO-KNOWLEDGE VAULT'), 'Korean sub-wordmark 락온');
-    assert(html.includes('락온 · Zero-Knowledge Vault v1.0.5'), 'vault header version v1.0.5');
-    assert(html.includes('<meta name="app-version" content="1.0.5">') && html.includes("var APP_VERSION = '1.0.5'"), 'version 1.0.5 meta/const');
+    assert(html.includes('락온 · Zero-Knowledge Vault v1.0.6'), 'vault header version v1.0.6');
+    assert(html.includes('<meta name="app-version" content="1.0.6">') && html.includes("var APP_VERSION = '1.0.6'"), 'version 1.0.6 meta/const');
     assert(html.includes('src="lockon-logo.png"'), 'brand logo image used in UI');
     assert(html.includes('aria-label="LockOn 금고"'), 'vault aria-label LockOn');
     const strings = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/res/values/strings.xml'), 'utf8');
@@ -1341,9 +1344,12 @@ async function main() {
     assert(/rgba\(8, 12, 20, \.7\d\)/.test(canvasCss) && /backdrop-filter: blur\(/.test(canvasCss), 'pattern pad has dark translucent glass + blur');
     assert(html.includes('.busy-ring') && html.includes('@keyframes busySpin') && html.includes('id="busyOverlay"') && html.includes('id="busyRing"'), 'gold spinner UI present');
     assert(/\.busy-ring\s*\{[^}]*border-top-color: #e5c07b/.test(html), 'spinner ring is gold');
-    assert(html.includes('id="doorOverlay"') && html.includes('id="doorVideo"') && html.includes('id="doorFallbackImg"') && html.includes('id="doorSkipBtn"'), 'door overlay elements present');
+    assert(html.includes('id="doorOverlay"') && html.includes('id="doorVideo"') && html.includes('id="doorFallbackImg"'), 'door overlay elements present');
     assert(/<video id="doorVideo"[^>]*src="vault-door-open\.mp4"[^>]*playsinline[^>]*preload="auto"/.test(html), 'doorVideo has src, playsinline, preload=auto');
-    assert(html.includes('>건너뛰기</button>'), 'skip button label 건너뛰기');
+    // v1.0.6: 금고 문 영상 화면의 건너뛰기 버튼 완전 제거(광고처럼 보인다는 지시) — 오버레이 안에 버튼 0개, 문구·CSS·id 잔재 0
+    const doorBlock = (html.match(/<div id="doorOverlay"[\s\S]*?<\/div>\s*\n/) || [''])[0];
+    assert(doorBlock.length > 0 && !/<button/i.test(doorBlock), 'door overlay contains no button (skip button removed)');
+    assert(!html.includes('doorSkipBtn') && !html.includes('door-skip') && !html.includes('건너뛰기'), 'skip button id/CSS/label fully removed from source');
     assert(html.includes('src="vault-door-open-anim.webp"'), 'WebP fallback image element');
     assert(html.includes('canPlayType') && html.includes('doorCanUseVideo'), 'video capability detection with WebP fallback');
   });
@@ -1402,7 +1408,7 @@ async function main() {
       assertEq(deriveCalls, 1, 'exactly 1 PBKDF2 derivation for setup (single pattern header, no recovery)');
       assertEq(maxInFlight, 1, 'single derivation runs alone (max in-flight = 1)');
       assertEq(seenIterations[0], 600000, 'setup PBKDF2 iterations = 600,000');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
 
       // 잠금 해제 스피너 + yield + 600,000회
@@ -1418,7 +1424,7 @@ async function main() {
       assert(rafCalls >= 1, 'requestAnimationFrame used on unlock');
       assertEq(deriveCalls, 2, 'one more PBKDF2 derivation for unlock');
       assertEq(seenIterations[1], 600000, 'unlock PBKDF2 iterations = 600,000');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
 
       // 잘못된 패턴: 스피너 표시 후 해제 + 실패 처리
@@ -1434,7 +1440,7 @@ async function main() {
       // 패턴 변경 스피너
       delayMs = 180;
       assertEq(await app.unlockWithPattern(PAT), true, 'unlock for change test');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 3');
       app.switchTab('security');
       await waitFor(() => app.byId('patternChangeBtn'), 4000, 'security tab');
@@ -1506,10 +1512,11 @@ async function main() {
       // jsdom: canPlayType() === '' → WebP 애니메이션 폴백 자동 선택
       assert(app.isVisible('doorFallbackImg') && !app.isVisible('doorVideo'), 'WebP animation fallback used where <video> cannot play mp4');
       assertEq(app.byId('doorFallbackImg').getAttribute('src'), 'vault-door-open-anim.webp', 'fallback img src = vault-door-open-anim.webp');
-      assertEq(app.byId('doorSkipBtn').textContent, '건너뛰기', 'skip button label');
-      app.clickEl(app.byId('doorSkipBtn'));
-      await waitFor(() => !app.isVisible('doorOverlay'), 2000, 'door hidden after skip');
-      assert(app.isVisible('vaultScreen'), 'vault fully visible after skip');
+      assert(app.byId('doorOverlay').querySelectorAll('button').length === 0, 'door overlay has no skip/ad-like button (v1.0.6)');
+      assert(!html.includes('건너뛰기') && !html.includes('doorSkipBtn'), 'skip button fully removed from DOM and source');
+      app.skipDoor(); // 화면 버튼 없음 — Android 하드웨어 뒤로가기(__aegisBack)로 문 영상만 닫기 (테스트 단축)
+      await waitFor(() => !app.isVisible('doorOverlay'), 2000, 'door hidden after back close');
+      assert(app.isVisible('vaultScreen'), 'vault fully visible after door close');
 
       // --- mp4 경로 시뮬레이션: canPlayType + play() 스텁 ---
       const video = app.byId('doorVideo');
@@ -1545,7 +1552,7 @@ async function main() {
       assertEq(plays[0], false, 'first attempt with sound');
       assertEq(plays[1], true, 'retry muted when sound playback is blocked');
       assertEq(video.muted, true, 'video muted after retry');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 2500, 'door hidden after skip 2');
 
       // --- .mp4 로드 실패(미니앱처럼 mp4 파일이 번들되지 않은 환경) → error 이벤트 시 WebP 폴백 자동 전환 ---
@@ -1557,7 +1564,7 @@ async function main() {
       assert(app.isVisible('doorVideo'), 'video element active before error');
       video.dispatchEvent(new app.window.Event('error'));
       await waitFor(() => app.isVisible('doorFallbackImg') && !app.isVisible('doorVideo'), 3000, 'WebP fallback after video error event');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 2500, 'door hidden after error fallback');
 
       // --- play() 재시도도 실패 → WebP 폴백 자동 전환 ---
@@ -1567,7 +1574,7 @@ async function main() {
       app.drawPattern(PAT, { canvas: app.byId('patternPad') });
       await waitFor(() => app.isVisible('doorOverlay'), 15000, 'door overlay 3');
       await waitFor(() => app.isVisible('doorFallbackImg') && !app.isVisible('doorVideo'), 3000, 'fallback after play() rejects twice');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 2500, 'door hidden after skip 3');
 
       // --- 잠그면 문 열림 영상 즉시 정리 ---
@@ -1634,7 +1641,7 @@ async function main() {
       await waitFor(() => app.window.localStorage.getItem('av_hdrs') && JSON.parse(app.window.localStorage.getItem('av_hdrs')).list.length === 2, 8000, 'legacy headers imported');
       await waitFor(() => app.isVisible('lockScreen'), 6000, 'lock screen after legacy import');
       assertEq(await app.unlockWithPattern(PAT), true, 'v1.0.3 backup unlocked with its pattern in v1.0.4');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => app.byId('migrationNoticeOkBtn'), 3000, 'migration notice after importing legacy backup');
       app.clickEl(app.byId('migrationNoticeOkBtn'));
       await waitFor(() => !app.byId('migrationNoticeOkBtn'), 2000, 'notice closed');
@@ -1658,7 +1665,7 @@ async function main() {
     const app = bootApp({ nativeBridge: nb.bridge });
     try {
       await app.setupVault(PAT);
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
       const fileContent = 'SAVE_ME_CONTENT_12345';
       await app.addFile(app.makeFile('my-doc.txt', 'text/plain', fileContent));
@@ -1689,7 +1696,7 @@ async function main() {
 
       // (b) 사진 다운로드 + 취소는 잠그지 않음
       assertEq(await app.unlockWithPattern(PAT), true, 'unlock after save-return lock');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
       app.switchTab('photos');
       await waitFor(() => app.document.querySelectorAll('.photo-thumb').length === 1, 3000, 'photo grid');
@@ -1713,7 +1720,7 @@ async function main() {
     const failApp = bootApp({ nativeBridge: nbFail.bridge });
     try {
       await failApp.setupVault(PAT);
-      failApp.clickEl(failApp.byId('doorSkipBtn'));
+      failApp.skipDoor();
       await waitFor(() => !failApp.isVisible('doorOverlay'), 3000, 'door skipped (save fail)');
       await failApp.addFile(failApp.makeFile('x.txt', 'text/plain', 'XX'));
       failApp.switchTab('files');
@@ -1731,7 +1738,7 @@ async function main() {
     const anchorApp = bootApp();
     try {
       await anchorApp.setupVault(PAT);
-      anchorApp.clickEl(anchorApp.byId('doorSkipBtn'));
+      anchorApp.skipDoor();
       await waitFor(() => !anchorApp.isVisible('doorOverlay'), 3000, 'door skipped (anchor)');
       await anchorApp.addFile(anchorApp.makeFile('plain.txt', 'text/plain', 'ANCHOR_FALLBACK_DATA'));
       anchorApp.switchTab('files');
@@ -1756,7 +1763,7 @@ async function main() {
 
   async function openVaultFresh(app) {
     await app.setupVault(PAT);
-    app.clickEl(app.byId('doorSkipBtn'));
+    app.skipDoor();
     await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
   }
   async function nativeAddBlob(app, nb, o) {
@@ -1808,7 +1815,7 @@ async function main() {
   });
 
   /* ---------- 19. v1.0.5 Android 정적 검사 ---------- */
-  await test('19. v1.0.5 Android/JS 정적 검사: VaultBlobCipher·LockOnBlobStore·lockon.local·206 Range·세션 키 0 초기화·영상 탭·QUOTA_CONFIG', async () => {
+  await test('19. v1.0.6 Android/JS 정적 검사: VaultBlobCipher·LockOnBlobStore·lockon.local·206 Range·세션 키 0 초기화·영상 탭·QUOTA_CONFIG(trial)', async () => {
     const javaDir = path.join(PROJECT, 'android/app/src/main/java/com/aegisvault/app');
     const cipher = fs.readFileSync(path.join(javaDir, 'VaultBlobCipher.java'), 'utf8');
     const store = fs.readFileSync(path.join(javaDir, 'LockOnBlobStore.java'), 'utf8');
@@ -1854,12 +1861,21 @@ async function main() {
     assert(html.includes("media-src 'self' data: blob: https://lockon.local"), 'CSP media-src allows only local virtual host lockon.local');
     assert(html.includes("var BLOB_HOST = 'https://lockon.local'"), 'JS BLOB_HOST = https://lockon.local');
     assert(html.includes("var MAX_SMALL_VIDEO_BYTES = 15 * 1024 * 1024"), 'browser fallback small-video cap 15MB');
-    assert(html.includes("mode: 'quota'") && html.includes('freeLimitBytes: 100 * 1024 * 1024') && html.includes('warnRatio: 0.8') && html.includes("proPriceLabel: '₩9,900 ~ ₩12,900 (1회)'"), 'QUOTA_CONFIG constant object (mode/limit/warn/proPriceLabel)');
-    assert(html.includes('function quotaState()') && html.includes('function ensureQuotaForSize(') && html.includes('function openProModal(') && html.includes('function renderQuotaBanner('), 'quota state/ensure/pro modal/banner helpers');
+    assert(html.includes("mode: 'trial'") && html.includes('trialDays: 30') && html.includes('trialWarnDays: 7') && html.includes('weeklyDays: 7'), 'QUOTA_CONFIG v1.0.6 trial line (mode trial, trialDays 30, warn 7, weekly 7)');
+    assert(html.includes("weeklyPriceKo: '₩3,900'") && html.includes("weeklyPriceUs: '$2.99'") && html.includes("weeklyPriceLabel: '₩3,900 ($2.99)'"), 'weekly pass price ₩3,900 ($2.99)');
+    assert(html.includes("lifetimePriceKo: '₩29,900'") && html.includes("lifetimePriceUs: '$33'") && html.includes("lifetimePriceLabel: '₩29,900 ($33 글로벌 기준)'"), 'lifetime price ₩29,900 ($33)');
+    assert(html.includes('weeklySavingNote: \'주간권 약 7.7회 가격\''), 'lifetime compares to ~7.7 weekly passes');
+    assert(html.includes('freeLimitBytes: 100 * 1024 * 1024') && html.includes('warnRatio: 0.8') && html.includes("proPriceLabel: '₩9,900 ~ ₩12,900 (1회)'"), 'v1.0.5 quota mode constants kept for compatibility');
+    assert(html.includes('function trialStatus()') && html.includes('function passState()') && html.includes('function ensureQuotaForSize(') && html.includes('function gateNewAdd()') && html.includes('function openPassModal(') && html.includes('function renderBillingBanner('), 'v1.0.6 trial/pass helpers present');
+    assert(html.includes('function quotaState()') && html.includes('function openProModal('), 'v1.0.5 quota helpers still present (compat)');
+    assert(html.includes('function loadTrial()') && html.includes('function saveTrial(startAt)') && html.includes('function ensureTrialStarted()') && html.includes('function loadPro()') && html.includes('function savePass(plan)'), 'av_trial / av_pro module helpers');
+    assert(html.includes('billingNotice:') && html.includes('체험 종료·패스 만료 후에도 기존 파일 열람·재생·다운로드는 평생 무료입니다. (실제 출시 시 Google Play 결제 검증 연동 예정)'), 'billing notice text present (Play billing verification planned)');
+    assert(html.includes("비밀 정보 아님") && html.includes('INTERNET 권한이 없어 실제 결제·서버 검증이 없다'), 'trial/pass state documented as non-secret test-mode state (no server verification without INTERNET)');
     assert(html.includes('window.__aegisBlobProgress') && html.includes('window.__aegisBlobImportResult') && html.includes('window.__aegisBlobExportResult'), 'JS blob callbacks exposed to Android');
     assert(html.includes('function setNativeSessionKey()') && html.includes('function releaseNativeSessionKey()') && html.includes('function stopActiveVideo()'), 'session key + active video cleanup helpers');
     assert(html.includes('function startBlobImport(') && html.includes('function startBlobExport(') && html.includes('function handleSmallVideoFile('), 'native import/export + small video fallback');
-    assert(html.includes("pickImportBlob(state.pendingBlobKind, maxBytes)"), 'JS passes remaining free quota as maxBytes to native import');
+    assert(html.includes("pickImportBlob(state.pendingBlobKind, maxBytes)"), 'JS passes maxBytes to native import (0 = device free space in trial mode)');
+    assert(html.includes("(QUOTA_CONFIG.mode === 'trial' || isProActive()) ? 0"), 'trial mode passes maxBytes = 0 to native streaming import');
     assert(html.includes('blobKey:') && html.includes('blobKey: bytesToB64(blobKey)'), 'blobKey stored inside encrypted settings record');
   });
 
@@ -1891,7 +1907,7 @@ async function main() {
       app.clickEl(app.byId('fabBtn'));
       await waitFor(() => nb.calls.blobImport.length === 1, 3000, 'pickImportBlob called');
       assertEq(nb.calls.blobImport[0].kind, 'video', 'pickImportBlob kind video');
-      assertEq(nb.calls.blobImport[0].maxBytes, 100 * 1024 * 1024, 'maxBytes = remaining free quota (100MB)');
+      assertEq(nb.calls.blobImport[0].maxBytes, 0, 'maxBytes = 0 in trial mode (device free space limit, no 100MB quota)');
       assert(app.isVisible('busyOverlay'), 'busy overlay shown during streaming encrypt');
       assert(app.toastText().includes('영상을 선택하세요'), 'toast asks to pick a video');
       // 진행률 콜백
@@ -1949,7 +1965,7 @@ async function main() {
 
       // 재해제 → 영상 목록 유지 + 삭제 시 deleteBlob 호출
       assertEq(await app.unlockWithPattern(PAT), true, 'unlock again after background lock');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
       app.switchTab('videos');
       await waitFor(() => app.document.querySelectorAll('.item-card[data-kind="video"]').length === 1, 3000, 'video persisted');
@@ -1964,133 +1980,213 @@ async function main() {
     } finally { app.cleanup(); }
   });
 
-  /* ---------- 21. 무료 100MB 한도 UX ---------- */
-  await test('21. v1.0.5 무료 100MB 한도: 0~79% 방해 없음 · 80% 닫기 가능 예고 배너 · 100% 도달/초과 추가 차단+Pro 모달 · 기존 파일 열람·재생·다운로드·삭제 평생 무료 · 테스트용 Pro 토글', async () => {
+  /* ---------- 21. v1.0.6 30일 무료 체험 · 이용권 ---------- */
+  await test('21. v1.0.6 30일 무료 체험: D-30~D-8 방해 배너 없음 · D-7~D-1 예고 배너 닫기 · 만료 후 새 추가 차단(이용권 모달 ₩3,900 주간 / ₩29,900·$33 평생 추천 · 테스트 모드) + 기존 파일 열람·재생·다운로드·삭제·메모 평생 무료', async () => {
     const MB = 1024 * 1024;
     const nb = makeNativeBridge(PEPPER);
     const app = bootApp({ nativeBridge: nb.bridge });
     try {
       await openVaultFresh(app);
-      // 0% ~ 79%: 배너·모달 없음
-      await nativeAddBlob(app, nb, { blobId: hexId('1'), name: 'v79.mp4', size: 79 * MB });
-      assert(!app.byId('quotaWarnBanner'), '79%: no quota banner (0~79% unobstructed)');
+      // 최초 금고 생성 시 av_trial 기록 (D-30)
+      const trialRec = JSON.parse(app.window.localStorage.getItem('av_trial'));
+      assert(!!trialRec && Math.abs(Date.now() - trialRec.startAt) < 60000, 'av_trial.startAt recorded at vault creation');
+      assertEq(app.probe().billingStatus, 'trial', 'billing status = trial right after creation');
+      assertEq(app.probe().trialRemainDays, 30, 'trial remaining days = 30 (D-30)');
+      assert(app.probe().canAdd === true, 'canAdd true during trial');
+
+      // D-30~D-8: 체험 중에는 용량 제한 없음 · 방해 배너 없음
+      await nativeAddBlob(app, nb, { blobId: hexId('1'), name: 'big150.mp4', size: 150 * MB });
+      assertEq(nb.calls.blobImport[0].maxBytes, 0, 'trial: maxBytes 0 (no 100MB quota — device free space limit)');
+      assert(!app.byId('billingBanner'), 'D-30: no banner on videos tab');
       app.switchTab('notes');
-      assert(!app.byId('quotaWarnBanner'), '79%: no banner on notes tab');
+      assert(!app.byId('billingBanner'), 'D-30: no banner on notes tab');
+      // 체험 중에도 메모 추가 가능
+      await app.addNote('체험 메모', '체험 기간에는 모든 기능이 제한 없이 동작합니다.');
+      assert(app.byId('vaultMain').textContent.includes('체험 메모'), 'note saved during trial');
+
+      // 보안 탭 관리 카드: BILLING · 무료 체험 · 이용권
       app.switchTab('security');
-      await waitFor(() => app.byId('quotaUsageText'), 3000, 'security quota text');
-      assert(app.byId('quotaUsageText').textContent.includes('79.00 MB') && app.byId('quotaUsageText').textContent.includes('(79%)'), 'security tab shows 79.00 MB (79%)');
-      assert(app.byId('proPriceText').textContent.includes('₩9,900 ~ ₩12,900 (1회)') && app.byId('proPriceText').textContent.includes('테스트 모드'), 'security tab shows Pro price + test mode');
+      await waitFor(() => app.byId('billingStatusBadge'), 3000, 'billing badge');
+      assert(app.byId('vaultMain').textContent.includes('BILLING · 무료 체험 · 이용권'), 'security card heading BILLING · 무료 체험 · 이용권');
+      assertEq(app.byId('billingStatusBadge').textContent, '무료 체험 D-30', 'badge: 무료 체험 D-30');
+      assert(app.byId('billingStatusText').textContent.includes('무료 체험 D-30 남음'), 'status text: 무료 체험 D-30 남음');
+      assert(app.byId('billingStatusText').textContent.includes('용량 제한 없이'), 'status text explains unlimited during trial');
+      assert(app.byId('quotaUsageText').textContent.includes('150.00 MB') && app.byId('quotaUsageText').textContent.includes('사진·영상·파일 1개'), 'security shows encrypted storage usage 150MB (1 item)');
+      assert(app.byId('deviceStorageText').textContent.includes('기기 여유 공간'), 'device free space shown (StatFs)');
+      const priceText = app.byId('passPriceText').textContent;
+      assert(priceText.includes('일주일 패스') && priceText.includes('₩3,900 ($2.99)') && priceText.includes('7일 · 자동결제 없음'), 'price: weekly ₩3,900 ($2.99), 7 days, no auto-renew');
+      assert(priceText.includes('평생 이용권') && priceText.includes('₩29,900 ($33 글로벌 기준)') && priceText.includes('주간권 약 7.7회 가격'), 'price: lifetime ₩29,900 ($33), ~7.7 weekly');
+      assert(priceText.includes('테스트 모드'), 'price: test mode noted');
+      const noticeText = app.byId('billingNoticeText').textContent;
+      assert(noticeText.includes('체험 종료·패스 만료 후에도 기존 파일 열람·재생·다운로드는 평생 무료입니다. (실제 출시 시 Google Play 결제 검증 연동 예정)'), 'billing notice: lifetime free existing files + Play billing verification planned');
+      // 시뮬레이션 버튼 5종
+      for (const id of ['simTrialD5Btn', 'simTrialExpiredBtn', 'simTrialResetBtn', 'simWeeklyBtn', 'simLifetimeBtn']) {
+        assert(!!app.byId(id), 'simulation control present: ' + id);
+      }
 
-      // 80%: 예고 배너(닫기 가능)
-      await nativeAddBlob(app, nb, { blobId: hexId('2'), name: 'v1.mp4', size: 1 * MB });
-      await waitFor(() => app.byId('quotaWarnBanner'), 3000, '80% banner');
-      assert(app.byId('quotaWarnText').textContent.includes('무료 한도 100MB 중') && app.byId('quotaWarnText').textContent.includes('80.00 MB') && app.byId('quotaWarnText').textContent.includes('(80%)') && app.byId('quotaWarnText').textContent.includes('Pro에서 무제한'), '80% banner text');
-      assert(!app.byId('proModalTitle'), 'no Pro modal at 80% (banner only)');
-      app.clickEl(app.byId('quotaWarnClose'));
-      assert(!app.byId('quotaWarnBanner'), 'banner dismissible');
+      // D-5 임박 시뮬레이션 → 닫기 가능한 예고 배너
+      app.clickEl(app.byId('simTrialD5Btn'));
+      await waitFor(() => app.byId('billingStatusBadge') && app.byId('billingStatusBadge').textContent === '무료 체험 D-5', 3000, 'D-5 badge');
+      assertEq(app.probe().billingStatus, 'ending', 'billing status ending at D-5');
+      assert(app.byId('billingStatusText').textContent.includes('무료 체험 D-5 남음'), 'D-5 status text');
+      app.switchTab('videos');
+      await waitFor(() => app.byId('billingBanner'), 3000, 'D-5 warning banner');
+      assert(!app.byId('billingBanner').className.includes('reached'), 'D-5 warning banner is soft (not reached style)');
+      assertEq(app.byId('billingBannerText').textContent, '무료 체험이 5일 남았어요 · 종료 후에도 기존 파일은 평생 무료 열람', 'D-5 banner text');
+      assert(app.byId('billingInfoBtn').textContent === '이용권 안내', 'banner has 이용권 안내 button');
+      // 닫기 → 세션 동안 유지
+      app.clickEl(app.byId('billingBannerClose'));
+      assert(!app.byId('billingBanner'), 'D-5 banner dismissible');
       app.switchTab('notes');
-      assert(!app.byId('quotaWarnBanner'), 'dismiss persists across tabs in session');
+      assert(!app.byId('billingBanner'), 'dismissed banner stays hidden on notes');
       app.switchTab('videos');
-      assert(!app.byId('quotaWarnBanner'), 'dismissed banner stays hidden on videos');
-      assert(app.byId('quotaProBtn') === null, 'banner controls gone after dismiss');
-
-      // 100% 도달 (80 + 20 = 100MB)
-      await nativeAddBlob(app, nb, { blobId: hexId('3'), name: 'v20.mp4', size: 20 * MB });
-      await waitFor(() => app.byId('quotaWarnBanner'), 3000, '100% reached banner');
-      assert(app.byId('quotaWarnBanner').className.includes('reached'), '100% banner marked reached');
-      assert(app.byId('quotaWarnText').textContent.includes('무료 한도 100MB를 모두 사용했습니다') && app.byId('quotaWarnText').textContent.includes('100%'), '100% reached banner text');
-      assert(app.byId('quotaWarnText').textContent.includes('계속 무료'), 'banner states existing files stay free');
-
-      // 한도 도달 상태에서도 메모 추가(노트 무제한)·기존 영상 열람·재생·다운로드 가능
-      await app.addNote('한도 도달 메모', '노트는 한도와 무관하게 저장됩니다.');
-      assert(app.byId('vaultMain').textContent.includes('한도 도달 메모'), 'notes are not blocked by quota');
-      const beforeImport = nb.calls.blobImport.length;
+      assert(!app.byId('billingBanner'), 'dismissed banner stays hidden on videos');
+      // 다시 D-5 설정 → 배너 복귀 + 이용권 안내 모달
+      app.switchTab('security');
+      await waitFor(() => app.byId('simTrialD5Btn'), 3000, 'sim d5 again');
+      app.clickEl(app.byId('simTrialD5Btn'));
       app.switchTab('videos');
-      await waitFor(() => app.document.querySelectorAll('.item-card[data-kind="video"]').length === 3, 3000, '3 videos listed at 100%');
+      await waitFor(() => app.byId('billingInfoBtn'), 3000, 'banner back');
+      app.clickEl(app.byId('billingInfoBtn'));
+      await waitFor(() => app.byId('passModalTitle'), 3000, 'info modal');
+      assertEq(app.byId('passModalTitle').textContent, 'LockOn 이용권 안내', 'info modal title');
+      assert(app.byId('passModalText').textContent.includes('무료 체험이 D-5 남아 있습니다'), 'info modal shows remaining days');
+      app.clickEl(app.byId('passCloseBtn'));
+
+      // 체험 만료 시뮬레이션 → 새 추가만 차단
+      app.switchTab('security');
+      await waitFor(() => app.byId('simTrialExpiredBtn'), 3000, 'sim expired');
+      app.clickEl(app.byId('simTrialExpiredBtn'));
+      await waitFor(() => app.byId('billingStatusBadge') && app.byId('billingStatusBadge').textContent === '체험 종료', 3000, 'expired badge');
+      assertEq(app.probe().billingStatus, 'expired', 'billing status expired');
+      assert(app.probe().canAdd === false, 'canAdd false after trial expiry');
+      assert(app.byId('billingStatusText').textContent.includes('무료 체험이 종료되었습니다'), 'expired status text');
+      app.switchTab('videos');
+      await waitFor(() => app.byId('billingBanner'), 3000, 'expired banner');
+      assert(app.byId('billingBanner').className.includes('reached'), 'expired banner reached style');
+      assert(app.byId('billingBannerText').textContent.includes('무료 체험이 종료되었습니다') && app.byId('billingBannerText').textContent.includes('평생 무료'), 'expired banner text');
+
+      // 만료 상태에서도 기존 파일: 열람·재생·다운로드·삭제 + 메모 추가 허용
+      await app.addNote('만료 후 메모', '메모는 체험 종료 후에도 무제한 저장됩니다.');
+      assert(app.byId('vaultMain').textContent.includes('만료 후 메모'), 'notes still allowed after trial expiry');
+      app.switchTab('videos');
+      await waitFor(() => app.document.querySelectorAll('.item-card[data-kind="video"]').length === 1, 3000, 'existing video listed');
       app.clickEl(app.document.querySelector('.item-card[data-kind="video"]'));
-      await waitFor(() => app.byId('detailVideo'), 3000, 'existing video detail at 100%');
-      assert((app.byId('detailVideo').getAttribute('src') || '').startsWith('https://lockon.local/blob/'), 'existing video still playable at 100% (lifetime free)');
+      await waitFor(() => app.byId('detailVideo'), 3000, 'existing video detail after expiry');
+      assert((app.byId('detailVideo').getAttribute('src') || '').startsWith('https://lockon.local/blob/'), 'existing video still playable after trial expiry (lifetime free)');
       app.clickEl(app.byId('detailDownloadBtn'));
-      await waitFor(() => nb.calls.blobExport.length === 1, 3000, 'existing video downloadable at 100%');
+      await waitFor(() => nb.calls.blobExport.length === 1, 3000, 'existing video downloadable after expiry');
+      assertEq(nb.calls.blobExport[0].filename, 'big150.mp4', 'export uses original name after expiry');
       app.window.__aegisBlobExportResult({ status: 'ok' });
       app.clickEl(app.byId('detailCloseBtn'));
       await waitFor(() => !app.isVisible('modalRoot'), 2000, 'detail closed');
 
-      // 새 영상 추가 시도 → Pro 안내 모달(결제 없음·테스트 모드 명시)
+      // 만료 후 새 영상 추가 시도 → 파일 선택기 없이 이용권 선택 모달
+      const importsBefore = nb.calls.blobImport.length;
       app.clickEl(app.byId('fabBtn'));
-      await waitFor(() => app.byId('proModalTitle'), 3000, 'Pro modal at 100%');
-      assertEq(nb.calls.blobImport.length, beforeImport, 'native picker NOT opened when quota reached');
-      assert(app.byId('proModalTitle').textContent.includes('무료 저장 공간 100MB를 모두 사용했습니다'), 'Pro modal title at limit');
-      const pmText = app.byId('proModalText').textContent;
-      assert(pmText.includes('테스트 모드') && pmText.includes('₩9,900 ~ ₩12,900 (1회)') && pmText.includes('평생 무료'), 'Pro modal text: test mode + price + lifetime free existing files');
-      assert(app.byId('proActivateTestBtn') && app.byId('proActivateTestBtn').textContent === '테스트용 Pro 활성화', 'Pro modal has test activation button');
-      // 닫기 → 아무 변화 없음
-      app.clickEl(app.byId('proCloseBtn'));
-      assert(!app.probe().proActive, 'closing Pro modal leaves Pro off');
-      // 다시 열어 테스트용 Pro 활성화
+      await waitFor(() => app.byId('passModalTitle'), 3000, 'pass modal at expiry');
+      assertEq(nb.calls.blobImport.length, importsBefore, 'native picker NOT opened when trial expired');
+      assert(app.byId('passModalTitle').textContent.includes('무료 체험이 종료되었습니다'), 'pass modal title at expiry');
+      assert(app.byId('passModalText').textContent.includes('평생 무료') && app.byId('passModalText').textContent.includes('새 사진·영상·파일을 추가하려면 이용권을 선택'), 'pass modal text: existing lifetime free + select pass for new files');
+      // 두 선택지 비교
+      assertEq(app.byId('passWeeklyOption').querySelector('.pass-option-name').textContent, '일주일 패스', 'weekly option name');
+      assertEq(app.byId('passWeeklyPrice').textContent, '₩3,900 ($2.99)', 'weekly price label');
+      assert(app.byId('passWeeklyDesc').textContent.includes('7일 단기 이용') && app.byId('passWeeklyDesc').textContent.includes('자동결제 없음') && app.byId('passWeeklyDesc').textContent.includes('1회성'), 'weekly desc: 7 days, no auto-renew, one-time');
+      assertEq(app.byId('passLifetimeOption').querySelector('.pass-option-name').textContent, '평생 이용권', 'lifetime option name');
+      assertEq(app.byId('passLifetimeRecTag').textContent, '추천', 'lifetime recommended tag');
+      assertEq(app.byId('passLifetimePrice').textContent, '₩29,900 ($33 글로벌 기준)', 'lifetime price label');
+      assert(app.byId('passLifetimeDesc').textContent.includes('평생 무제한') && app.byId('passLifetimeDesc').textContent.includes('주간권 약 7.7회 가격'), 'lifetime desc: unlimited lifetime + ~7.7 weekly');
+      const passNotice = app.byId('passTestNotice').textContent;
+      assert(passNotice.includes('테스트 모드') && passNotice.includes('실제 과금이 없는') && passNotice.includes('INTERNET 권한이 없어 결제가 진행되지 않으며') && passNotice.includes('Google Play 결제·영수증 서버 검증으로 체험 시간 우회를 막습니다'), 'pass modal test notice: no real billing + Play receipt verification planned');
+      assertEq(app.byId('passWeeklyBtn').textContent, '테스트용 주간 패스 활성화', 'test weekly button label');
+      assertEq(app.byId('passLifetimeBtn').textContent, '테스트용 평생권 활성화', 'test lifetime button label');
+      // 닫기 → 변화 없음
+      app.clickEl(app.byId('passCloseBtn'));
+      assert(!app.probe().proActive && app.probe().canAdd === false, 'closing pass modal changes nothing');
+      assertEq(app.window.localStorage.getItem('av_pro'), null, 'no av_pro written when closing modal');
+
+      // 사진·파일·대용량 파일도 같은 모달로 차단 (선택기 열지 않음)
+      app.switchTab('photos');
+      await waitFor(() => app.byId('fabBtn'), 3000, 'photos fab');
       app.clickEl(app.byId('fabBtn'));
-      await waitFor(() => app.byId('proActivateTestBtn'), 3000, 'Pro modal again');
-      app.clickEl(app.byId('proActivateTestBtn'));
-      await waitFor(() => app.probe().proActive, 3000, 'Pro active');
-      assert(app.toastText().includes('테스트용 Pro가 활성화되었습니다'), 'Pro test toast');
-      const proRec = JSON.parse(app.window.localStorage.getItem('av_pro'));
-      assert(proRec.pro === true && proRec.test === true, 'av_pro stores {pro:true,test:true} (non-secret test toggle)');
-      assert(!app.byId('quotaWarnBanner'), 'banner hidden when Pro active');
-      app.switchTab('security');
-      await waitFor(() => app.byId('proTestToggle'), 3000, 'pro toggle in security');
-      assert(app.byId('proTestToggle').checked === true, 'security Pro test toggle checked');
-      assert(app.byId('quotaUsageText').textContent.includes('Pro 활성화됨(테스트 모드)'), 'security usage text reflects Pro active');
-
-      // Pro 활성화 중에는 한도 없이 추가(maxBytes 0)
-      await nativeAddBlob(app, nb, { blobId: hexId('4'), name: 'pro50.mp4', size: 50 * MB });
-      assertEq(nb.calls.blobImport[nb.calls.blobImport.length - 1].maxBytes, 0, 'Pro: maxBytes 0 (unlimited)');
-      assert(!app.byId('quotaWarnBanner'), 'no banner after Pro add (150MB total)');
-      app.switchTab('security');
-      await waitFor(() => app.byId('quotaUsageText'), 3000, 'quota text after pro add');
-      assert(app.byId('quotaUsageText').textContent.includes('150.0') || app.byId('quotaUsageText').textContent.includes('150.00 MB'), 'usage 150MB shown under Pro');
-
-      // 테스트용 Pro 토글 끄기 → 다시 100% 초과 상태 배너
-      const tg = app.byId('proTestToggle');
-      tg.checked = false;
-      tg.dispatchEvent(new app.window.Event('change', { bubbles: true }));
-      await waitFor(() => !app.probe().proActive, 3000, 'Pro off');
-      assert(app.window.localStorage.getItem('av_pro') === null, 'av_pro removed when toggled off');
+      await waitFor(() => app.byId('passModalTitle'), 3000, 'pass modal from photos');
+      assert(app.byId('filePickerInput') === null, 'photo picker not opened when expired');
+      app.clickEl(app.byId('passCloseBtn'));
+      app.switchTab('files');
+      await waitFor(() => app.byId('fabLargeBtn'), 3000, 'large file fab');
+      app.clickEl(app.byId('fabBtn'));
+      await waitFor(() => app.byId('passModalTitle'), 3000, 'pass modal from files');
+      assert(app.byId('filePickerInput') === null, 'file picker not opened when expired');
+      app.clickEl(app.byId('passCloseBtn'));
+      app.clickEl(app.byId('fabLargeBtn'));
+      await waitFor(() => app.byId('passModalTitle'), 3000, 'pass modal from large file');
+      assertEq(nb.calls.blobImport.length, importsBefore, 'large-file native picker not opened when expired');
+      // 기존 파일 삭제는 계속 허용
+      app.clickEl(app.byId('passCloseBtn'));
       app.switchTab('videos');
-      await waitFor(() => app.byId('quotaWarnBanner'), 3000, 'reached banner back after Pro off');
-      assert(app.byId('quotaWarnText').textContent.includes('150%'), '150MB shows 150% usage label');
-      const beforeImport2 = nb.calls.blobImport.length;
-      app.clickEl(app.byId('fabBtn'));
-      await waitFor(() => app.byId('proModalTitle'), 3000, 'Pro modal after Pro off');
-      assertEq(nb.calls.blobImport.length, beforeImport2, 'add blocked again after Pro off');
-      app.clickEl(app.byId('proCloseBtn'));
-      assertEq(app.errors.length, 0, 'no runtime errors in quota flow');
-    } finally { app.cleanup(); }
+      await waitFor(() => app.document.querySelectorAll('.item-card[data-kind="video"]').length === 1, 3000, 'video listed for delete');
+      app.clickEl(app.document.querySelector('.item-card[data-kind="video"]'));
+      await waitFor(() => app.byId('detailDeleteBtn'), 3000, 'detail delete');
+      app.clickEl(app.byId('detailDeleteBtn'));
+      await waitFor(() => app.byId('confirmOkBtn'), 3000, 'delete confirm');
+      app.clickEl(app.byId('confirmOkBtn'));
+      await waitFor(() => nb.calls.blobDelete.includes(hexId('1')) && app.document.querySelectorAll('.item-card[data-kind="video"]').length === 0, 4000, 'existing video deleted after expiry');
+      assert(app.toastText().includes('삭제했습니다'), 'delete toast after expiry');
 
-    // 초과 추가 시도(quota_exceeded): 남은 10MB 보다 큰 영상 → Pro 모달
-    const nb2 = makeNativeBridge(PEPPER);
-    const app2 = bootApp({ nativeBridge: nb2.bridge });
-    try {
-      await openVaultFresh(app2);
-      await nativeAddBlob(app2, nb2, { blobId: hexId('5'), name: 'v90.mp4', size: 90 * MB });
-      const beforeItems = app2.probe().itemCount;
-      app2.clickEl(app2.byId('fabBtn'));
-      await waitFor(() => nb2.calls.blobImport.length === 2, 3000, 'second import started');
-      assertEq(nb2.calls.blobImport[1].maxBytes, 10 * MB, 'remaining quota 10MB passed to native');
-      app2.window.__aegisBlobImportResult({ status: 'quota_exceeded', kind: 'video', limit: 10 * MB, attempted: 12 * MB });
-      await waitFor(() => app2.byId('proModalTitle'), 3000, 'Pro modal on quota_exceeded');
-      assert(app2.byId('proModalTitle').textContent.includes('넘어 추가할 수 없습니다'), 'over-limit modal title');
-      assert(app2.byId('proModalText').textContent.includes('무료 한도를 넘습니다') && app2.byId('proModalText').textContent.includes('12.00 MB'), 'over-limit modal explains attempted size');
-      assert(!app2.isVisible('busyOverlay'), 'busy hidden after quota_exceeded');
-      assertEq(app2.probe().itemCount, beforeItems, 'no item saved on quota_exceeded');
-      app2.clickEl(app2.byId('proCloseBtn'));
-      // 같은 앱에서 남은 한도(10MB)보다 큰 사진(8MB?)이 아니라 파일 추가는 10MB 한도 내 가능: 1MB 파일은 추가됨
-      await app2.addFile(app2.makeFile('ok.txt', 'text/plain', 'FITS_IN_10MB'));
-      assertEq(app2.probe().itemCount, beforeItems + 1, '1MB-ish small file within remaining quota allowed');
-      // 그 다음 10MB 초과 시도(웹 사진은 8MB 상한이므로 영상 소형 폴백 > 남은 용량은 다음 행위로 확인): 한도가 100% 넘으면 추가 차단
-      app2.switchTab('videos');
-      await waitFor(() => app2.byId('quotaWarnBanner'), 3000, 'banner after 90MB');
-      assertEq(app2.errors.length, 0, 'no runtime errors in over-limit flow');
-    } finally { app2.cleanup(); }
+      // 모달에서 테스트용 주간 패스 활성화 → 7일 카운트다운 + 다시 추가 가능
+      app.clickEl(app.byId('fabBtn'));
+      await waitFor(() => app.byId('passWeeklyBtn'), 3000, 'pass modal weekly');
+      app.clickEl(app.byId('passWeeklyBtn'));
+      await waitFor(() => app.probe().proActive, 3000, 'weekly pass active');
+      assert(app.toastText().includes('테스트용 주간 패스가 활성화되었습니다'), 'weekly test toast');
+      assertEq(app.probe().billingStatus, 'weekly', 'billing status weekly');
+      assertEq(app.probe().passPlan, 'weekly', 'pass plan weekly');
+      const weeklyRec = JSON.parse(app.window.localStorage.getItem('av_pro'));
+      assert(weeklyRec.pro === true && weeklyRec.test === true && weeklyRec.plan === 'weekly', 'av_pro stores weekly test pass');
+      assert(weeklyRec.until - weeklyRec.since === 7 * 86400000, 'weekly pass lasts exactly 7 days');
+      assertEq(app.probe().trialRemainDays, 0, 'trial still expired while weekly pass active');
+      // 주간 패스 배너 (7일 카운트다운) + 추가 허용(maxBytes 0)
+      await waitFor(() => app.byId('billingBanner'), 3000, 'weekly banner');
+      assert(app.byId('billingBanner').className.includes('pass'), 'weekly banner pass style');
+      assert(app.byId('billingBannerText').textContent.includes('주간 패스 D-7 남음'), 'weekly banner countdown D-7');
+      await nativeAddBlob(app, nb, { blobId: hexId('2'), name: 'weekly50.mp4', size: 50 * MB });
+      assertEq(nb.calls.blobImport[nb.calls.blobImport.length - 1].maxBytes, 0, 'weekly pass: maxBytes 0 (unlimited)');
+      // 보안 탭 배지/문구
+      app.switchTab('security');
+      await waitFor(() => app.byId('billingStatusBadge') && app.byId('billingStatusBadge').textContent === '주간 패스 D-7', 3000, 'weekly badge D-7');
+      assert(app.byId('billingStatusText').textContent.includes('주간 패스 D-7 남음'), 'weekly status text countdown');
+      assertEq(app.byId('simWeeklyBtn').textContent, '주간 패스 해제', 'weekly sim button toggles to 해제');
+
+      // 테스트용 평생권 활성화 → 만료 없음 + 배너 없음
+      app.clickEl(app.byId('simLifetimeBtn'));
+      await waitFor(() => app.probe().passPlan === 'lifetime' && app.probe().billingStatus === 'lifetime', 3000, 'lifetime active');
+      assert(app.toastText().includes('테스트용 평생권이 활성화되었습니다'), 'lifetime test toast');
+      const lifeRec = JSON.parse(app.window.localStorage.getItem('av_pro'));
+      assert(lifeRec.plan === 'lifetime' && lifeRec.until === 0, 'av_pro lifetime: plan lifetime, until 0');
+      await waitFor(() => app.byId('billingStatusBadge') && app.byId('billingStatusBadge').textContent === '평생 이용권', 3000, 'lifetime badge');
+      assert(app.byId('billingStatusText').textContent.includes('만료 없이'), 'lifetime status text');
+      assertEq(app.byId('simLifetimeBtn').textContent, '평생권 해제', 'lifetime sim button toggles to 해제');
+      app.switchTab('videos');
+      assert(!app.byId('billingBanner'), 'no banner when lifetime active');
+      await nativeAddBlob(app, nb, { blobId: hexId('3'), name: 'life300.mp4', size: 300 * MB });
+      assertEq(nb.calls.blobImport[nb.calls.blobImport.length - 1].maxBytes, 0, 'lifetime: maxBytes 0 (unlimited)');
+
+      // 평생권 해제 → 체험 만료 상태로 복귀 (새 추가 다시 차단)
+      app.switchTab('security');
+      await waitFor(() => app.byId('simLifetimeBtn'), 3000, 'lifetime toggle back');
+      app.clickEl(app.byId('simLifetimeBtn'));
+      await waitFor(() => !app.probe().proActive, 3000, 'lifetime off');
+      assertEq(app.window.localStorage.getItem('av_pro'), null, 'av_pro removed when lifetime pass released');
+      assertEq(app.probe().billingStatus, 'expired', 'back to expired after pass released');
+      app.switchTab('videos');
+      await waitFor(() => app.byId('billingBanner'), 3000, 'expired banner returns');
+      const importsEnd = nb.calls.blobImport.length;
+      app.clickEl(app.byId('fabBtn'));
+      await waitFor(() => app.byId('passModalTitle'), 3000, 'pass modal again after release');
+      assertEq(nb.calls.blobImport.length, importsEnd, 'add blocked again after pass released');
+      app.clickEl(app.byId('passCloseBtn'));
+      assertEq(app.errors.length, 0, 'no runtime errors in trial flow');
+    } finally { app.cleanup(); }
   });
 
   /* ---------- 22. 브리지 없는 환경(미니앱·브라우저) 폴백 ---------- */
@@ -2182,7 +2278,7 @@ async function main() {
       // 잠금 상태에서 pickImportBlob → locked 안내
       nb.bridge.pickImportBlob = (kind, max) => { nb.calls.blobImport.push({ kind: String(kind), maxBytes: Number(max) }); return 'locked'; };
       assertEq(await app.unlockWithPattern(PAT), true, 'unlock again');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
       app.switchTab('videos');
       await waitFor(() => app.byId('fabBtn'), 3000, 'videos fab 2');
@@ -2211,7 +2307,7 @@ async function main() {
 
       // 대용량 파일 스트리밍 가져오기 (files 탭 #fabLargeBtn)
       assertEq(await app.unlockWithPattern(PAT), true, 'unlock for large file');
-      app.clickEl(app.byId('doorSkipBtn'));
+      app.skipDoor();
       await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
       app.switchTab('files');
       await waitFor(() => app.byId('fabLargeBtn'), 3000, 'large file fab');
@@ -2253,8 +2349,111 @@ async function main() {
       await waitFor(() => app.isVisible('setupScreen'), 5000, 'setup screen after reset');
       assert(nb.calls.wipeBlobs >= 1, 'wipeBlobs() called on full reset');
       assert(app.window.localStorage.getItem('av_pro') === null, 'av_pro cleared on reset');
+      assert(app.window.localStorage.getItem('av_trial') === null, 'av_trial cleared on reset');
       assert(nb.calls.lockSession >= 1, 'lockSession called on reset');
       assertEq(app.errors.length, 0, 'no runtime errors in storage/edge flow');
+    } finally { app.cleanup(); }
+  });
+
+  /* ---------- 24. v1.0.6 경계·만료·초기화·버전·무료 체험 재시작 ---------- */
+  await test('24. v1.0.6 경계·만료: D-8 무배너/D-7 배너 · 주간 패스 만료 후 차단+모달 · 평생권은 체험 만료와 무관 · v1.0.5 금고 업그레이드 첫 실행 av_trial 기록 · 초기화 시 av_trial/av_pro 리셋 · INTERNET 0', async () => {
+    const DAY = 86400000;
+    const MB = 1024 * 1024;
+    const nb = makeNativeBridge(PEPPER);
+    const app = bootApp({ nativeBridge: nb.bridge });
+    try {
+      await openVaultFresh(app);
+      // D-8 (경계): 예고 배너 없음 / D-7: 배너 표시
+      app.window.localStorage.setItem('av_trial', JSON.stringify({ startAt: Date.now() - 22 * DAY, trialDays: 30 }));
+      app.switchTab('videos');
+      await waitFor(() => app.probe().billingStatus === 'trial', 3000, 'D-8 status');
+      assertEq(app.probe().trialRemainDays, 8, 'D-8 remaining days = 8 (no warning phase)');
+      assert(!app.byId('billingBanner'), 'D-8: no trial banner (warn starts at D-7)');
+      app.window.localStorage.setItem('av_trial', JSON.stringify({ startAt: Date.now() - 23 * DAY, trialDays: 30 }));
+      app.switchTab('notes');
+      app.switchTab('videos');
+      await waitFor(() => app.byId('billingBanner'), 3000, 'D-7 banner');
+      assert(app.probe().billingStatus === 'ending' && app.probe().trialRemainDays === 7, 'D-7 remaining days = 7 (ending phase)');
+      assert(app.byId('billingBannerText').textContent.includes('무료 체험이 7일 남았어요'), 'D-7 banner text');
+      // 체험 D-7에서도 새 영상 추가는 허용(maxBytes 0)
+      await nativeAddBlob(app, nb, { blobId: hexId('4'), name: 'd7.mp4', size: 200 * MB });
+      assertEq(nb.calls.blobImport[0].maxBytes, 0, 'D-7: adding still allowed, maxBytes 0');
+      assertEq(app.probe().itemCount, 2, 'D-7: 200MB item stored uncompelled by quota');
+
+      // 주간 패스 만료: until이 과거 → 활성 아님 + 만료 모달
+      const now = Date.now();
+      app.window.localStorage.setItem('av_pro', JSON.stringify({ pro: true, test: true, plan: 'weekly', since: now - 8 * DAY, until: now - 1 * DAY }));
+      app.window.localStorage.setItem('av_trial', JSON.stringify({ startAt: now - 40 * DAY, trialDays: 30 }));
+      // 재렌더 유도
+      app.switchTab('notes');
+      app.switchTab('videos');
+      await waitFor(() => app.probe().billingStatus === 'expired', 3000, 'weekly expired status');
+      assert(!app.probe().proActive, 'weekly pass expired → proActive false');
+      assert(app.probe().canAdd === false, 'weekly pass expired → canAdd false');
+      const importsBeforeExpired = nb.calls.blobImport.length;
+      app.clickEl(app.byId('fabBtn'));
+      await waitFor(() => app.byId('passModalTitle'), 3000, 'weekly expired pass modal');
+      assertEq(app.byId('passModalTitle').textContent, '주간 패스가 만료되었습니다', 'weekly expired modal title');
+      assertEq(nb.calls.blobImport.length, importsBeforeExpired, 'native picker not opened when weekly pass expired');
+      // 모달에서 테스트용 평생권 활성화 → 체험 만료와 무관하게 무제한
+      app.clickEl(app.byId('passLifetimeBtn'));
+      await waitFor(() => app.probe().passPlan === 'lifetime' && app.probe().canAdd === true, 3000, 'lifetime from modal');
+      // 평생권인데 체험 시작은 100일 전이어도 추가 가능
+      app.window.localStorage.setItem('av_trial', JSON.stringify({ startAt: Date.now() - 100 * DAY, trialDays: 30 }));
+      await nativeAddBlob(app, nb, { blobId: hexId('5'), name: 'forever.mp4', size: 500 * MB });
+      assertEq(nb.calls.blobImport[nb.calls.blobImport.length - 1].maxBytes, 0, 'lifetime: maxBytes 0 regardless of trial start');
+      assertEq(app.probe().billingStatus, 'lifetime', 'billing status lifetime even when trial start 100 days ago');
+      assertEq(app.probe().itemCount, 3, 'lifetime: 500MB item added');
+
+      // v1.0.5 금고 업그레이드 시나리오: av_trial 없음 → 다음 해제 시 첫 실행으로 기록 (D-30)
+      app.window.localStorage.removeItem('av_trial');
+      app.window.localStorage.removeItem('av_pro');
+      await app.lock();
+      assertEq(await app.unlockWithPattern(PAT), true, 'unlock after removing av_trial (v1.0.5 upgrade)');
+      await waitFor(() => app.probe().unlocked, 3000, 'unlocked for upgrade check');
+      app.skipDoor();
+      await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door closed after upgrade unlock');
+      const upgradedTrial = JSON.parse(app.window.localStorage.getItem('av_trial'));
+      assert(!!upgradedTrial && Math.abs(Date.now() - upgradedTrial.startAt) < 60000, 'v1.0.5 vault first run after upgrade records av_trial.startAt = now');
+      assertEq(app.probe().trialRemainDays, 30, 'upgraded vault starts at D-30');
+
+      // 보안 탭 시뮬레이션: D-5 → 체험 초기화(D-30) → 다시 배너 없음
+      app.switchTab('security');
+      await waitFor(() => app.byId('simTrialResetBtn'), 3000, 'reset sim button');
+      app.clickEl(app.byId('simTrialD5Btn'));
+      await waitFor(() => app.probe().billingStatus === 'ending', 3000, 'D-5 sim');
+      app.clickEl(app.byId('simTrialResetBtn'));
+      await waitFor(() => app.probe().billingStatus === 'trial' && app.probe().trialRemainDays === 30, 3000, 'trial reset to D-30');
+      assert(app.toastText().includes('무료 체험을 D-30부터 다시 시작'), 'trial reset toast');
+      app.switchTab('videos');
+      assert(!app.byId('billingBanner'), 'no banner after trial reset');
+
+      // 금고 초기화 → av_trial / av_pro 상태 리셋
+      app.window.localStorage.setItem('av_pro', JSON.stringify({ pro: true, test: true, plan: 'lifetime', since: 1, until: 0 }));
+      app.switchTab('security');
+      await waitFor(() => app.byId('resetVaultBtn'), 3000, 'reset button');
+      app.clickEl(app.byId('resetVaultBtn'));
+      await waitFor(() => app.byId('confirmOkBtn'), 3000, 'reset confirm');
+      app.clickEl(app.byId('confirmOkBtn'));
+      await waitFor(() => app.isVisible('setupScreen'), 5000, 'setup screen after reset');
+      assertEq(app.window.localStorage.getItem('av_trial'), null, 'av_trial cleared on vault reset');
+      assertEq(app.window.localStorage.getItem('av_pro'), null, 'av_pro cleared on vault reset');
+      assert(nb.calls.wipeBlobs >= 1, 'wipeBlobs called on reset');
+      // 새 금고 생성 → 다시 D-30 체험 시작
+      await app.setupVault(PAT);
+      app.skipDoor();
+      await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door closed after re-setup');
+      const newTrial = JSON.parse(app.window.localStorage.getItem('av_trial'));
+      assert(!!newTrial && Math.abs(Date.now() - newTrial.startAt) < 60000, 'new vault after reset starts fresh D-30 trial');
+      assertEq(app.probe().trialRemainDays, 30, 'trial restarts at D-30 for a new vault');
+      assertEq(app.probe().billingStatus, 'trial', 'new vault billing status trial');
+
+      // INTERNET 권한 0 유지 (trial 모드에서도)
+      const manifest = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+      assert(!manifest.includes('android.permission.INTERNET') && !/android.permission\./.test(manifest), 'Manifest keeps zero system permissions including INTERNET');
+      const html = fs.readFileSync(HTML_PATH, 'utf8');
+      assert(html.includes('QUOTA_CONFIG.mode === \'trial\'') || html.includes("mode: 'trial'"), 'trial mode is the shipped default');
+      assertEq(app.errors.length, 0, 'no runtime errors in boundary/expiry/reset flow');
     } finally { app.cleanup(); }
   });
 
@@ -2264,7 +2463,7 @@ async function main() {
   if (fail > 0) {
     console.log('FAILURES:\n' + failures.map(f => ' - ' + f).join('\n'));
   }
-  fs.writeFileSync(RESULTS_PATH, 'LockOn (락온) v1.0.5 test results @ ' + new Date().toISOString() + '\n' + summary + (fail ? '\nFAILURES:\n' + failures.map(f => ' - ' + f).join('\n') + '\n' : ''));
+  fs.writeFileSync(RESULTS_PATH, 'LockOn (락온) v1.0.6 test results @ ' + new Date().toISOString() + '\n' + summary + (fail ? '\nFAILURES:\n' + failures.map(f => ' - ' + f).join('\n') + '\n' : ''));
   process.exit(fail === 0 ? 0 : 1);
 }
 
