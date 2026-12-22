@@ -1870,6 +1870,7 @@ async function main() {
     assert(html.includes('function quotaState()') && html.includes('function openProModal('), 'v1.0.5 quota helpers still present (compat)');
     assert(html.includes('function loadTrial()') && html.includes('function saveTrial(startAt)') && html.includes('function ensureTrialStarted()') && html.includes('function loadPro()') && html.includes('function savePass(plan)'), 'av_trial / av_pro module helpers');
     assert(html.includes('billingNotice:') && html.includes('체험 종료·패스 만료 후에도 기존 파일 열람·재생·다운로드는 평생 무료입니다. (실제 출시 시 Google Play 결제 검증 연동 예정)'), 'billing notice text present (Play billing verification planned)');
+    assert(html.includes('실제 과금 없는 테스트 모드입니다') && html.includes('INTERNET 권한이 없어 결제가 진행되지 않으며') && html.includes('Google Play 결제·영수증 서버 검증으로 체험 시간 우회를 막습니다'), 'test-mode notice + Play receipt verification to block trial-time bypass');
     assert(html.includes("비밀 정보 아님") && html.includes('INTERNET 권한이 없어 실제 결제·서버 검증이 없다'), 'trial/pass state documented as non-secret test-mode state (no server verification without INTERNET)');
     assert(html.includes('window.__aegisBlobProgress') && html.includes('window.__aegisBlobImportResult') && html.includes('window.__aegisBlobExportResult'), 'JS blob callbacks exposed to Android');
     assert(html.includes('function setNativeSessionKey()') && html.includes('function releaseNativeSessionKey()') && html.includes('function stopActiveVideo()'), 'session key + active video cleanup helpers');
@@ -2097,7 +2098,7 @@ async function main() {
       assertEq(app.byId('passLifetimePrice').textContent, '₩29,900 ($33 글로벌 기준)', 'lifetime price label');
       assert(app.byId('passLifetimeDesc').textContent.includes('평생 무제한') && app.byId('passLifetimeDesc').textContent.includes('주간권 약 7.7회 가격'), 'lifetime desc: unlimited lifetime + ~7.7 weekly');
       const passNotice = app.byId('passTestNotice').textContent;
-      assert(passNotice.includes('테스트 모드') && passNotice.includes('실제 과금이 없는') && passNotice.includes('INTERNET 권한이 없어 결제가 진행되지 않으며') && passNotice.includes('Google Play 결제·영수증 서버 검증으로 체험 시간 우회를 막습니다'), 'pass modal test notice: no real billing + Play receipt verification planned');
+      assert(passNotice.includes('실제 과금 없는 테스트 모드') && passNotice.includes('INTERNET 권한이 없어 결제가 진행되지 않으며') && passNotice.includes('Google Play 결제·영수증 서버 검증으로 체험 시간 우회를 막습니다'), 'pass modal test notice: 실제 과금 없는 테스트 모드 + Play receipt verification planned');
       assertEq(app.byId('passWeeklyBtn').textContent, '테스트용 주간 패스 활성화', 'test weekly button label');
       assertEq(app.byId('passLifetimeBtn').textContent, '테스트용 평생권 활성화', 'test lifetime button label');
       // 닫기 → 변화 없음

@@ -1,6 +1,6 @@
 # LockOn (락온) v1.0.6 자동 보안·기능 테스트
 
-- `run-tests.js` — 25개 그룹 / v1.0.6 전수 단언 **1015개** (결과는 `test-results.txt`)
+- `run-tests.js` — 25개 그룹 / v1.0.6 전수 단언 **1016개** (결과는 `test-results.txt`)
   - 1: 최초 실행 첫 화면(시계·잠금 아이콘·최소 6점 패턴 2회 확인·5점 거부·"복구 코드가 없어…" 고지) → 금고 생성 → 금고 문 열림 영상, 단일 600,000회·기기 바인딩 헤더, 독립 HMAC+PBKDF2 검증
   - 2: PBKDF2(600,000)+Keystore 기기 바인딩+AES-256-GCM 저장소 평문 0바이트(패턴·메모·사진·파일), SAF 저장 브리지 다운로드, AES-GCM 변조 감지, 잠금 시 DEK 초기화
   - 3/3b/3c: 6점 미만 거부·오패턴 지수 쿨다운(5회 30초·7회 5분·9회 30분)·침입 로그(점 개수만)·성공 시 초기화, 10회째 자동 소거 ON/OFF
@@ -32,7 +32,7 @@
   ```bash
   cp tests/harness.js tests/run-tests.js /workspace/tmp/aegisvault/harness/ && cd /workspace/tmp/aegisvault/harness && PATH=/workspace/.toolchain/node/bin:$PATH node run-tests.js
   ```
-- 결과: `test-results.txt` — **1015 passed, 0 failed**
+- 결과: `test-results.txt` — **1016 passed, 0 failed**
 - JVM 단독 실행:
   ```bash
   export JAVA_HOME=/workspace/.toolchain/jdk PATH=/workspace/.toolchain/jdk/bin:$PATH
@@ -40,5 +40,5 @@
   java -cp /workspace/tmp/lktest VaultBlobCipherTest
   ```
 - 서명 검증: `apksigner.txt` — **Verifies (v1+v2)**, signer cert SHA-256 `b071b6ef…c0b8a285` (v1.0.0~v1.0.5와 동일 키스토어 → 덮어쓰기 설치 가능)
-- APK: `apk/lockon-v1.0.6.apk` (9,394,502 bytes, SHA-256 `99864d9cdf27886d1842074d026058bb28d9e6220a0e3d3ed3ac9c55bec3d92d`)
+- APK: `apk/lockon-v1.0.6.apk` (9,394,499 bytes, SHA-256 `fd884521515a8a4140f5913c6a4a4cce13c7ac0539c82394e78db05a477c32f6`)
 - 참고: 이 환경에는 에뮬레이터/실기기·headless Chrome 바이너리가 없어 Keystore 실동작·SAF 선택기·WebView `shouldInterceptRequest` 실재생(206 Range)은 jsdom 목업 + JVM 실측 + 정적/컴파일 검증으로 대체했고, 실기기 확인 항목으로 보고한다.

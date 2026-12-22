@@ -3161,7 +3161,7 @@ select.field { padding-right: 34px; }
         ]),
         el('div', { class: 'pass-option-desc', id: 'passLifetimeDesc', text: '한 번 결제로 평생 무제한 · ' + QUOTA_CONFIG.weeklySavingNote + ' (' + QUOTA_CONFIG.weeklyPriceKo + ' × 7.7)' })
       ]));
-      card.appendChild(el('p', { class: 'pass-notice', id: 'passTestNotice', text: '테스트 모드 — 실제 과금이 없는 테스트 버전입니다. 이 버전은 INTERNET 권한이 없어 결제가 진행되지 않으며, 실제 출시 시 Google Play 결제·영수증 서버 검증으로 체험 시간 우회를 막습니다.' }));
+      card.appendChild(el('p', { class: 'pass-notice', id: 'passTestNotice', text: '실제 과금 없는 테스트 모드입니다. 이 테스트 버전은 INTERNET 권한이 없어 결제가 진행되지 않으며, 실제 출시 시 Google Play 결제·영수증 서버 검증으로 체험 시간 우회를 막습니다.' }));
       var row = el('div', { class: 'modal-actions' });
       row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'passCloseBtn', text: '닫기', on: { click: close } }));
       row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'passWeeklyBtn', text: '테스트용 주간 패스 활성화', on: { click: function () {

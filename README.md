@@ -39,5 +39,5 @@
 - 런처 아이콘·스플래시: `vault-logo-1-vaulton.png` 기반 LockOn 휠 로고로 전 해상도 교체
 - APK 빌드: `HOME=/workspace/.toolchain/home GRADLE_USER_HOME=/workspace/.toolchain/gradle-home` + `.toolchain` JDK/Android SDK 사용, `-Duser.home=/workspace/.toolchain/home`(debug keystore 경로) (debug 키스토어 지문 `b071b6ef…c0b8a285`)
 - 릴리스 APK: `apk/lockon-v1.0.6.apk` (`versionCode 7`, `versionName "1.0.6"`), 다운로드 사본 `downloads/락온-LockOn-테스트-v1.0.6.apk`
-- 테스트: `tests/run-tests.js` — 25개 그룹 / 1015개 단언 0 fail (`tests/test-results.txt`) + `tests/vaultblobcipher-jvm.txt` (33 passed)
+- 테스트: `tests/run-tests.js` — 25개 그룹 / 1016개 단언 0 fail (`tests/test-results.txt`) + `tests/vaultblobcipher-jvm.txt` (33 passed)
 - 미니앱: `f1838849-4b55-4596-9063-4fc10b5432c0` (제목 `락온`, WebP 애니메이션 폴백 포함 · .mp4 제외)
