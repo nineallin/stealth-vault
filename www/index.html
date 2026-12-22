@@ -49,6 +49,8 @@ button { cursor: pointer; }
   padding-top: var(--safe-top);
   user-select: none; -webkit-user-select: none;
 }
+/* 복구 코드 표시 화면은 코드를 길게 눌러 직접 복사할 수 있어야 한다 */
+#revealScreen { user-select: text; -webkit-user-select: text; }
 .lock-inner { width: 100%; max-width: 480px; margin: 0 auto; flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .phone-top { padding: 36px 20px 4px; text-align: center; }
 .clock {
@@ -606,8 +608,24 @@ select.field { padding-right: 34px; }
       return ok;
     } catch (e) { return false; }
   }
-  function copyText(text) {
-    function done(ok) { showToast(ok ? '복구 코드를 복사했습니다.' : '복구 코드를 길게 눌러 직접 복사해 주세요.'); }
+  function selectTextElement(node) {
+    try {
+      if (!node) return false;
+      var range = document.createRange();
+      range.selectNodeContents(node);
+      var sel = window.getSelection ? window.getSelection() : null;
+      if (!sel) return false;
+      sel.removeAllRanges();
+      sel.addRange(range);
+      return true;
+    } catch (e) { return false; }
+  }
+  function copyText(text, selectableNode) {
+    function done(ok) {
+      if (ok) { showToast('복구 코드를 복사했습니다.'); return; }
+      if (selectableNode && selectTextElement(selectableNode)) showToast('복구 코드가 선택되었습니다. 길게 눌러 복사해 주세요.');
+      else showToast('복구 코드를 길게 눌러 직접 복사해 주세요.');
+    }
     text = String(text || '');
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -1506,10 +1524,11 @@ select.field { padding-right: 34px; }
       card.appendChild(el('div', { class: 'modal-sub', text: 'RECOVERY CODE · 1회만 표시' }));
       card.appendChild(el('h2', { class: 'modal-title', text: '새 복구 코드가 발급되었습니다' }));
       card.appendChild(el('p', { class: 'modal-text', text: '기존 복구 코드는 무효화되었습니다. 새 복구 코드는 이 화면에서 한 번만 표시되며 어디에도 저장되지 않습니다.' }));
-      card.appendChild(el('div', { class: 'recovery-box mono', id: 'recoveryReissueCode', text: code }));
+      var codeBox = el('div', { class: 'recovery-box mono', id: 'recoveryReissueCode', text: code });
+      card.appendChild(codeBox);
       var copyBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'recoveryReissueCopyBtn', text: '복구 코드 복사' });
       copyBtn.style.width = '100%';
-      copyBtn.addEventListener('click', function () { copyText(code); });
+      copyBtn.addEventListener('click', function () { copyText(code, codeBox); });
       card.appendChild(copyBtn);
       var ack = el('input', { type: 'checkbox', id: 'recoveryReissueAck' });
       card.appendChild(el('label', { class: 'check-row', htmlFor: 'recoveryReissueAck' }, [ack, el('span', { text: '새 복구 코드를 안전한 곳에 저장했습니다.' })]));
@@ -2415,7 +2434,7 @@ select.field { padding-right: 34px; }
 
   // 복구 코드 표시 화면
   recoveryCopyBtn.addEventListener('click', function () {
-    copyText(state.revealCode || recoveryRevealCode.textContent);
+    copyText(state.revealCode || recoveryRevealCode.textContent, recoveryRevealCode);
   });
   recoveryAck.addEventListener('change', function () {
     recoveryStartBtn.disabled = !recoveryAck.checked;
