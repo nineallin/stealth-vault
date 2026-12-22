@@ -1,8 +1,8 @@
 {
   "name": "stealth-vault-app",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
-  "description": "AEGIS VAULT (가칭) — Zero-Knowledge 프라이빗 숨김 금고 (첫 화면 3×3 패턴 잠금, Android APK)",
+  "description": "LockOn (락온) — Zero-Knowledge 프라이빗 숨김 금고 (3×3 패턴 잠금, 금고 문 열림 영상, Android APK)",
   "scripts": {
     "sync": "cap sync android",
     "build:debug": "cd android && ./gradlew assembleDebug"

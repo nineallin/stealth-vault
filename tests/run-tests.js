@@ -1,6 +1,6 @@
 'use strict';
 /**
- * AEGIS VAULT (가칭) v1.0.2 — 보안·기능 전수 자동 검증
+ * LockOn (락온, 옛 AEGIS VAULT) v1.0.3 — 보안·기능 전수 자동 검증
  * 실행: node run-tests.js
  * 실제 DOM(jsdom) + 실제 WebCrypto(PBKDF2/AES-GCM) + IndexedDB(fake-indexeddb)에서
  * 배포용 www/index.html 을 그대로 구동해 검증한다.
@@ -135,6 +135,10 @@ async function recoverySubmitOpenModal(app, code) {
 function oldCalcPin(oldApp, pin) {
   for (const ch of String(pin)) oldApp.clickEl(oldApp.document.querySelector('.calc-key[data-key="' + ch + '"]'));
   oldApp.clickEl(oldApp.document.querySelector('.calc-key[data-key="="]'));
+}
+function pngSize(buf) {
+  if (buf.slice(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error('not a PNG');
+  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), bitDepth: buf[24], colorType: buf[25] };
 }
 async function drawWrongTimes(app, n, labelPrefix) {
   for (let i = 1; i <= n; i++) {
@@ -741,28 +745,32 @@ async function main() {
   });
 
   /* ---------- 8. APK · Android 정적 검증 ---------- */
-  await test('8. Android FLAG_SECURE·APK 서명(v1+v2)·패키지/버전(v1.0.2, versionCode 3)·내장 index.html 해시 일치', async () => {
+  await test('8. Android FLAG_SECURE·하드웨어 가속·미디어 재생 설정·APK 서명(v1+v2)·패키지/버전(LockOn v1.0.3, versionCode 4)·내장 자산 해시 일치', async () => {
     const mainJava = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/java/com/aegisvault/app/MainActivity.java'), 'utf8');
     assert(mainJava.includes('WindowManager.LayoutParams.FLAG_SECURE'), 'MainActivity.java references FLAG_SECURE');
     assert(/getWindow\(\)\.setFlags\(\s*WindowManager\.LayoutParams\.FLAG_SECURE,\s*WindowManager\.LayoutParams\.FLAG_SECURE\s*\)/.test(mainJava), 'MainActivity applies FLAG_SECURE in setFlags');
     assert(mainJava.includes('protected void onCreate') || mainJava.includes('public void onCreate') || mainJava.includes('void onCreate'), 'FLAG_SECURE applied in onCreate');
     assert(mainJava.includes('public void onResume'), 'FLAG_SECURE re-applied onResume');
+    assert((mainJava.match(/applySecureWindow\(\)/g) || []).length >= 2, 'FLAG_SECURE helper invoked from onCreate and onResume');
+    assert(mainJava.includes('setMediaPlaybackRequiresUserGesture(false)'), 'MainActivity disables mediaPlaybackRequiresUserGesture for door video');
+    assert((mainJava.match(/applyMediaPlaybackSettings\(\)/g) || []).length >= 2, 'media playback settings applied in onCreate and onResume');
     const manifest = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
     assert(manifest.includes('android:allowBackup="false"'), 'Manifest disables adb/cloud backup');
+    assert(manifest.includes('android:hardwareAccelerated="true"'), 'Manifest enables hardware acceleration for fullscreen video');
     assert(!manifest.includes('android.permission.INTERNET'), 'Manifest requests NO INTERNET permission (fully offline)');
     const strings = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/res/values/strings.xml'), 'utf8');
-    assert(strings.includes('<string name="app_name">계산기</string>'), 'launcher app_name = 계산기 (kept for overwrite-install compatibility)');
-    assert(strings.includes('<string name="title_activity_main">계산기</string>'), 'activity label = 계산기');
+    assert(strings.includes('<string name="app_name">락온</string>'), 'launcher app_name = 락온 (LockOn)');
+    assert(strings.includes('<string name="title_activity_main">락온</string>'), 'activity label = 락온');
     const gradle = fs.readFileSync(path.join(PROJECT, 'android/app/build.gradle'), 'utf8');
-    assert(gradle.includes('applicationId "com.aegisvault.app"'), 'applicationId com.aegisvault.app');
-    assert(gradle.includes('versionName "1.0.2"'), 'gradle versionName 1.0.2');
-    assert(gradle.includes('versionCode 3'), 'gradle versionCode 3');
+    assert(gradle.includes('applicationId "com.aegisvault.app"'), 'applicationId com.aegisvault.app (unchanged)');
+    assert(gradle.includes('versionName "1.0.3"'), 'gradle versionName 1.0.3');
+    assert(gradle.includes('versionCode 4'), 'gradle versionCode 4');
     const capCfg = JSON.parse(fs.readFileSync(path.join(PROJECT, 'capacitor.config.json'), 'utf8'));
     assertEq(capCfg.appId, 'com.aegisvault.app', 'capacitor appId');
-    assertEq(capCfg.appName, '계산기', 'capacitor appName 계산기');
+    assertEq(capCfg.appName, '락온', 'capacitor appName 락온');
     assertEq(capCfg.webDir, 'www', 'capacitor webDir');
     const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT, 'package.json'), 'utf8'));
-    assertEq(pkg.version, '1.0.2', 'package.json version = 1.0.2');
+    assertEq(pkg.version, '1.0.3', 'package.json version = 1.0.3');
 
     // HTML 정적 보안 검사 (외부 의존성 0)
     const html = fs.readFileSync(HTML_PATH, 'utf8');
@@ -774,9 +782,9 @@ async function main() {
     assert(!/<script[^>]+src=/i.test(html), 'no external script src');
 
     // APK checks
-    const apkPath = path.join(PROJECT, 'apk/stealth-vault-v1.0.2.apk');
+    const apkPath = path.join(PROJECT, 'apk/lockon-v1.0.3.apk');
     assert(fs.existsSync(apkPath), 'APK exists at project apk/ path: ' + apkPath);
-    const dlApk = '/workspace/downloads/프라이빗-숨김-금고-테스트-v1.0.2.apk';
+    const dlApk = '/workspace/downloads/락온-LockOn-테스트-v1.0.3.apk';
     assert(fs.existsSync(dlApk), 'APK exists at downloads path');
     const sha = (p) => cp.execSync('sha256sum "' + p + '"').toString().split(' ')[0];
     assertEq(sha(apkPath), sha(dlApk), 'project APK and downloads APK are byte-identical');
@@ -787,8 +795,8 @@ async function main() {
     assert(/Verified using v1 scheme \(JAR signing\): true/.test(verify) && /Verified using v2 scheme \(APK Signature Scheme v2\): true/.test(verify), 'APK signed with both v1 and v2 schemes');
     assert(verify.toLowerCase().includes('signer #1 certificate sha-256 digest: b071b6ef5e41e713e747bf593e652c0caf6993b83c170977b86bfae5c0b8a285'), 'APK signer cert SHA-256 matches the existing keystore (overwrite install)');
     const badging = cp.execSync(path.join(bt, 'aapt') + ' dump badging "' + apkPath + '" 2>&1', { env: envJ }).toString();
-    assert(badging.includes("package: name='com.aegisvault.app' versionCode='3' versionName='1.0.2'"), 'aapt badging package/version correct (versionCode 3, versionName 1.0.2)');
-    assert(badging.includes("application-label:'계산기'"), "aapt badging application-label = '계산기'");
+    assert(badging.includes("package: name='com.aegisvault.app' versionCode='4' versionName='1.0.3'"), 'aapt badging package/version correct (versionCode 4, versionName 1.0.3)');
+    assert(badging.includes("application-label:'락온'"), "aapt badging application-label = '락온'");
     assert(!badging.includes("uses-permission: name='android.permission.INTERNET'"), 'APK requests no INTERNET permission');
     // embedded index.html hash vs www/index.html
     const wwwHash = sha(HTML_PATH);
@@ -796,6 +804,13 @@ async function main() {
     const embeddedOut = cp.execFileSync('python3', ['-c', py]).toString().trim().split(' ');
     assertEq(embeddedOut[0], wwwHash, 'APK assets/public/index.html SHA-256 == www/index.html');
     assertEq(parseInt(embeddedOut[1], 10), fs.statSync(HTML_PATH).size, 'APK embedded index.html size matches www/index.html');
+    // v1.0.3 미디어·로고 자산이 APK에도 번들되어 www/와 일치하는지 확인
+    for (const asset of ['lockon-logo.png', 'vault-door-closed.png', 'vault-door-open.mp4', 'vault-door-open-anim.webp']) {
+      const pyA = 'import zipfile,hashlib; z=zipfile.ZipFile(' + JSON.stringify(apkPath) + '); d=z.read("assets/public/' + asset + '"); print(hashlib.sha256(d).hexdigest(), len(d))';
+      const outA = cp.execFileSync('python3', ['-c', pyA]).toString().trim().split(' ');
+      assertEq(outA[0], sha(path.join(PROJECT, 'www', asset)), 'APK assets/public/' + asset + ' SHA-256 == www/' + asset);
+      assertEq(parseInt(outA[1], 10), fs.statSync(path.join(PROJECT, 'www', asset)).size, 'APK embedded ' + asset + ' size matches www');
+    }
   });
 
   /* ---------- 9. 보안 탭 정리 · 패턴 변경 · 패턴 선 숨기기 ---------- */
@@ -1092,12 +1107,12 @@ async function main() {
   });
 
   /* ---------- 12. v1.0.2 정적 보안·버전 검사 ---------- */
-  await test('12. v1.0.2 정적 보안 검사: 위장/미끼/계산기 잔재 0, 패턴 평문 저장 금지, 필수 UI 문구·상수', async () => {
+  await test('12. v1.0.3 정적 보안 검사: 위장/미끼/계산기 잔재 0, 패턴 평문 저장 금지, 필수 UI 문구·상수', async () => {
     const html = fs.readFileSync(HTML_PATH, 'utf8');
-    assert(html.includes('<meta name="app-version" content="1.0.2">'), 'index.html app-version = 1.0.2');
-    assert(html.includes("var APP_VERSION = '1.0.2'"), 'APP_VERSION = 1.0.2');
+    assert(html.includes('<meta name="app-version" content="1.0.3">'), 'index.html app-version = 1.0.3');
+    assert(html.includes("var APP_VERSION = '1.0.3'"), 'APP_VERSION = 1.0.3');
     const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT, 'package.json'), 'utf8'));
-    assertEq(pkg.version, '1.0.2', 'package.json version = 1.0.2');
+    assertEq(pkg.version, '1.0.3', 'package.json version = 1.0.3');
 
     // 미끼 금고·계산기·마스터 PIN·비밀 수식 UI 잔재 없음
     assert(!html.includes('미끼'), 'no decoy vault wording anywhere in index.html');
@@ -1144,13 +1159,426 @@ async function main() {
     assertEq(new Set(lsConsts).size, 7, 'storage key constants: headers/guard/intr/opt/ptn/trig/ui');
   });
 
+  /* ---------- 13. LockOn v1.0.3 브랜드·로고·에셋 정적 검증 ---------- */
+  await test('13. LockOn(락온) v1.0.3 브랜드·로고·금고 문 에셋: 브랜드명 교체, 내부 매직/패키지 유지, 아이콘·스플래시·영상·WebP 검증', async () => {
+    const html = fs.readFileSync(HTML_PATH, 'utf8');
+    assert(html.includes('<title>락온</title>'), 'page title = 락온');
+    assert(!html.includes('VAULTON') && !html.includes('볼튼'), 'no leftover VAULTON wording');
+    assert(!/AEGIS VAULT/.test(html.replace("var MAGIC = 'AEGIS_VAULT_V1';", '')), 'AEGIS VAULT brand removed except internal MAGIC');
+    assert(html.includes("var MAGIC = 'AEGIS_VAULT_V1';"), 'internal MAGIC kept for v1.0.0~v1.0.2 compatibility');
+    assert(html.includes('<div class="brand-name">LockOn</div>'), 'vault header wordmark LockOn');
+    assert((html.match(/class="brand-top-name">LockOn</g) || []).length >= 3, 'setup/lock/reveal brand wordmark LockOn');
+    assert(html.includes('락온 · ZERO-KNOWLEDGE VAULT'), 'Korean sub-wordmark 락온');
+    assert(html.includes('락온 · Zero-Knowledge Vault v1.0.3'), 'vault header version v1.0.3');
+    assert(html.includes('<meta name="app-version" content="1.0.3">') && html.includes("var APP_VERSION = '1.0.3'"), 'version 1.0.3 meta/const');
+    assert(html.includes('src="lockon-logo.png"'), 'brand logo image used in UI');
+    assert(html.includes('aria-label="LockOn 금고"'), 'vault aria-label LockOn');
+    const strings = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/res/values/strings.xml'), 'utf8');
+    assert(strings.includes('<string name="app_name">락온</string>') && strings.includes('<string name="title_activity_main">락온</string>'), 'Android launcher/app label = 락온');
+    const capCfg = JSON.parse(fs.readFileSync(path.join(PROJECT, 'capacitor.config.json'), 'utf8'));
+    assertEq(capCfg.appName, '락온', 'capacitor appName 락온');
+    assertEq(capCfg.appId, 'com.aegisvault.app', 'package id untouched (com.aegisvault.app)');
+    const gradle = fs.readFileSync(path.join(PROJECT, 'android/app/build.gradle'), 'utf8');
+    assert(gradle.includes('applicationId "com.aegisvault.app"'), 'applicationId untouched');
+
+    // 런처 아이콘 (모든 해상도 LockOn 로고로 교체됨: v1.0.2 아이콘과 바이트가 달라야 함)
+    const DENS = { mdpi: [48, 108], hdpi: [72, 162], xhdpi: [96, 216], xxhdpi: [144, 324], xxxhdpi: [192, 432] };
+    for (const [d, [legacy, fg]] of Object.entries(DENS)) {
+      for (const [file, dim] of [['ic_launcher.png', legacy], ['ic_launcher_round.png', legacy], ['ic_launcher_foreground.png', fg]]) {
+        const rel = 'android/app/src/main/res/mipmap-' + d + '/' + file;
+        const abs = path.join(PROJECT, rel);
+        assert(fs.existsSync(abs), rel + ' exists');
+        const buf = fs.readFileSync(abs);
+        const sz = pngSize(buf);
+        assertEq(sz.width, dim, rel + ' width ' + dim);
+        assertEq(sz.height, dim, rel + ' height ' + dim);
+        assertEq(sz.colorType, 6, rel + ' RGBA');
+        const oldBuf = cp.execSync('git -C ' + PROJECT + ' show d3b5bde:' + rel, { maxBuffer: 8 * 1024 * 1024 });
+        assert(Buffer.compare(buf, oldBuf) !== 0, rel + ' replaced with LockOn artwork');
+      }
+    }
+    for (const rel of ['android/app/src/main/res/drawable-port-xxxhdpi/splash.png', 'android/app/src/main/res/drawable-land-xxhdpi/splash.png', 'android/app/src/main/res/drawable/splash.png']) {
+      const buf = fs.readFileSync(path.join(PROJECT, rel));
+      const oldBuf = cp.execSync('git -C ' + PROJECT + ' show d3b5bde:' + rel, { maxBuffer: 8 * 1024 * 1024 });
+      assert(Buffer.compare(buf, oldBuf) !== 0, rel + ' splash replaced with LockOn branding');
+    }
+
+    // www 미디어·로고 에셋
+    const www = path.join(PROJECT, 'www');
+    const logoBuf = fs.readFileSync(path.join(www, 'lockon-logo.png'));
+    const logoSz = pngSize(logoBuf);
+    assertEq(logoSz.width, 384, 'www/lockon-logo.png width 384');
+    assertEq(logoSz.height, 384, 'www/lockon-logo.png height 384');
+    assertEq(logoSz.colorType, 6, 'www/lockon-logo.png RGBA (circular badge)');
+    assert(logoBuf.length > 100000 && logoBuf.length < 600000, 'www/lockon-logo.png size reasonable (' + logoBuf.length + ' bytes)');
+    const closedBuf = fs.readFileSync(path.join(www, 'vault-door-closed.png'));
+    const closedSz = pngSize(closedBuf);
+    assertEq(closedSz.width, 756, 'vault-door-closed.png width 756');
+    assertEq(closedSz.height, 1344, 'vault-door-closed.png height 1344');
+    assert(closedBuf.length > 500000, 'vault-door-closed.png bundled with full quality');
+    const webpBuf = fs.readFileSync(path.join(www, 'vault-door-open-anim.webp'));
+    assert(webpBuf.slice(0, 4).toString() === 'RIFF' && webpBuf.slice(8, 12).toString() === 'WEBP', 'animated WebP RIFF/WEBP header');
+    assert(webpBuf.includes(Buffer.from('ANIM')) && webpBuf.includes(Buffer.from('ANMF')), 'animated WebP has ANIM/ANMF animation chunks');
+    assert(webpBuf.length >= 500 * 1024 && webpBuf.length <= 950 * 1024, 'animated WebP ~500-950KB, got ' + webpBuf.length);
+    const mp4Buf = fs.readFileSync(path.join(www, 'vault-door-open.mp4'));
+    assert(mp4Buf.includes(Buffer.from('avc1')) && mp4Buf.includes(Buffer.from('mp4a')), 'mp4 contains H.264 (avc1) + AAC (mp4a)');
+    const ftypSize = mp4Buf.readUInt32BE(0);
+    assert(mp4Buf.slice(4, 8).toString() === 'ftyp' && mp4Buf.slice(ftypSize + 4, ftypSize + 8).toString() === 'moov', 'mp4 faststart: ftyp -> moov box order');
+    assert(mp4Buf.length >= 1024 * 1024 && mp4Buf.length <= 3 * 1024 * 1024, 'mp4 optimized ~1-3MB, got ' + mp4Buf.length);
+    let probe = null;
+    try {
+      probe = JSON.parse(cp.execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_name,width,height,codec_type', '-of', 'json', path.join(www, 'vault-door-open.mp4')]).toString());
+    } catch (e) { probe = null; }
+    if (probe) {
+      const v = probe.streams.find(s => s.codec_type === 'video');
+      const a = probe.streams.find(s => s.codec_type === 'audio');
+      assert(v && v.codec_name === 'h264' && v.width === 720 && v.height === 1280, 'ffprobe: H.264 720x1280 video');
+      assert(a && a.codec_name === 'aac', 'ffprobe: AAC audio track kept');
+      assert(parseFloat(probe.format.duration) > 4.8 && parseFloat(probe.format.duration) < 5.2, 'ffprobe: ~5s duration');
+    }
+
+    // CSS / DOM: 닫힌 문 배경 + 어두운 스크림 + 패턴 가독성 + 오버레이
+    assert(/\.lock-screen\s*\{[^}]*url\("vault-door-closed\.png"\)/.test(html), 'lock/setup/reveal screens use vault-door-closed.png background');
+    const lockCss = (html.match(/\.lock-screen\s*\{([^}]*)\}/) || ['', ''])[1];
+    assert(/linear-gradient\(180deg, rgba\(5, 8, 13, \.[\d]+\)/.test(lockCss), 'dark translucent scrim over closed door');
+    const canvasCss = (html.match(/\.pattern-canvas\s*\{([^}]*)\}/) || ['', ''])[1];
+    assert(/rgba\(8, 12, 20, \.7\d\)/.test(canvasCss) && /backdrop-filter: blur\(/.test(canvasCss), 'pattern pad has dark translucent glass + blur for legibility');
+    assert(html.includes('.busy-ring') && html.includes('@keyframes busySpin') && html.includes('id="busyOverlay"') && html.includes('id="busyRing"'), 'gold spinner UI present');
+    assert(/\.busy-ring\s*\{[^}]*border-top-color: #e5c07b/.test(html), 'spinner ring is gold');
+    assert(html.includes('id="doorOverlay"') && html.includes('id="doorVideo"') && html.includes('id="doorFallbackImg"') && html.includes('id="doorSkipBtn"'), 'door overlay elements present');
+    assert(/<video id="doorVideo"[^>]*src="vault-door-open\.mp4"[^>]*playsinline[^>]*preload="auto"/.test(html), 'doorVideo has src, playsinline, preload=auto');
+    assert(html.includes('>건너뛰기</button>'), 'skip button label 건너뛰기');
+    assert(html.includes('src="vault-door-open-anim.webp"'), 'WebP fallback image element');
+    assert(html.includes('canPlayType') && html.includes('doorCanUseVideo'), 'video capability detection with WebP fallback');
+  });
+
+  /* ---------- 14. PBKDF2 310,000 유지 · Promise.all 병렬 · 스피너/yield ---------- */
+  await test('14. v1.0.3 금고 생성 최적화: KDF 310,000회 유지, 패턴∥복구 헤더 Promise.all 병렬, 골드 스피너+경과 시간, rAF→setTimeout(30ms) 양보', async () => {
+    const html = fs.readFileSync(HTML_PATH, 'utf8');
+    assert(html.includes('KDF_ITERATIONS = 310000'), 'KDF_ITERATIONS still 310000');
+    const cvf = (html.match(/function createVaultFromPattern[\s\S]*?\n  \}/) || [''])[0];
+    assert(/return Promise\.all\(\[[\s\S]*type: 'pattern'[\s\S]*type: 'recovery'[\s\S]*\]\)/.test(cvf), 'createVaultFromPattern builds pattern+recovery headers via Promise.all([...])');
+    assert(!/buildHeader\(\{ type: 'pattern'[\s\S]{0,240}\}\)\.then\([\s\S]{0,240}buildHeader\(/.test(cvf), 'no sequential buildHeader().then(buildHeader) chain');
+    const yfp = (html.match(/function yieldForPaint\(\)[\s\S]*?\n  \}/) || [''])[0];
+    const iRaf = yfp.indexOf('requestAnimationFrame(function () {');
+    const iSt30 = yfp.indexOf('setTimeout(function () { clearTimeout(guard); finish(); }, 30)');
+    assert(iRaf >= 0 && iSt30 > iRaf, 'yieldForPaint: requestAnimationFrame -> setTimeout(..., 30)');
+    const rbt = (html.match(/function runBusyTask\(label, task\)[\s\S]*?\n  \}/) || [''])[0];
+    assert(rbt.indexOf('showBusy(label)') >= 0 && rbt.indexOf('yieldForPaint()') > rbt.indexOf('showBusy(label)') && rbt.indexOf('task()') > rbt.indexOf('yieldForPaint()'), 'runBusyTask order: showBusy -> yieldForPaint -> task');
+    assert((rbt.match(/hideBusy\(\)/g) || []).length >= 2, 'runBusyTask hides spinner on both success and error paths');
+    assert(html.includes("runBusyTask('암호화 키 생성 중…', function () { return createVaultFromPattern(patternStr, code); })"), 'setup wraps createVaultFromPattern with spinner+yield');
+    assert(html.includes("runBusyTask('잠금 해제 키 확인 중…', function () { return tryUnlockSecret(patternStr, 'pattern'); })"), 'pattern unlock wraps tryUnlockSecret with spinner+yield');
+    assert(html.includes("runBusyTask('복구 코드 확인 중…', function () { return tryUnlockSecret(code, 'recovery'); })"), 'recovery unlock wraps tryUnlockSecret with spinner+yield');
+    assert(html.includes("runBusyTask('새 패턴 키 생성 중…', function () { return registerPattern(str); })"), 'pattern change wraps registerPattern with spinner+yield');
+    assert(html.includes("runBusyTask('복구 코드 키 생성 중…', function () { return reissueRecoveryCode(); })"), 'recovery reissue wraps reissueRecoveryCode with spinner+yield');
+
+    // 런타임: deriveKey 동시성 계측 + 인위 지연으로 스피너/경과 시간 관찰
+    const app = bootApp();
+    const subtleObj = app.window.crypto.subtle;
+    const origDerive = subtleObj.deriveKey.bind(subtleObj);
+    let delayMs = 420, inFlight = 0, maxInFlight = 0, deriveCalls = 0;
+    subtleObj.deriveKey = function (alg, base, derived, extractable, usage) {
+      if (alg && alg.name === 'PBKDF2') {
+        deriveCalls++; inFlight++; maxInFlight = Math.max(maxInFlight, inFlight);
+        return new Promise((resolve, reject) => {
+          setTimeout(() => {
+            Promise.resolve(origDerive(alg, base, derived, extractable, usage)).then(
+              v => { inFlight--; resolve(v); },
+              e => { inFlight--; reject(e); });
+          }, delayMs);
+        });
+      }
+      return origDerive(alg, base, derived, extractable, usage);
+    };
+    try {
+      await waitFor(() => app.isVisible('setupScreen'), 4000, 'setup screen');
+      assert(!app.isVisible('busyOverlay'), 'spinner hidden on setup start');
+      const rafOrig = app.window.requestAnimationFrame.bind(app.window);
+      let rafCalls = 0;
+      app.window.requestAnimationFrame = function (cb) { rafCalls++; return rafOrig(cb); };
+      const stOrig = app.window.setTimeout.bind(app.window);
+      const timeoutLog = [];
+      app.window.setTimeout = function (cb, ms) {
+        timeoutLog.push(ms);
+        const args = Array.prototype.slice.call(arguments, 2);
+        return stOrig.apply(null, [cb, ms].concat(args));
+      };
+      app.drawPattern(PAT, { canvas: app.byId('setupPad') });
+      await waitFor(() => app.byId('setupTitle').textContent.includes('한 번 더'), 3000, 'setup confirm');
+      app.drawPattern(PAT, { canvas: app.byId('setupPad') });
+      // drawPattern 직후(동기) 스피너가 이미 DOM에 표시되어 있어야 한다
+      assert(app.isVisible('busyOverlay'), 'spinner visible immediately after 2nd pattern');
+      assert(app.byId('busyText').textContent.startsWith('암호화 키 생성 중… 0.0s'), 'spinner initial text = label + 0.0s (got ' + app.byId('busyText').textContent + ')');
+      assert(app.byId('busyRing').className.includes('busy-ring'), 'gold ring element present');
+      assert(app.byId('busySub').textContent.includes('310,000'), 'spinner subtext shows PBKDF2 310,000');
+      assert(rafCalls >= 1, 'requestAnimationFrame called to yield for paint before WebCrypto');
+      await sleep(300);
+      assert(app.isVisible('busyOverlay'), 'spinner stays visible while PBKDF2 delayed');
+      const elapsedText = app.byId('busyText').textContent;
+      assert(/^암호화 키 생성 중… (?!0\.0s)\d+\.\ds$/.test(elapsedText), 'elapsed counter advances during PBKDF2 (got ' + elapsedText + ')');
+      await waitFor(() => app.isVisible('revealScreen'), 25000, 'reveal screen after parallel setup');
+      const RECOVERY = app.byId('recoveryRevealCode').textContent.trim();
+      assert(!app.isVisible('busyOverlay'), 'spinner hidden after setup completes');
+      assert(timeoutLog.includes(30), 'setTimeout(..., 30) paint yield used');
+      assertEq(deriveCalls, 2, 'exactly 2 PBKDF2 derivations for setup (pattern + recovery)');
+      assertEq(maxInFlight, 2, 'pattern & recovery PBKDF2 ran concurrently (max in-flight deriveKey = 2, Promise.all)');
+
+      app.byId('recoveryAck').checked = true;
+      app.byId('recoveryAck').dispatchEvent(new app.window.Event('change', { bubbles: true }));
+      app.clickEl(app.byId('recoveryStartBtn'));
+      await waitFor(() => app.isVisible('vaultScreen'), 4000, 'vault after start');
+      app.clickEl(app.byId('doorSkipBtn'));
+      await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
+
+      // 잠금 해제 스피너 + yield
+      delayMs = 260;
+      app.clickEl(app.byId('lockBtn'));
+      await waitFor(() => app.isVisible('lockScreen'), 3000, 'lock screen');
+      rafCalls = 0;
+      app.drawPattern(PAT, { canvas: app.byId('patternPad') });
+      assert(app.isVisible('busyOverlay'), 'spinner visible immediately on pattern unlock');
+      assert(app.byId('busyText').textContent.startsWith('잠금 해제 키 확인 중… 0.0s'), 'unlock spinner label (got ' + app.byId('busyText').textContent + ')');
+      await waitFor(() => app.isVisible('vaultScreen'), 15000, 'vault after pattern unlock');
+      assert(!app.isVisible('busyOverlay'), 'spinner hidden after pattern unlock');
+      assert(rafCalls >= 1, 'requestAnimationFrame used on unlock');
+
+      // 잘못된 패턴: 스피너 표시 후 해제 + 실패 처리
+      app.clickEl(app.byId('doorSkipBtn'));
+      await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
+      app.clickEl(app.byId('lockBtn'));
+      await waitFor(() => app.isVisible('lockScreen'), 3000, 'lock screen 2');
+      app.drawPattern(WRONG, { canvas: app.byId('patternPad') });
+      assert(app.isVisible('busyOverlay'), 'spinner visible immediately on wrong pattern attempt');
+      await waitFor(() => guardOf(app).pfails === 1, 12000, 'wrong pattern processed');
+      assert(!app.isVisible('busyOverlay'), 'spinner hidden after wrong pattern');
+      assert(app.byId('lockStatus').textContent.includes('일치하지 않습니다'), 'wrong pattern message shown');
+
+      // 복구 코드 모달 스피너
+      app.clickEl(app.byId('forgotBtn'));
+      await waitFor(() => app.byId('recoveryInput'), 3000, 'recovery modal');
+      app.setValue(app.byId('recoveryInput'), RECOVERY);
+      app.clickEl(app.byId('recoverySubmitBtn'));
+      assert(app.isVisible('busyOverlay'), 'spinner visible immediately on recovery code submit');
+      assert(app.byId('busyText').textContent.startsWith('복구 코드 확인 중… 0.0s'), 'recovery spinner label');
+      await waitFor(() => app.isVisible('vaultScreen'), 15000, 'vault via recovery code');
+      assert(!app.isVisible('busyOverlay'), 'spinner hidden after recovery unlock');
+      app.clickEl(app.byId('doorSkipBtn'));
+      await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 3');
+
+      // 패턴 변경 스피너
+      app.switchTab('security');
+      await waitFor(() => app.byId('patternChangeBtn'), 4000, 'security tab');
+      app.clickEl(app.byId('patternChangeBtn'));
+      await waitFor(() => app.byId('patternSetupPad'), 3000, 'pattern change pad');
+      app.drawPattern(PAT2, { canvas: app.byId('patternSetupPad') });
+      await waitFor(() => app.byId('patternSetupMsg').textContent.includes('한 번 더'), 3000, 'pattern change confirm');
+      app.drawPattern(PAT2, { canvas: app.byId('patternSetupPad') });
+      assert(app.isVisible('busyOverlay'), 'spinner visible immediately on pattern change');
+      assert(app.byId('busyText').textContent.startsWith('새 패턴 키 생성 중… 0.0s'), 'pattern change spinner label');
+      await waitFor(() => app.byId('patternChangeBtn'), 15000, 'pattern changed');
+      assert(!app.isVisible('busyOverlay'), 'spinner hidden after pattern change');
+
+      // 복구 코드 재발급 스피너
+      await waitFor(() => app.byId('recoveryReissueBtn'), 3000, 'reissue btn');
+      app.clickEl(app.byId('recoveryReissueBtn'));
+      await waitFor(() => app.byId('confirmOkBtn'), 3000, 'reissue confirm');
+      app.clickEl(app.byId('confirmOkBtn'));
+      assert(app.isVisible('busyOverlay'), 'spinner visible immediately on recovery reissue');
+      assert(app.byId('busyText').textContent.startsWith('복구 코드 키 생성 중… 0.0s'), 'reissue spinner label');
+      await waitFor(() => app.byId('recoveryReissueCode'), 20000, 'reissue modal');
+      assert(!app.isVisible('busyOverlay'), 'spinner hidden after reissue');
+      assertEq(app.errors.length, 0, 'no runtime errors in spinner/parallel test');
+    } finally {
+      try { delete subtleObj.deriveKey; } catch (e) {}
+      app.cleanup();
+    }
+  });
+
+  /* ---------- 14b. 병렬 생성 예외 시 안전 해제 ---------- */
+  await test('14b. createVaultFromPattern 병렬 실행 예외 시 스피너·setupBusy·패드 잠금 안전 해제 후 재시도 성공', async () => {
+    const app = bootApp();
+    const subtleObj = app.window.crypto.subtle;
+    const origDerive = subtleObj.deriveKey.bind(subtleObj);
+    let failNext = 0;
+    subtleObj.deriveKey = function (alg, base, derived, extractable, usage) {
+      if (alg && alg.name === 'PBKDF2' && failNext > 0) {
+        failNext--;
+        return Promise.reject(new Error('simulated pbkdf2 failure'));
+      }
+      return origDerive(alg, base, derived, extractable, usage);
+    };
+    try {
+      await waitFor(() => app.isVisible('setupScreen'), 4000, 'setup screen');
+      app.drawPattern(PAT, { canvas: app.byId('setupPad') });
+      await waitFor(() => app.byId('setupTitle').textContent.includes('한 번 더'), 3000, 'setup confirm');
+      failNext = 2; // 패턴·복구 코드 병렬 PBKDF2 모두 실패
+      app.drawPattern(PAT, { canvas: app.byId('setupPad') });
+      await waitFor(() => app.byId('setupMsg').textContent.includes('금고 생성 중 오류'), 12000, 'setup error message');
+      assert(!app.isVisible('busyOverlay'), 'spinner hidden after failure (finally-like release)');
+      assert(!app.byId('setupPad').classList.contains('disabled'), 'setup pad re-enabled after failure');
+      assert(app.isVisible('setupScreen') && !app.isVisible('revealScreen'), 'stays on setup screen after failure');
+      assertEq(app.byId('setupTitle').textContent, '잠금 해제 패턴을 그려 주세요', 'setup title reset after failure');
+      assertEq(app.window.localStorage.getItem('av_hdrs'), null, 'no headers saved on failed creation');
+      failNext = 0;
+      const code = await app.setupVault(PAT);
+      assert(/^[A-Z2-9]{4}-/.test(code), 'retry after failure succeeds');
+      assert(!app.isVisible('busyOverlay'), 'spinner hidden after successful retry');
+      assertEq(app.errors.length, 0, 'no runtime errors in failure-safety test');
+    } finally {
+      try { delete subtleObj.deriveKey; } catch (e) {}
+      app.cleanup();
+    }
+  });
+
+  /* ---------- 15a. 금고 문 열림 영상 ---------- */
+  await test('15a. v1.0.3 금고 문 열림 영상: 설정 진입·패턴·복구 코드 해제 시 재생, ended/skip, 소리 막힘 muted 재시도, WebP 폴백 자동 전환', async () => {
+    const app = bootApp();
+    try {
+      const html = fs.readFileSync(HTML_PATH, 'utf8');
+      assert(html.includes('var DOOR_MAX_MS = 5800'), 'DOOR_MAX_MS safe timer constant 5800ms');
+      assert(!app.isVisible('doorOverlay'), 'door overlay hidden initially');
+      const RECOVERY = await app.setupVault(PAT, { stopAtReveal: true });
+      assert(app.isVisible('revealScreen') && !app.isVisible('doorOverlay'), 'door NOT played before [금고 시작하기] (recovery code shown first)');
+      app.byId('recoveryAck').checked = true;
+      app.byId('recoveryAck').dispatchEvent(new app.window.Event('change', { bubbles: true }));
+      app.clickEl(app.byId('recoveryStartBtn'));
+      assert(app.isVisible('vaultScreen'), 'vault screen shown behind door overlay');
+      assert(app.isVisible('doorOverlay'), 'door overlay starts on [금고 시작하기]');
+      // jsdom: canPlayType() === '' → WebP 애니메이션 폴백 자동 선택
+      assert(app.isVisible('doorFallbackImg') && !app.isVisible('doorVideo'), 'WebP animation fallback used where <video> cannot play mp4');
+      assertEq(app.byId('doorFallbackImg').getAttribute('src'), 'vault-door-open-anim.webp', 'fallback img src = vault-door-open-anim.webp');
+      assertEq(app.byId('doorSkipBtn').textContent, '건너뛰기', 'skip button label');
+      app.clickEl(app.byId('doorSkipBtn'));
+      await waitFor(() => !app.isVisible('doorOverlay'), 2000, 'door hidden after skip');
+      assert(app.isVisible('vaultScreen'), 'vault fully visible after skip');
+
+      // --- mp4 경로 시뮬레이션: canPlayType + play() 스텁 ---
+      const video = app.byId('doorVideo');
+      let plays = [];
+      video.canPlayType = function (t) { return 'maybe'; };
+      video.play = function () { plays.push(this.muted); return Promise.resolve(); };
+      video.pause = function () {};
+      await app.lock();
+      app.drawPattern(PAT, { canvas: app.byId('patternPad') });
+      await waitFor(() => app.isVisible('doorOverlay'), 15000, 'door overlay after pattern unlock');
+      assert(app.isVisible('doorVideo') && !app.isVisible('doorFallbackImg'), 'mp4 path: video shown, WebP fallback hidden');
+      assertEq(plays.length, 1, 'video.play() called once');
+      assertEq(plays[0], false, 'first play attempt unmuted (sound on)');
+      assertEq(video.currentTime, 0, 'currentTime reset to 0 before play');
+      video.dispatchEvent(new app.window.Event('ended'));
+      assert(app.byId('doorOverlay').className.includes('fade-out'), 'fade transition starts on ended');
+      await waitFor(() => !app.isVisible('doorOverlay'), 2500, 'door hidden after ended');
+      assert(app.isVisible('vaultScreen'), 'vault main visible after ended');
+
+      // --- 소리 재생 막힘 → muted 재시도 ---
+      plays = [];
+      let attempt = 0;
+      video.play = function () {
+        attempt++;
+        plays.push(this.muted);
+        if (attempt === 1) { const e = new Error('NotAllowedError'); e.name = 'NotAllowedError'; return Promise.reject(e); }
+        return Promise.resolve();
+      };
+      await app.lock();
+      app.drawPattern(PAT, { canvas: app.byId('patternPad') });
+      await waitFor(() => app.isVisible('doorOverlay'), 15000, 'door overlay 2');
+      await waitFor(() => plays.length === 2, 2000, 'play retry after rejection');
+      assertEq(plays[0], false, 'first attempt with sound');
+      assertEq(plays[1], true, 'retry muted when sound playback is blocked');
+      assertEq(video.muted, true, 'video muted after retry');
+      app.clickEl(app.byId('doorSkipBtn'));
+      await waitFor(() => !app.isVisible('doorOverlay'), 2500, 'door hidden after skip 2');
+
+      // --- play() 재시도도 실패 → WebP 폴백 자동 전환 ---
+      video.play = function () { return Promise.reject(new Error('NotSupportedError')); };
+      video.muted = false;
+      await app.lock();
+      app.drawPattern(PAT, { canvas: app.byId('patternPad') });
+      await waitFor(() => app.isVisible('doorOverlay'), 15000, 'door overlay 3');
+      await waitFor(() => app.isVisible('doorFallbackImg') && !app.isVisible('doorVideo'), 3000, 'fallback after play() rejects twice');
+      app.clickEl(app.byId('doorSkipBtn'));
+      await waitFor(() => !app.isVisible('doorOverlay'), 2500, 'door hidden after skip 3');
+
+      // --- 복구 코드 해제 → 문 열림 영상, 잠그면 즉시 정리 ---
+      await app.lock();
+      app.clickEl(app.byId('forgotBtn'));
+      await waitFor(() => app.byId('recoveryInput'), 3000, 'recovery modal');
+      app.setValue(app.byId('recoveryInput'), RECOVERY);
+      app.clickEl(app.byId('recoverySubmitBtn'));
+      await waitFor(() => app.isVisible('vaultScreen'), 15000, 'vault reopened via recovery code');
+      assert(app.isVisible('doorOverlay'), 'door overlay on recovery code unlock');
+      app.clickEl(app.byId('lockBtn'));
+      await waitFor(() => app.isVisible('lockScreen'), 3000, 'lock screen after manual lock during door');
+      assert(!app.isVisible('doorOverlay'), 'door overlay cancelled on lock');
+      assertEq(app.errors.length, 0, 'no runtime errors in door video test');
+    } finally { app.cleanup(); }
+  });
+
+  /* ---------- 15b. 금고 문 안전 타이머 5.8초 ---------- */
+  await test('15b. v1.0.3 금고 문 안전 타이머: ended/건너뛰기 없이 5.8초 후 자동으로 금고 메인 전환 (WebP 5초 애니메이션 폴백)', async () => {
+    const app = bootApp();
+    try {
+      await app.setupVault(PAT, { stopAtReveal: true });
+      app.byId('recoveryAck').checked = true;
+      app.byId('recoveryAck').dispatchEvent(new app.window.Event('change', { bubbles: true }));
+      const t0 = Date.now();
+      app.clickEl(app.byId('recoveryStartBtn'));
+      assert(app.isVisible('doorOverlay'), 'door overlay visible right after start');
+      await sleep(3000);
+      assert(app.isVisible('doorOverlay'), 'door overlay still visible at 3s');
+      await waitFor(() => !app.isVisible('doorOverlay'), 6000, 'door auto-finished by 5.8s safety timer');
+      const elapsed = Date.now() - t0;
+      assert(elapsed >= 5600 && elapsed <= 7500, 'door auto-closed by ~5.8s safety timer + 0.42s fade (got ' + elapsed + 'ms)');
+      assert(app.isVisible('vaultScreen'), 'vault main visible after safety timer');
+      assertEq(app.errors.length, 0, 'no runtime errors in door safety timer test');
+    } finally { app.cleanup(); }
+  });
+
+  /* ---------- 16. v1.0.2 레거시 헤더 호환 ---------- */
+  await test('16. v1.0.2 금고(헤더·암호문·settings) 그대로 LockOn v1.0.3으로 부팅 → 같은 패턴·복구 코드로 열기·메모 복호화', async () => {
+    const legacyHtml = cp.execSync('git -C ' + PROJECT + ' show d3b5bde:www/index.html').toString();
+    assert(legacyHtml.includes('<meta name="app-version" content="1.0.2">'), 'legacy fixture is the real v1.0.2 HTML');
+    const TITLE = 'v1.0.2 레거시 금고 메모';
+    const BODY = 'LEGACY_V102_SECRET_c0b8';
+    let oldDump, RECOVERY;
+    {
+      const oldApp = bootApp({ html: legacyHtml });
+      try {
+        RECOVERY = await oldApp.setupVault(PAT);
+        await oldApp.addNote(TITLE, BODY);
+        oldDump = await oldApp.dumpStorage();
+        assertEq(JSON.parse(oldDump.local.av_hdrs).list.length, 2, 'v1.0.2 vault headers = pattern + recovery');
+      } finally { oldApp.cleanup(); }
+    }
+    const app = bootApp({ seedLocal: oldDump.local });
+    try {
+      await app.seedIdb(oldDump.idb);
+      await waitFor(() => app.isVisible('lockScreen'), 4000, 'v1.0.3 boots to lock screen for v1.0.2 vault');
+      assertEq(headersOf(app).length, 2, 'v1.0.2 headers loaded untouched');
+      app.drawPattern(PAT, { canvas: app.byId('patternPad') });
+      await waitFor(() => app.isVisible('vaultScreen'), 25000, 'v1.0.2 pattern opens v1.0.3 vault');
+      assert(app.isVisible('doorOverlay'), 'door video plays after unlocking legacy vault');
+      app.clickEl(app.byId('doorSkipBtn'));
+      await waitFor(() => !app.isVisible('doorOverlay'), 2500, 'door skipped');
+      assert(app.byId('vaultMain').textContent.includes(TITLE), 'v1.0.2 note decrypted in LockOn v1.0.3');
+      assertEq(app.byId('vaultStatusLabel').textContent, '암호화 활성', 'vault status label');
+      await app.lock();
+      app.clickEl(app.byId('forgotBtn'));
+      await waitFor(() => app.byId('recoveryInput'), 3000, 'recovery modal');
+      app.setValue(app.byId('recoveryInput'), RECOVERY);
+      app.clickEl(app.byId('recoverySubmitBtn'));
+      await waitFor(() => app.isVisible('vaultScreen'), 15000, 'v1.0.2 recovery code opens v1.0.3 vault');
+      assertEq(app.errors.length, 0, 'no runtime errors with v1.0.2 storage');
+    } finally { app.cleanup(); }
+  });
+
   /* ---------- 결과 저장 ---------- */
   const summary = '\n========================================\nTOTAL: ' + pass + ' passed, ' + fail + ' failed\n' + resultsLog.join('\n') + '\n';
   console.log(summary);
   if (fail > 0) {
     console.log('FAILURES:\n' + failures.map(f => ' - ' + f).join('\n'));
   }
-  fs.writeFileSync(RESULTS_PATH, 'AEGIS VAULT v1.0.2 test results @ ' + new Date().toISOString() + '\n' + summary + (fail ? '\nFAILURES:\n' + failures.map(f => ' - ' + f).join('\n') + '\n' : ''));
+  fs.writeFileSync(RESULTS_PATH, 'LockOn (락온) v1.0.3 test results @ ' + new Date().toISOString() + '\n' + summary + (fail ? '\nFAILURES:\n' + failures.map(f => ' - ' + f).join('\n') + '\n' : ''));
   process.exit(fail === 0 ? 0 : 1);
 }
 

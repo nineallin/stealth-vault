@@ -1,6 +1,6 @@
 {
   "appId": "com.aegisvault.app",
-  "appName": "계산기",
+  "appName": "락온",
   "webDir": "www",
   "server": {
     "androidScheme": "https"

@@ -1,15 +1,21 @@
-# AEGIS VAULT (가칭) — 제로-지식 프라이빗 숨김 금고
+# LockOn (락온) — 제로-지식 프라이빗 숨김 금고
 
-- `www/index.html` — 완전 오프라인 단일 HTML 앱 (외부 CDN·외부 요청 0건), **v1.0.2**
-  - **첫 화면 = 휴대폰 잠금화면 스타일 3×3 패턴** (계산기 위장 화면·미끼 금고 없음)
+- `www/index.html` — 완전 오프라인 단일 HTML 앱 (외부 CDN·외부 요청 0건), **v1.0.3**
+  - **브랜드**: `LockOn` / `락온` (금고 휠 + ON 심볼 로고 `www/lockon-logo.png`, 프로젝트 루트 원본 `downloads/vault-logo-1-vaulton.png`). 패키지 ID `com.aegisvault.app`, 내부 매직 `AEGIS_VAULT_V1`, 저장소 키 `av_*`, 기존 키스토어(`b071b6ef…c0b8a285`)는 v1.0.2와 그대로 호환
+  - **첫 화면 = 금고 문 배경 + 휴대폰 잠금화면 스타일 3×3 패턴**: 닫힌 금고 문(`www/vault-door-closed.png`) 위에 어두운 반투명 스크림, 패턴 패드는 반투명 블러 유리로 또렷하게 표시. 상단에 LockOn 심볼 + 워드마크
     - 최초 실행: 「잠금 해제 패턴을 그려 주세요」(최소 4점) → 「확인을 위해 한 번 더 그려 주세요」 일치 확인 → 금고 생성 → 복구 코드 1회 표시(복사·저장 확인) → `[금고 시작하기]`
     - 이후 실행: 시계·잠금 아이콘·안내 문구가 있는 패턴 해제 화면, 「패턴을 잊으셨나요?」 복구 코드 버튼
     - 패턴 5회 연속 실패 → 5분 일시 잠금(패드 비활성) + 공유 쿨다운(30/120/600초), 복구 코드로 폴백
-    - v1.0.0~1.0.1 레거시 금고: 패턴이 있으면 패턴 화면, PIN만 있으면 「이전 버전 금고」 PIN 패드로 1회 연 뒤 보안 탭에서 패턴 등록(PIN 헤더는 정리). 레거시 위장(kindId=`decoy`) 헤더·레코드는 영구 무시
-  - **제로-지식 암호화**: 랜덤 256-bit DEK를 패턴 KEK·복구 코드 KEK가 각각 래핑(별도 랜덤 16바이트 salt + PBKDF2-HMAC-SHA256 310,000회 + AES-256-GCM, 헤더·아이템마다 12바이트 랜덤 IV). 패턴 원문·해시, 복구 코드, 평문은 어떤 저장소에도 기록하지 않음
+    - v1.0.0~1.0.2 레거시 금고: 패턴이 있으면 패턴 화면, PIN만 있으면 「이전 버전 금고」 PIN 패드로 1회 연 뒤 보안 탭에서 패턴 등록(PIN 헤더는 정리). 레거시 위장(kindId=`decoy`) 헤더·레코드는 영구 무시
+  - **금고 문 열림 영상 (v1.0.3)**: 패턴·복구 코드·레거시 PIN 해제 성공, 최초 설정의 `[금고 시작하기]` 시 `www/vault-door-open.mp4`(5초, 720×1280, H.264+AAC, faststart, ~1.6MB)를 풀스크린 재생(`playsinline`, `preload="auto"`, `currentTime=0`, `play()` → 소리 막힘 시 `muted=true` 재시도, `ended` 또는 5.8초 안전 타이머 → 페이드 전환). 우측 하단 `건너뛰기` 버튼. `<video>`가 불가능한 미니앱 등에서는 5초 애니메이션 WebP `www/vault-door-open-anim.webp` (~810KB) 자동 폴백
+  - **금고 생성 최적화**: `PBKDF2-HMAC-SHA256 310,000회` 유지, 패턴 헤더와 복구 코드 헤더를 `Promise.all([...])`로 병렬 생성. PBKDF2가 도는 모든 구간(설정·패턴 해제·레거시 PIN·복구 코드·패턴 변경·복구 코드 재발급)에 골드 회전 링 + 경과 시간(`0.0s`) 스피너를 표시하고, `requestAnimationFrame` → `setTimeout(…, 30)`으로 한 프레임 이상 양보한 뒤 WebCrypto를 시작. 예외 시에도 `finally` 성격으로 스피너·`setupBusy`·패드 잠금 안전 해제
+  - **제로-지식 암호화**: 랜덤 256-bit DEK를 패턴 KEK·복구 코드 KEK가 각각 래핑(별도 랜덤 16바이트 salt + PBKDF2 310,000회 + AES-256-GCM, 헤더·아이템마다 12바이트 랜덤 IV). 패턴 원문·해시, 복구 코드, 평문은 어떤 저장소에도 기록하지 않음
   - 보안 탭: 패턴 변경(2회 그리기), 패턴 선 숨기기 토글, 복구 코드 재발급(기존 코드 즉시 무효화·1회 표시·복사), 자동 잠금(30초/1분/3분), 연속 10회 실패 자동 소거 옵션, 침입 로그, 암호화 백업(`.aegisvault`), 금고 초기화
-  - `FLAG_SECURE`(화면 캡처·최근 앱 썸네일 차단), `INTERNET` 권한 0개, `allowBackup=false`
-- `capacitor.config.json` — appId `com.aegisvault.app`, appName `계산기` (기존 설치 덮어쓰기 호환을 위해 표시 이름은 유지)
-- `android/app/src/main/java/com/aegisvault/app/MainActivity.java` — `FLAG_SECURE` 적용
+  - `FLAG_SECURE`(화면 캡처·최근 앱 썸네일 차단), `hardwareAccelerated="true"`, WebView `setMediaPlaybackRequiresUserGesture(false)`, `INTERNET` 권한 0개, `allowBackup=false`
+- `capacitor.config.json` — appId `com.aegisvault.app` (유지), appName `락온`
+- `android/app/src/main/java/com/aegisvault/app/MainActivity.java` — `FLAG_SECURE` + 금고 문 영상용 미디어 재생 설정
+- 런처 아이콘·스플래시: `vault-logo-1-vaulton.png` 기반 LockOn 휠 로고로 전 해상도 교체
 - APK 빌드: `HOME=/workspace/.toolchain/home` + `.toolchain` JDK/Android SDK/Gradle 캐시 사용 (debug 키스토어 지문 `b071b6ef…c0b8a285`)
-- 릴리스 APK: `apk/stealth-vault-v1.0.2.apk` (`versionCode 3`, `versionName "1.0.2"`)
+- 릴리스 APK: `apk/lockon-v1.0.3.apk` (`versionCode 4`, `versionName "1.0.3"`), 다운로드 사본 `downloads/락온-LockOn-테스트-v1.0.3.apk`
+- 테스트: `tests/run-tests.js` — 20개 그룹 / 653개 단언 0 fail (`tests/test-results.txt`)
+- 미니앱: `f1838849-4b55-4596-9063-4fc10b5432c0` (제목 `락온`, WebP 애니메이션 폴백 포함 · .mp4 제외)

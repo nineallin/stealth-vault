@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0F1115">
-<meta name="app-version" content="1.0.2">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src 'none'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
-<title>계산기</title>
+<meta name="app-version" content="1.0.3">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'none'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>락온</title>
 <style>
 :root {
   color-scheme: dark;
@@ -19,9 +19,11 @@
   --text: #eef2f8;
   --muted: #93a0b8;
   --dim: #6f7c94;
-  --accent: #34d399;
-  --accent-ink: #05261b;
+  --accent: #e5c07b;
+  --accent-ink: #231708;
   --gold: #e5c07b;
+  --gold-hi: #f3d79b;
+  --gold-dim: #a8946c;
   --danger: #f87171;
   --danger-ink: #fecaca;
   --radius: 16px;
@@ -45,32 +47,45 @@ button { cursor: pointer; }
 
 /* ============ Phone lock screen (pattern setup / unlock) ============ */
 .lock-screen {
-  background: radial-gradient(120% 70% at 50% 0%, #16223a 0%, #0b0e14 55%, #07090d 100%);
+  /* v1.0.3: 닫힌 금고 문 배경 위에 어두운 반투명 스크림을 얹어 패턴 패드가 또렷하게 보이도록 한다. */
+  background:
+    linear-gradient(180deg, rgba(5, 8, 13, .84) 0%, rgba(5, 8, 13, .50) 30%, rgba(5, 8, 13, .58) 66%, rgba(4, 6, 10, .93) 100%),
+    url("vault-door-closed.png") center center / cover no-repeat,
+    #07090d;
   padding-top: var(--safe-top);
   user-select: none; -webkit-user-select: none;
 }
 /* 복구 코드 표시 화면은 코드를 길게 눌러 직접 복사할 수 있어야 한다 */
 #revealScreen { user-select: text; -webkit-user-select: text; }
 .lock-inner { width: 100%; max-width: 480px; margin: 0 auto; flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.phone-top { padding: 36px 20px 4px; text-align: center; }
-.clock {
-  font-size: clamp(48px, 14vw, 70px); font-weight: 250; letter-spacing: 1px; line-height: 1.05;
-  color: #f4f7fc; font-variant-numeric: tabular-nums;
+.phone-top { padding: 16px 20px 2px; text-align: center; }
+.brand-top {
+  display: inline-flex; align-items: center; gap: 9px; margin: 0 auto 10px; padding: 4px 14px 4px 4px;
+  border-radius: 999px; background: rgba(8, 12, 19, .62); border: 1px solid rgba(229, 192, 123, .26);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 10px 28px rgba(0,0,0,.42);
 }
-.date-line { margin-top: 6px; font-size: 13px; color: var(--muted); letter-spacing: .3px; }
+.brand-top-logo { width: 38px; height: 38px; border-radius: 50%; display: block; flex: none; box-shadow: 0 0 0 1px rgba(229,192,123,.38), 0 4px 12px rgba(0,0,0,.5); }
+.brand-top-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; text-align: left; }
+.brand-top-name { font-size: 18px; font-weight: 800; letter-spacing: 2.4px; color: #f8f2e6; text-shadow: 0 2px 10px rgba(0,0,0,.65); }
+.brand-top-sub { margin-top: 3px; font-size: 9px; font-weight: 700; letter-spacing: 1.5px; color: var(--gold); text-shadow: 0 1px 6px rgba(0,0,0,.75); }
+.clock {
+  font-size: clamp(42px, 12vw, 62px); font-weight: 250; letter-spacing: 1px; line-height: 1.05;
+  color: #f4f7fc; font-variant-numeric: tabular-nums; text-shadow: 0 2px 16px rgba(0,0,0,.7);
+}
+.date-line { margin-top: 6px; font-size: 13px; color: #c4cede; letter-spacing: .3px; text-shadow: 0 1px 8px rgba(0,0,0,.75); }
 .lock-body {
   flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 12px; padding: 10px 16px calc(28px + var(--safe-bottom)); overflow-y: auto;
+  gap: 10px; padding: 8px 16px calc(22px + var(--safe-bottom)); overflow-y: auto;
 }
 .lock-icon { color: var(--accent); display: flex; align-items: center; justify-content: center; }
 .lock-icon svg { display: block; }
-.lock-title { font-size: 17px; font-weight: 700; color: #f1f5fb; text-align: center; letter-spacing: -.1px; word-break: keep-all; }
-.lock-status { min-height: 20px; font-size: 13px; color: var(--muted); text-align: center; line-height: 1.5; max-width: 340px; word-break: keep-all; }
-.lock-status.err { color: var(--danger); }
+.lock-title { font-size: 17px; font-weight: 700; color: #f1f5fb; text-align: center; letter-spacing: -.1px; word-break: keep-all; text-shadow: 0 2px 12px rgba(0,0,0,.8); }
+.lock-status { min-height: 20px; font-size: 13px; color: #c8d2e2; text-align: center; line-height: 1.5; max-width: 340px; word-break: keep-all; text-shadow: 0 1px 8px rgba(0,0,0,.85); }
+.lock-status.err { color: #ff9494; }
 .lock-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; min-height: 44px; }
 .pattern-pane { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
 .pattern-wrap { width: min(76vw, 300px); max-width: 300px; aspect-ratio: 1 / 1; }
-.pattern-canvas { width: 100%; height: 100%; display: block; touch-action: none; border-radius: 26px; background: rgba(19, 26, 39, .55); border: 1px solid var(--line-soft); }
+.pattern-canvas { width: 100%; height: 100%; display: block; touch-action: none; border-radius: 26px; background: rgba(8, 12, 20, .74); border: 1px solid rgba(229, 192, 123, .30); box-shadow: 0 18px 46px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .pattern-canvas.disabled { opacity: .4; }
 .pattern-setup { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
 .pattern-setup .pattern-canvas { width: min(66vw, 240px); height: auto; aspect-ratio: 1 / 1; max-width: 240px; }
@@ -82,7 +97,7 @@ button { cursor: pointer; }
 .pin-key { height: 62px; border-radius: 18px; border: 1px solid var(--line-soft); background: var(--panel); color: #f4f7fc; font-size: 24px; font-weight: 500; transition: transform .08s ease, filter .12s ease; touch-action: manipulation; }
 .pin-key:active { transform: scale(.96); filter: brightness(1.25); }
 .pin-key.fn { font-size: 16px; font-weight: 700; color: var(--muted); }
-.pin-key.ok { background: linear-gradient(135deg, #4ade80 0%, #10b981 100%); color: var(--accent-ink); font-size: 16px; font-weight: 800; border: none; }
+.pin-key.ok { background: linear-gradient(135deg, #f3d79b 0%, #d9aa55 100%); color: var(--accent-ink); font-size: 16px; font-weight: 800; border: none; }
 
 /* ============ Recovery code reveal ============ */
 .reveal-card {
@@ -108,13 +123,10 @@ button { cursor: pointer; }
 }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand-mark {
-  width: 38px; height: 38px; border-radius: 11px; flex: none;
-  background: linear-gradient(135deg, #34d399 0%, #15803d 55%, #0f3d2a 100%);
-  color: #ecfdf5; font-weight: 800; font-size: 18px; letter-spacing: 1px;
-  display: flex; align-items: center; justify-content: center;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 6px 18px rgba(0,0,0,.35);
+  width: 42px; height: 42px; border-radius: 50%; flex: none; display: block; object-fit: cover;
+  box-shadow: 0 0 0 1px rgba(229, 192, 123, .38), 0 6px 18px rgba(0,0,0,.42);
 }
-.brand-name { font-size: 15px; font-weight: 800; letter-spacing: 2.5px; color: #f3f6fb; }
+.brand-name { font-size: 16px; font-weight: 800; letter-spacing: 2.5px; color: #f8f2e6; }
 .brand-sub { font-size: 11px; color: var(--muted); margin-top: 2px; letter-spacing: .2px; }
 .btn-lock {
   height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line);
@@ -165,9 +177,9 @@ button { cursor: pointer; }
 .fab-holder { position: absolute; right: 18px; bottom: calc(20px + var(--safe-bottom)); z-index: 5; }
 .fab {
   height: 54px; padding: 0 22px; border-radius: 999px; border: none;
-  background: linear-gradient(135deg, #4ade80 0%, #10b981 100%); color: var(--accent-ink);
+  background: linear-gradient(135deg, #f3d79b 0%, #d9aa55 100%); color: var(--accent-ink);
   font-size: 15px; font-weight: 800; letter-spacing: .2px;
-  box-shadow: 0 12px 30px rgba(0,0,0,.5), 0 0 0 1px rgba(52,211,153,.35);
+  box-shadow: 0 12px 30px rgba(0,0,0,.5), 0 0 0 1px rgba(229,192,123,.35);
   display: flex; align-items: center; gap: 6px;
 }
 .fab:active { transform: scale(.97); }
@@ -197,7 +209,7 @@ button { cursor: pointer; }
   background: #0c111c; color: var(--text); padding: 0 14px; font-size: 16px;
   outline: none;
 }
-.field:focus { border-color: rgba(52,211,153,.65); box-shadow: 0 0 0 3px rgba(52,211,153,.14); }
+.field:focus { border-color: rgba(229,192,123,.65); box-shadow: 0 0 0 3px rgba(229,192,123,.14); }
 textarea.field { height: auto; min-height: 140px; padding: 12px 14px; line-height: 1.6; resize: vertical; }
 select.field { padding-right: 34px; }
 .field-label { display: block; font-size: 12.5px; color: var(--muted); margin: 12px 0 6px; font-weight: 600; }
@@ -209,7 +221,7 @@ select.field { padding-right: 34px; }
 }
 .btn:active { transform: scale(.98); }
 .btn:disabled { opacity: .55; }
-.btn-primary { background: linear-gradient(135deg, #4ade80 0%, #10b981 100%); color: var(--accent-ink); }
+.btn-primary { background: linear-gradient(135deg, #f3d79b 0%, #d9aa55 100%); color: var(--accent-ink); }
 .btn-ghost { background: transparent; border-color: var(--line); color: var(--text); }
 .btn-danger { background: rgba(248,113,113,.13); border-color: rgba(248,113,113,.4); color: var(--danger-ink); }
 .btn-sm { min-height: 40px; font-size: 13px; padding: 0 13px; border-radius: 10px; }
@@ -250,6 +262,60 @@ select.field { padding-right: 34px; }
 .detail-meta { font-size: 12px; color: var(--dim); }
 .detail-section-label { font-size: 12px; font-weight: 700; color: var(--gold); margin: 14px 0 2px; letter-spacing: .5px; }
 
+/* ============ LockOn v1.0.3: 금고 문 열림 영상 오버레이 ============ */
+.door-overlay {
+  position: fixed; inset: 0; z-index: 70; overflow: hidden; background: #04060a;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 1; transition: opacity .42s ease;
+}
+.door-overlay.fade-out { opacity: 0; pointer-events: none; }
+.door-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; background: #04060a; }
+.door-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(120% 82% at 50% 46%, rgba(0,0,0,0) 54%, rgba(0,0,0,.46) 100%),
+    linear-gradient(180deg, rgba(0,0,0,.34) 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0) 78%, rgba(0,0,0,.58) 100%);
+}
+.door-caption {
+  position: absolute; left: 18px; bottom: calc(28px + var(--safe-bottom));
+  font-size: 11px; font-weight: 800; letter-spacing: 2.6px; color: rgba(246, 239, 225, .88);
+  text-shadow: 0 2px 12px rgba(0,0,0,.85); pointer-events: none; white-space: nowrap;
+  opacity: 0; animation: doorCaptionIn 1.2s ease .55s forwards;
+}
+@keyframes doorCaptionIn { to { opacity: 1; } }
+.door-skip {
+  position: absolute; right: 16px; bottom: calc(18px + var(--safe-bottom));
+  min-height: 44px; padding: 0 17px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.26); background: rgba(8, 11, 17, .62); color: #f1f5fb;
+  font-size: 13px; font-weight: 600; letter-spacing: .2px;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 8px 22px rgba(0,0,0,.45);
+}
+.door-skip:active { transform: scale(.96); }
+
+/* ============ LockOn v1.0.3: PBKDF2 로딩 스피너 (골드 회전 링 + 경과 시간) ============ */
+.busy-overlay {
+  position: fixed; inset: 0; z-index: 80; padding: 24px;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(90% 70% at 50% 42%, rgba(12, 16, 24, .84) 0%, rgba(4, 6, 10, .92) 100%);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+}
+.busy-card {
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  min-width: min(78vw, 280px); padding: 26px 28px; border-radius: 22px; text-align: center;
+  background: rgba(15, 20, 31, .92); border: 1px solid rgba(229, 192, 123, .26);
+  box-shadow: 0 24px 60px rgba(0,0,0,.6);
+}
+.busy-ring {
+  width: 54px; height: 54px; border-radius: 50%;
+  border: 4px solid rgba(229, 192, 123, .16); border-top-color: #e5c07b; border-right-color: rgba(229, 192, 123, .58);
+  box-shadow: 0 0 18px rgba(229, 192, 123, .18);
+  animation: busySpin .85s linear infinite;
+}
+@keyframes busySpin { to { transform: rotate(360deg); } }
+.busy-text { font-size: 14.5px; font-weight: 700; color: #f6efe1; letter-spacing: .1px; font-variant-numeric: tabular-nums; word-break: keep-all; }
+.busy-sub { font-size: 11px; color: var(--gold-dim); letter-spacing: .7px; }
+
 /* toast */
 .toast {
   position: fixed; left: 50%; top: calc(16px + var(--safe-top)); transform: translate(-50%, -16px);
@@ -271,6 +337,13 @@ select.field { padding-right: 34px; }
   <section id="setupScreen" class="screen lock-screen" aria-label="잠금 해제 패턴 설정">
     <div class="lock-inner">
       <div class="phone-top">
+        <div class="brand-top" aria-label="LockOn 락온">
+          <img class="brand-top-logo" src="lockon-logo.png" alt="LockOn 로고">
+          <div class="brand-top-text">
+            <span class="brand-top-name">LockOn</span>
+            <span class="brand-top-sub">락온 · ZERO-KNOWLEDGE VAULT</span>
+          </div>
+        </div>
         <div id="setupClock" class="clock">--:--</div>
         <div id="setupDate" class="date-line"></div>
       </div>
@@ -296,6 +369,13 @@ select.field { padding-right: 34px; }
   <section id="lockScreen" class="screen lock-screen hidden" aria-label="잠금 해제">
     <div class="lock-inner">
       <div class="phone-top">
+        <div class="brand-top" aria-label="LockOn 락온">
+          <img class="brand-top-logo" src="lockon-logo.png" alt="LockOn 로고">
+          <div class="brand-top-text">
+            <span class="brand-top-name">LockOn</span>
+            <span class="brand-top-sub">락온 · ZERO-KNOWLEDGE VAULT</span>
+          </div>
+        </div>
         <div id="lockClock" class="clock">--:--</div>
         <div id="lockDate" class="date-line"></div>
       </div>
@@ -338,6 +418,13 @@ select.field { padding-right: 34px; }
   <section id="revealScreen" class="screen lock-screen hidden" aria-label="복구 코드">
     <div class="lock-inner">
       <div class="lock-body">
+        <div class="brand-top" aria-label="LockOn 락온">
+          <img class="brand-top-logo" src="lockon-logo.png" alt="LockOn 로고">
+          <div class="brand-top-text">
+            <span class="brand-top-name">LockOn</span>
+            <span class="brand-top-sub">락온 · ZERO-KNOWLEDGE VAULT</span>
+          </div>
+        </div>
         <div class="reveal-card">
           <div class="reveal-badge">RECOVERY CODE · 1회만 표시</div>
           <h2 class="reveal-title">복구 코드가 발급되었습니다</h2>
@@ -355,14 +442,14 @@ select.field { padding-right: 34px; }
   </section>
 
   <!-- 금고 화면 -->
-  <section id="vaultScreen" class="screen vault-screen hidden" aria-label="AEGIS VAULT">
+  <section id="vaultScreen" class="screen vault-screen hidden" aria-label="LockOn 금고">
     <div class="vault-inner">
       <header class="vault-header">
         <div class="brand">
-          <div class="brand-mark">A</div>
+          <img class="brand-mark" src="lockon-logo.png" alt="LockOn 로고">
           <div>
-            <div class="brand-name">AEGIS VAULT</div>
-            <div class="brand-sub">가칭 · Zero-Knowledge Vault v1.0.2 · <span id="vaultStatusLabel">암호화 활성</span></div>
+            <div class="brand-name">LockOn</div>
+            <div class="brand-sub">락온 · Zero-Knowledge Vault v1.0.3 · <span id="vaultStatusLabel">암호화 활성</span></div>
           </div>
         </div>
         <button id="lockBtn" class="btn-lock" type="button" aria-label="잠그기">잠그기</button>
@@ -379,6 +466,25 @@ select.field { padding-right: 34px; }
   </section>
 </div>
 <div id="modalRoot" class="modal-root hidden"></div>
+
+<!-- LockOn v1.0.3: 금고 문 열림 영상 오버레이 (.mp4 / 미니앱 애니메이션 WebP 폴백) -->
+<div id="doorOverlay" class="door-overlay hidden" aria-hidden="true">
+  <video id="doorVideo" class="door-media hidden" src="vault-door-open.mp4" poster="vault-door-closed.png" playsinline webkit-playsinline preload="auto" aria-hidden="true"></video>
+  <img id="doorFallbackImg" class="door-media hidden" src="vault-door-open-anim.webp" alt="" aria-hidden="true">
+  <div class="door-vignette"></div>
+  <div class="door-caption">LockOn · 금고 열림</div>
+  <button id="doorSkipBtn" class="door-skip" type="button">건너뛰기</button>
+</div>
+
+<!-- LockOn v1.0.3: PBKDF2(310,000회) 로딩 스피너 -->
+<div id="busyOverlay" class="busy-overlay hidden" role="status" aria-live="polite" aria-busy="false">
+  <div class="busy-card">
+    <div id="busyRing" class="busy-ring" aria-hidden="true"></div>
+    <div id="busyText" class="busy-text">암호화 키 생성 중… 0.0s</div>
+    <div id="busySub" class="busy-sub">PBKDF2-SHA256 · 310,000회 · AES-256-GCM</div>
+  </div>
+</div>
+
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -386,13 +492,15 @@ select.field { padding-right: 34px; }
   'use strict';
 
   /* ============================================================
-   * AEGIS VAULT (가칭) v1.0.2 — Zero-Knowledge 금고
-   *  - 첫 화면: 휴대폰 잠금화면 스타일 3×3 패턴 설정 / 해제
-   *  - PBKDF2-HMAC-SHA256 (310,000회, 16바이트 랜덤 salt)
+   * LockOn (락온) v1.0.3 — Zero-Knowledge 금고
+   *  - 첫 화면: 금고 문 배경 + 휴대폰 잠금화면 스타일 3×3 패턴 설정 / 해제
+   *  - 잠금 해제 시 금고 문 열림 영상(vault-door-open.mp4, 폴백 애니메이션 WebP) 재생
+   *  - PBKDF2-HMAC-SHA256 (310,000회, 16바이트 랜덤 salt) · 패턴/복구 코드 헤더 Promise.all 병렬 생성
    *  - AES-256-GCM (헤더·모든 아이템 개별 12바이트 랜덤 IV)
    *  - 랜덤 256-bit DEK를 패턴 KEK·복구 코드 KEK가 각각 래핑
    *  - 패턴 원문·해시, 복구 코드, 평문은 어떤 저장소에도 기록하지 않음
    *  - 외부 네트워크·CDN 의존성 0건, DOM API(textContent/createElement)만 사용
+   *  - 내부 매직/저장소 키/패키지는 v1.0.0~v1.0.2와 호환 유지
    * ============================================================ */
 
   var MAGIC = 'AEGIS_VAULT_V1';
@@ -405,7 +513,9 @@ select.field { padding-right: 34px; }
   var LS_PTN = 'av_ptn';
   var LS_TRIG = 'av_trig';
   var LS_UI = 'av_ui';
-  var APP_VERSION = '1.0.2';
+  var APP_VERSION = '1.0.3';
+  var DOOR_MAX_MS = 5800;      // ended 이벤트가 없어도 금고 메인으로 전환하는 안전 타이머
+  var DOOR_FADE_MS = 420;
   var PATTERN_MIN_DOTS = 4;
   var PATTERN_MAX_FAILS = 5;
   var PATTERN_LOCK_MS = 5 * 60 * 1000;
@@ -456,6 +566,14 @@ select.field { padding-right: 34px; }
   var vaultStatusLabel = document.getElementById('vaultStatusLabel');
   var modalRoot = document.getElementById('modalRoot');
   var toastEl = document.getElementById('toast');
+  var doorOverlay = document.getElementById('doorOverlay');
+  var doorVideo = document.getElementById('doorVideo');
+  var doorFallbackImg = document.getElementById('doorFallbackImg');
+  var doorSkipBtn = document.getElementById('doorSkipBtn');
+  var busyOverlay = document.getElementById('busyOverlay');
+  var busyText = document.getElementById('busyText');
+  var busySub = document.getElementById('busySub');
+  var busyRing = document.getElementById('busyRing');
 
   /* ---------- state (금고 평문은 unlocked 동안만 메모리에 존재) ---------- */
   var state = {
@@ -485,10 +603,215 @@ select.field { padding-right: 34px; }
     patternStage: 0,
     patternFirst: null,
     patternEditMode: false,
-    revealCode: null
+    revealCode: null,
+    doorOpen: false
   };
   var pickerGuardUntil = 0;
   var toastTimer = null;
+  var busyActive = false;
+  var busyStart = 0;
+  var busyLabel = '';
+  var busyTimer = null;
+  var doorSafetyTimer = null;
+  var doorFadeTimer = null;
+  var doorFinish = null;
+  var doorEndedHandler = null;
+  var doorErrorHandler = null;
+  var doorSeq = 0;
+
+  /* ============================================================
+   * v1.0.3 로딩 스피너 (골드 회전 링 + 경과 시간 0.0s 카운터)
+   * Android WebView가 CPU 집약적 WebCrypto 호출 전에 스피너를 실제로 그릴 수 있도록
+   * 오버레이를 표시한 뒤 requestAnimationFrame → setTimeout(30ms)으로 한 프레임 이상 양보한다.
+   * ============================================================ */
+  function showBusy(label, sub) {
+    if (!busyOverlay) return;
+    busyActive = true;
+    busyStart = Date.now();
+    busyLabel = label || '암호화 키 생성 중…';
+    if (busyText) busyText.textContent = busyLabel + ' 0.0s';
+    if (busySub) busySub.textContent = sub || 'PBKDF2-SHA256 · 310,000회 · AES-256-GCM';
+    if (busyRing) busyRing.classList.remove('hidden');
+    busyOverlay.classList.remove('hidden');
+    busyOverlay.setAttribute('aria-busy', 'true');
+    if (busyTimer) { clearInterval(busyTimer); busyTimer = null; }
+    busyTimer = setInterval(function () {
+      if (!busyActive) return;
+      var sec = Math.max(0, (Date.now() - busyStart) / 1000);
+      if (busyText) busyText.textContent = busyLabel + ' ' + sec.toFixed(1) + 's';
+    }, 100);
+  }
+  function hideBusy() {
+    busyActive = false;
+    if (busyTimer) { clearInterval(busyTimer); busyTimer = null; }
+    if (busyOverlay) {
+      busyOverlay.classList.add('hidden');
+      busyOverlay.setAttribute('aria-busy', 'false');
+    }
+  }
+  function isBusyVisible() {
+    return !!(busyOverlay && !busyOverlay.classList.contains('hidden'));
+  }
+  function yieldForPaint() {
+    // rAF로 스피너 오버레이가 한 프레임 페인트된 뒤 setTimeout(30ms)으로 양보한다.
+    return new Promise(function (resolve) {
+      var settled = false;
+      function finish() { if (settled) return; settled = true; resolve(); }
+      // 숨김/백그라운드 WebView 등에서 rAF가 멈춰 있어도 진행되도록 하는 안전 폴백
+      var guard = setTimeout(finish, 250);
+      try {
+        requestAnimationFrame(function () {
+          setTimeout(function () { clearTimeout(guard); finish(); }, 30);
+        });
+      } catch (e) {
+        clearTimeout(guard);
+        finish();
+      }
+    });
+  }
+  function runBusyTask(label, task) {
+    // 스피너 표시 → 페인트 양보 → 작업(PBKDF2 등) → 항상 스피너 해제(예외 시에도)
+    showBusy(label);
+    return yieldForPaint().then(function () {
+      return task();
+    }).then(function (value) {
+      hideBusy();
+      return value;
+    }, function (err) {
+      hideBusy();
+      throw err;
+    });
+  }
+
+  /* ============================================================
+   * v1.0.3 금고 문 열림 영상 (앱 APK: .mp4 / 미니앱: 애니메이션 WebP 폴백)
+   * ============================================================ */
+  function doorCanUseVideo() {
+    if (!doorVideo || typeof doorVideo.play !== 'function') return false;
+    try {
+      if (typeof doorVideo.canPlayType === 'function') {
+        var can = doorVideo.canPlayType('video/mp4; codecs="avc1.42E01E"') || doorVideo.canPlayType('video/mp4');
+        if (!can) return false; // .mp4를 재생할 수 없는 WebView(미니앱 등) → WebP 애니메이션 폴백
+      }
+    } catch (e) { return false; }
+    return true;
+  }
+  function showDoorFallback() {
+    if (doorVideo) {
+      try { doorVideo.pause(); } catch (e) {}
+      doorVideo.classList.add('hidden');
+    }
+    if (doorFallbackImg) {
+      // 애니메이션 WebP를 처음부터 다시 재생
+      try {
+        doorFallbackImg.removeAttribute('src');
+        if (doorFallbackImg.getBoundingClientRect) doorFallbackImg.getBoundingClientRect();
+      } catch (e) {}
+      doorFallbackImg.setAttribute('src', 'vault-door-open-anim.webp');
+      doorFallbackImg.classList.remove('hidden');
+    }
+  }
+  function cancelDoorOpen() {
+    doorSeq++;
+    if (doorSafetyTimer) { clearTimeout(doorSafetyTimer); doorSafetyTimer = null; }
+    if (doorFadeTimer) { clearTimeout(doorFadeTimer); doorFadeTimer = null; }
+    doorFinish = null;
+    if (doorVideo) {
+      try { doorVideo.pause(); } catch (e) {}
+      if (doorEndedHandler) { try { doorVideo.removeEventListener('ended', doorEndedHandler); } catch (e) {} }
+      if (doorErrorHandler) { try { doorVideo.removeEventListener('error', doorErrorHandler); } catch (e) {} }
+    }
+    doorEndedHandler = null;
+    doorErrorHandler = null;
+    if (doorOverlay) {
+      doorOverlay.classList.add('hidden');
+      doorOverlay.classList.remove('fade-out');
+    }
+    state.doorOpen = false;
+  }
+  function playDoorOpen(onDone) {
+    cancelDoorOpen();
+    state.doorOpen = true;
+    state.lastActivity = Date.now();
+    var mySeq = ++doorSeq;
+    var finished = false;
+    if (!doorOverlay) {
+      state.doorOpen = false;
+      if (onDone) onDone(false);
+      return;
+    }
+    doorOverlay.classList.remove('hidden', 'fade-out');
+
+    var finish = function (viaSkip) {
+      if (finished || mySeq !== doorSeq) return;
+      finished = true;
+      if (doorSafetyTimer) { clearTimeout(doorSafetyTimer); doorSafetyTimer = null; }
+      if (doorVideo) {
+        try { doorVideo.pause(); } catch (e) {}
+        if (doorEndedHandler) { try { doorVideo.removeEventListener('ended', doorEndedHandler); } catch (e) {} }
+        if (doorErrorHandler) { try { doorVideo.removeEventListener('error', doorErrorHandler); } catch (e) {} }
+      }
+      doorEndedHandler = null;
+      doorErrorHandler = null;
+      doorFinish = null;
+      doorOverlay.classList.add('fade-out');
+      doorFadeTimer = setTimeout(function () {
+        doorFadeTimer = null;
+        if (mySeq !== doorSeq) return;
+        doorOverlay.classList.add('hidden');
+        doorOverlay.classList.remove('fade-out');
+        if (doorVideo) { try { doorVideo.currentTime = 0; } catch (e) {} }
+        state.doorOpen = false;
+        if (onDone) onDone(!!viaSkip);
+      }, DOOR_FADE_MS);
+    };
+    doorFinish = finish;
+
+    // ended 이벤트가 오지 않거나 WebP 폴백이어도 5.8초 안전 타이머에 반드시 금고로 전환
+    doorSafetyTimer = setTimeout(function () { finish(false); }, DOOR_MAX_MS);
+
+    if (doorCanUseVideo()) {
+      if (doorFallbackImg) doorFallbackImg.classList.add('hidden');
+      doorVideo.classList.remove('hidden');
+      doorVideo.muted = false;
+      try { doorVideo.currentTime = 0; } catch (e) {}
+      doorEndedHandler = function () { finish(false); };
+      doorErrorHandler = function () {
+        // .mp4 로드/디코딩 실패 → 애니메이션 WebP 폴백으로 자동 전환 (안전 타이머는 유지)
+        if (finished || mySeq !== doorSeq) return;
+        showDoorFallback();
+      };
+      doorVideo.addEventListener('ended', doorEndedHandler);
+      doorVideo.addEventListener('error', doorErrorHandler);
+      var playPromise = null;
+      try { playPromise = doorVideo.play(); } catch (e) { playPromise = null; }
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise.then(null, function () {
+          if (finished || mySeq !== doorSeq) return;
+          // 사용자 제스처 맥락에서 소리 재생이 막히면 음소거로 재시도
+          try {
+            doorVideo.muted = true;
+            var retry = doorVideo.play();
+            if (retry && typeof retry.catch === 'function') {
+              retry.catch(function () { if (!finished && mySeq === doorSeq) showDoorFallback(); });
+            }
+          } catch (e2) {
+            if (!finished && mySeq === doorSeq) showDoorFallback();
+          }
+        });
+      } else if (playPromise === undefined) {
+        // 구형 WebView: play()가 Promise를 반환하지 않으면 재생 시작 여부를 확인 후 폴백
+        setTimeout(function () {
+          if (finished || mySeq !== doorSeq) return;
+          var t = 0, paused = true;
+          try { t = doorVideo.currentTime || 0; paused = !!doorVideo.paused; } catch (e) {}
+          if (paused && t < 0.05) showDoorFallback();
+        }, 600);
+      }
+    } else {
+      showDoorFallback();
+    }
+  }
 
   /* ============================================================
    * Small helpers (DOM은 textContent/createElement만 사용)
@@ -892,6 +1215,8 @@ select.field { padding-right: 34px; }
    * Screens & routing
    * ============================================================ */
   function showScreen(name) {
+    // 금고 문 열림 영상은 금고 화면 위에서만 재생된다. 다른 화면으로 바뀌면 즉시 정리
+    if (name !== 'vault') cancelDoorOpen();
     setupScreen.classList.toggle('hidden', name !== 'setup');
     lockScreen.classList.toggle('hidden', name !== 'lock');
     revealScreen.classList.toggle('hidden', name !== 'reveal');
@@ -988,8 +1313,13 @@ select.field { padding-right: 34px; }
       if (state.meta.unlockedVia === 'pattern' && state.meta.headerSalt && state.settings.patternSalt !== state.meta.headerSalt) patch.patternSalt = state.meta.headerSalt;
       var finish = function () {
         renderVault();
-        if (opts && opts.reveal) showScreen('reveal');
-        else showScreen('vault');
+        if (opts && opts.reveal) {
+          showScreen('reveal');
+        } else {
+          showScreen('vault');
+          // v1.0.3: 금고 활성화(패턴·복구 코드·레거시 PIN 해제) → 금고 문 열림 영상 재생
+          playDoorOpen(null);
+        }
       };
       if (patch.recoverySalt || patch.patternSalt) {
         return saveSettings(patch).then(finish, finish);
@@ -999,6 +1329,7 @@ select.field { padding-right: 34px; }
     });
   }
   function lockVault(reason) {
+    cancelDoorOpen();
     if (!state.unlocked) { openLockScreen(); return; }
     state.unlocked = false;
     state.dek = null;
@@ -1023,6 +1354,7 @@ select.field { padding-right: 34px; }
     openLockScreen();
   }
   function wipeAllData(reason) {
+    cancelDoorOpen();
     try {
       localStorage.removeItem(LS_HEADERS);
       localStorage.removeItem(LS_GUARD);
@@ -1162,11 +1494,13 @@ select.field { padding-right: 34px; }
     var vaultId = newId();
     var now = Date.now();
     var patHdr = null, recHdr = null, dekKey = null;
-    return buildHeader({ type: 'pattern', kindId: 'real', vaultId: vaultId, dekBytes: dekBytes, secret: patternStr, createdAt: now }).then(function (h) {
-      patHdr = h;
-      return buildHeader({ type: 'recovery', kindId: 'real', vaultId: vaultId, dekBytes: dekBytes, secret: normalizeRecovery(recoveryCode), createdAt: now });
-    }).then(function (h2) {
-      recHdr = h2;
+    // v1.0.3: 패턴 헤더와 복구 코드 헤더의 PBKDF2(310,000회)를 순차 대신 Promise.all 로 병렬 실행
+    return Promise.all([
+      buildHeader({ type: 'pattern', kindId: 'real', vaultId: vaultId, dekBytes: dekBytes, secret: patternStr, createdAt: now }),
+      buildHeader({ type: 'recovery', kindId: 'real', vaultId: vaultId, dekBytes: dekBytes, secret: normalizeRecovery(recoveryCode), createdAt: now })
+    ]).then(function (hdrs) {
+      patHdr = hdrs[0];
+      recHdr = hdrs[1];
       var list = loadHeaders();
       list.push(patHdr, recHdr);
       saveHeaders(list);
@@ -1222,7 +1556,9 @@ select.field { padding-right: 34px; }
     setSetupTitle('금고를 만드는 중…');
     setSetupMsg('안전한 암호화 키를 생성하고 있습니다.', false);
     var code = generateRecoveryCode();
-    createVaultFromPattern(patternStr, code).then(function () {
+    // 스피너를 먼저 표시·페인트한 뒤 PBKDF2 310,000회(패턴∥복구 코드)를 병렬 실행하고,
+    // 성공/실패 어느 경우에도 runBusyTask 가 스피너를 해제한다.
+    runBusyTask('암호화 키 생성 중…', function () { return createVaultFromPattern(patternStr, code); }).then(function () {
       state.setupBusy = false;
       state.setupStage = 0;
       state.setupFirst = null;
@@ -1373,7 +1709,7 @@ select.field { padding-right: 34px; }
     state.patternBusy = true;
     state.lockMsg = { text: '확인 중…', err: false };
     renderLockStatus();
-    tryUnlockSecret(patternStr, 'pattern').then(function (res) {
+    runBusyTask('잠금 해제 키 확인 중…', function () { return tryUnlockSecret(patternStr, 'pattern'); }).then(function (res) {
       state.patternBusy = false;
       if (res) {
         resetGuard();
@@ -1428,7 +1764,7 @@ select.field { padding-right: 34px; }
     state.pinBusy = true;
     state.lockMsg = { text: '확인 중…', err: false };
     renderLockStatus();
-    tryUnlockSecret(pin, 'pin').then(function (res) {
+    runBusyTask('잠금 해제 키 확인 중…', function () { return tryUnlockSecret(pin, 'pin'); }).then(function (res) {
       if (res) {
         resetGuard();
         state.pinBusy = false;
@@ -1500,7 +1836,7 @@ select.field { padding-right: 34px; }
         errEl.textContent = '';
         if (code.length < 8) { errEl.textContent = '복구 코드를 입력해 주세요.'; return; }
         submit.disabled = true;
-        tryUnlockSecret(code, 'recovery').then(function (res) {
+        runBusyTask('복구 코드 확인 중…', function () { return tryUnlockSecret(code, 'recovery'); }).then(function (res) {
           if (!res) {
             recordIntrusion(code.length, 'recovery');
             errEl.textContent = '복구 코드가 일치하지 않습니다.';
@@ -1715,7 +2051,7 @@ select.field { padding-right: 34px; }
             secPad.setEnabled(false);
             patMsgEl.className = 'status-line';
             patMsgEl.textContent = '패턴을 저장하는 중…';
-            registerPattern(str).then(function () {
+            runBusyTask('새 패턴 키 생성 중…', function () { return registerPattern(str); }).then(function () {
               state.patternStage = 0;
               state.patternEditMode = false;
               renderVault();
@@ -1767,7 +2103,7 @@ select.field { padding-right: 34px; }
     var reissueBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'recoveryReissueBtn', text: '복구 코드 재발급' });
     reissueBtn.addEventListener('click', function () {
       openConfirm('복구 코드 재발급', '새 복구 코드를 발급합니다. 기존 복구 코드는 즉시 무효화됩니다. 계속할까요?', '재발급', function () {
-        return reissueRecoveryCode().then(function (newCode) {
+        return runBusyTask('복구 코드 키 생성 중…', function () { return reissueRecoveryCode(); }).then(function (newCode) {
           showRecoveryReissueModal(newCode);
         }, function () { showToast('복구 코드 재발급에 실패했습니다.'); });
       }, true);
@@ -1979,17 +2315,17 @@ select.field { padding-right: 34px; }
         if (sel) {
           ctx.beginPath();
           ctx.arc(c.x, c.y, 27, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(52, 211, 153, 0.16)';
+          ctx.fillStyle = 'rgba(229, 192, 123, 0.16)';
           ctx.fill();
         }
         ctx.beginPath();
         ctx.arc(c.x, c.y, 15, 0, Math.PI * 2);
         ctx.lineWidth = 2;
-        ctx.strokeStyle = sel ? '#34d399' : '#3a4663';
+        ctx.strokeStyle = sel ? '#e5c07b' : '#3a4663';
         ctx.stroke();
         ctx.beginPath();
         ctx.arc(c.x, c.y, sel ? 7 : 4.5, 0, Math.PI * 2);
-        ctx.fillStyle = sel ? '#34d399' : '#93a0b8';
+        ctx.fillStyle = sel ? '#e5c07b' : '#93a0b8';
         ctx.fill();
       }
       if (hideLine) return;
@@ -1998,7 +2334,7 @@ select.field { padding-right: 34px; }
         ctx.lineWidth = 6;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
+        ctx.strokeStyle = 'rgba(229, 192, 123, 0.85)';
         for (var k = 0; k < dots.length; k++) {
           var cc = centers[dots[k]];
           if (k === 0) ctx.moveTo(cc.x, cc.y); else ctx.lineTo(cc.x, cc.y);
@@ -2010,7 +2346,7 @@ select.field { padding-right: 34px; }
         ctx.beginPath();
         ctx.lineWidth = 5;
         ctx.lineCap = 'round';
-        ctx.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+        ctx.strokeStyle = 'rgba(229, 192, 123, 0.55)';
         ctx.moveTo(lastC.x, lastC.y);
         ctx.lineTo(current.x, current.y);
         ctx.stroke();
@@ -2333,7 +2669,7 @@ select.field { padding-right: 34px; }
       var bundle = {
         format: 'aegisvault',
         version: 1,
-        app: 'AEGIS VAULT',
+        app: 'LockOn',
         kdf: 'PBKDF2-HMAC-SHA256',
         iterations: KDF_ITERATIONS,
         exportedAt: Date.now(),
@@ -2443,9 +2779,12 @@ select.field { padding-right: 34px; }
     if (recoveryStartBtn.disabled || !state.unlocked) return;
     state.revealCode = null;
     recoveryRevealCode.textContent = '';
-    showScreen('vault');
     renderVault();
-    showToast('금고를 시작합니다. 패턴을 잊었다면 복구 코드로 열 수 있습니다.');
+    showScreen('vault');
+    // 최초 설정 완료 후 금고 진입: 금고 문 열림 영상 재생 → 끝나면 부드럽게 페이드 전환
+    playDoorOpen(function () {
+      showToast('금고를 시작합니다. 패턴을 잊었다면 복구 코드로 열 수 있습니다.');
+    });
   });
 
   // 잠금 화면: 레거시 PIN 패드 + 복구 코드 버튼
@@ -2464,6 +2803,12 @@ select.field { padding-right: 34px; }
 
   // 금고 잠그기 + 탭
   lockBtn.addEventListener('click', function () { lockVault('manual'); });
+  // 금고 문 열림 영상 건너뛰기 (우측 하단)
+  if (doorSkipBtn) {
+    doorSkipBtn.addEventListener('click', function () {
+      if (typeof doorFinish === 'function') doorFinish(true);
+    });
+  }
   vaultTabs.addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('button[data-tab]') : null;
     if (!btn || !state.unlocked) return;
@@ -2538,6 +2883,10 @@ select.field { padding-right: 34px; }
 
   // Android hardware back
   window.__aegisBack = function () {
+    if (state.doorOpen && typeof doorFinish === 'function') {
+      doorFinish(true);
+      return true;
+    }
     if (state.unlocked) {
       lockVault('back');
       return true;
