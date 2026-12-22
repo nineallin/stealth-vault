@@ -51,8 +51,16 @@ import javax.crypto.spec.SecretKeySpec;
  *      저장소 권한·INTERNET 권한 모두 불필요. Intent 가 떠 있는 동안 자동 재잠금을 예외 처리한다.
  * 5) v1.0.4: onPause()/onStop() 시 WebView 에 즉시 자동 재잠금을 지시한다
  *    (파일 선택기·SAF 저장 Intent 중에는 suppressNextAutoLock 로 오잠금을 막는다).
+ * 6) v1.0.5: 네이티브 스트리밍 청크 암호화 저장소({@link LockOnBlobStore} +
+ *    {@link VaultBlobCipher} + {@link LockOnWebViewClient})
+ *    - 대용량 영상·파일을 1MB 청크 AES-256-GCM 으로 getFilesDir()/vault_blobs/{id}.lck 에 스트리밍 저장
+ *    - https://lockon.local/blob/{id} 가상 호스트 요청을 shouldInterceptRequest 에서 가로채
+ *      Range(임의 위치)만 해당 청크를 복호화해 206 Partial Content 로 금고 안에서 바로 재생
+ *    - 잠금/백그라운드 전환(onPause/onStop/lockSession) 시 세션 키를 Arrays.fill(key, 0)으로 0 초기화
  */
 public class MainActivity extends BridgeActivity {
+
+    private LockOnBlobStore blobStore;
 
     private static final String ANDROID_KEYSTORE = "AndroidKeyStore";
     private static final String KEY_ALIAS = "lockon_device_master_key";
@@ -73,6 +81,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         applySecureWindow();
         applyMediaPlaybackSettings();
+        installBlobStore();
         installNativeBridge();
     }
 
@@ -87,6 +96,7 @@ public class MainActivity extends BridgeActivity {
     public void onPause() {
         super.onPause();
         if (suppressNextAutoLock) return;
+        if (blobStore != null) blobStore.lockSession();
         notifyJsAutoLock("pause");
     }
 
@@ -94,7 +104,16 @@ public class MainActivity extends BridgeActivity {
     public void onStop() {
         super.onStop();
         if (suppressNextAutoLock) return;
+        if (blobStore != null) blobStore.lockSession();
         notifyJsAutoLock("stop");
+    }
+
+    @Override
+    public void onDestroy() {
+        if (blobStore != null) {
+            try { blobStore.lockSession(); } catch (Throwable ignored) {}
+        }
+        super.onDestroy();
     }
 
     private void applySecureWindow() {
@@ -123,6 +142,57 @@ public class MainActivity extends BridgeActivity {
         } catch (Throwable t) {
             // 브리지를 설치하지 못하면 JS 는 WebCrypto 600,000회 단독 모드로 동작한다.
         }
+    }
+
+    /* ============================================================
+     * v1.0.5: 네이티브 스트리밍 청크 암호화 저장소 + lockon.local 가상 호스트
+     * ============================================================ */
+    private void installBlobStore() {
+        try {
+            if (bridge == null) return;
+            WebView webView = bridge.getWebView();
+            if (webView == null) return;
+            blobStore = new LockOnBlobStore(new LockOnBlobStore.Host() {
+                @Override
+                public Activity activity() {
+                    return MainActivity.this;
+                }
+
+                @Override
+                public void setSuppressAutoLock(boolean v) {
+                    suppressNextAutoLock = v;
+                }
+
+                @Override
+                public void startBlobIntent(Intent intent, int requestCode) {
+                    startActivityForResult(intent, requestCode);
+                }
+
+                @Override
+                public void notifyJs(String fnName, String jsonLiteral) {
+                    notifyJsJson(fnName, jsonLiteral);
+                }
+            });
+            // Capacitor 로컬 서버(BridgeWebViewClient) 앞단에서 lockon.local/blob/{id} 만 가로챈다.
+            bridge.setWebViewClient(new LockOnWebViewClient(bridge, blobStore));
+        } catch (Throwable t) {
+            blobStore = null;
+        }
+    }
+
+    private void notifyJsJson(final String fnName, final String jsonLiteral) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (bridge == null || bridge.getWebView() == null) return;
+                    String js = "(function(){try{if(typeof window." + fnName + "==='function'){window."
+                            + fnName + "(" + jsonLiteral + ");}}catch(e){}})()";
+                    bridge.getWebView().evaluateJavascript(js, null);
+                } catch (Throwable ignored) {
+                }
+            }
+        });
     }
 
     /* ============================================================
@@ -306,6 +376,92 @@ public class MainActivity extends BridgeActivity {
                 return "error";
             }
         }
+
+        /* ---------- v1.0.5: 스트리밍 청크 암호화 저장소 브리지 ---------- */
+
+        /** 금고 해제 시 JS가 넘긴 32바이트 blobKey(base64)를 네이티브 메모리에만 보관한다. */
+        @JavascriptInterface
+        public boolean setSessionKey(String base64Key) {
+            try {
+                return blobStore != null && blobStore.setSessionKey(base64Key);
+            } catch (Throwable t) {
+                return false;
+            }
+        }
+
+        /** 잠금/백그라운드 전환 시 세션 키를 즉시 0으로 초기화한다. */
+        @JavascriptInterface
+        public void lockSession() {
+            try {
+                if (blobStore != null) blobStore.lockSession();
+            } catch (Throwable ignored) {
+            }
+        }
+
+        @JavascriptInterface
+        public boolean hasSessionKey() {
+            try {
+                return blobStore != null && blobStore.hasSessionKey();
+            } catch (Throwable t) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String getStorageInfo() {
+            try {
+                return blobStore != null ? blobStore.storageInfoJson() : "{\"available\":false}";
+            } catch (Throwable t) {
+                return "{\"available\":false}";
+            }
+        }
+
+        /** ACTION_OPEN_DOCUMENT 로 선택한 대용량 영상/파일을 스트리밍 암호화해 저장한다. */
+        @JavascriptInterface
+        public String pickImportBlob(String kind, long maxBytes) {
+            try {
+                return blobStore != null ? blobStore.startImport(kind, maxBytes) : "error";
+            } catch (Throwable t) {
+                return "error";
+            }
+        }
+
+        /** ACTION_CREATE_DOCUMENT 로 .lck 를 청크별 복호화 스트리밍 저장한다. */
+        @JavascriptInterface
+        public String exportBlob(String blobId, String filename, String mime) {
+            try {
+                return blobStore != null ? blobStore.startExport(blobId, filename, mime) : "error";
+            } catch (Throwable t) {
+                return "error";
+            }
+        }
+
+        @JavascriptInterface
+        public String deleteBlob(String blobId) {
+            try {
+                return blobStore != null ? blobStore.deleteBlob(blobId) : "error";
+            } catch (Throwable t) {
+                return "error";
+            }
+        }
+
+        @JavascriptInterface
+        public String getBlobInfo(String blobId) {
+            try {
+                return blobStore != null ? blobStore.blobInfoJson(blobId) : "{\"exists\":false}";
+            } catch (Throwable t) {
+                return "{\"exists\":false}";
+            }
+        }
+
+        @JavascriptInterface
+        public String wipeBlobs() {
+            try {
+                return blobStore != null ? blobStore.wipeBlobs() : "error";
+            } catch (Throwable t) {
+                return "error";
+            }
+        }
     }
 
     private void clearPendingSaveLocked() {
@@ -324,7 +480,13 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQ_SAVE_DOCUMENT) return;
+        if (requestCode != REQ_SAVE_DOCUMENT) {
+            if (blobStore != null && blobStore.isBlobRequest(requestCode)) {
+                suppressNextAutoLock = false;
+                blobStore.onActivityResult(requestCode, resultCode, data);
+            }
+            return;
+        }
         suppressNextAutoLock = false;
         byte[] bytes;
         synchronized (saveLock) {

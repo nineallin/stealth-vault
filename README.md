@@ -1,21 +1,37 @@
 # LockOn (락온) — 제로-지식 프라이빗 숨김 금고
 
-- `www/index.html` — 완전 오프라인 단일 HTML 앱 (외부 CDN·외부 요청 0건), **v1.0.3**
-  - **브랜드**: `LockOn` / `락온` (금고 휠 + ON 심볼 로고 `www/lockon-logo.png`, 프로젝트 루트 원본 `downloads/vault-logo-1-vaulton.png`). 패키지 ID `com.aegisvault.app`, 내부 매직 `AEGIS_VAULT_V1`, 저장소 키 `av_*`, 기존 키스토어(`b071b6ef…c0b8a285`)는 v1.0.2와 그대로 호환
+- `www/index.html` — 완전 오프라인 단일 HTML 앱 (외부 CDN·외부 요청 0건), **v1.0.5**
+  - **브랜드**: `LockOn` / `락온` (금고 휠 + ON 심볼 로고 `www/lockon-logo.png`, 프로젝트 루트 원본 `downloads/vault-logo-1-vaulton.png`). 패키지 ID `com.aegisvault.app`, 내부 매직 `AEGIS_VAULT_V1`, 저장소 키 `av_*`, 기존 키스토어(`b071b6ef…c0b8a285`)는 v1.0.0~v1.0.4와 그대로 호환
   - **첫 화면 = 금고 문 배경 + 휴대폰 잠금화면 스타일 3×3 패턴**: 닫힌 금고 문(`www/vault-door-closed.png`) 위에 어두운 반투명 스크림, 패턴 패드는 반투명 블러 유리로 또렷하게 표시. 상단에 LockOn 심볼 + 워드마크
-    - 최초 실행: 「잠금 해제 패턴을 그려 주세요」(최소 4점) → 「확인을 위해 한 번 더 그려 주세요」 일치 확인 → 금고 생성 → 복구 코드 1회 표시(복사·저장 확인) → `[금고 시작하기]`
-    - 이후 실행: 시계·잠금 아이콘·안내 문구가 있는 패턴 해제 화면, 「패턴을 잊으셨나요?」 복구 코드 버튼
-    - 패턴 5회 연속 실패 → 5분 일시 잠금(패드 비활성) + 공유 쿨다운(30/120/600초), 복구 코드로 폴백
-    - v1.0.0~1.0.2 레거시 금고: 패턴이 있으면 패턴 화면, PIN만 있으면 「이전 버전 금고」 PIN 패드로 1회 연 뒤 보안 탭에서 패턴 등록(PIN 헤더는 정리). 레거시 위장(kindId=`decoy`) 헤더·레코드는 영구 무시
-  - **금고 문 열림 영상 (v1.0.3)**: 패턴·복구 코드·레거시 PIN 해제 성공, 최초 설정의 `[금고 시작하기]` 시 `www/vault-door-open.mp4`(5초, 720×1280, H.264+AAC, faststart, ~1.6MB)를 풀스크린 재생(`playsinline`, `preload="auto"`, `currentTime=0`, `play()` → 소리 막힘 시 `muted=true` 재시도, `ended` 또는 5.8초 안전 타이머 → 페이드 전환). 우측 하단 `건너뛰기` 버튼. `<video>`가 불가능한 미니앱 등에서는 5초 애니메이션 WebP `www/vault-door-open-anim.webp` (~810KB) 자동 폴백
-  - **금고 생성 최적화**: `PBKDF2-HMAC-SHA256 310,000회` 유지, 패턴 헤더와 복구 코드 헤더를 `Promise.all([...])`로 병렬 생성. PBKDF2가 도는 모든 구간(설정·패턴 해제·레거시 PIN·복구 코드·패턴 변경·복구 코드 재발급)에 골드 회전 링 + 경과 시간(`0.0s`) 스피너를 표시하고, `requestAnimationFrame` → `setTimeout(…, 30)`으로 한 프레임 이상 양보한 뒤 WebCrypto를 시작. 예외 시에도 `finally` 성격으로 스피너·`setupBusy`·패드 잠금 안전 해제
-  - **제로-지식 암호화**: 랜덤 256-bit DEK를 패턴 KEK·복구 코드 KEK가 각각 래핑(별도 랜덤 16바이트 salt + PBKDF2 310,000회 + AES-256-GCM, 헤더·아이템마다 12바이트 랜덤 IV). 패턴 원문·해시, 복구 코드, 평문은 어떤 저장소에도 기록하지 않음
-  - 보안 탭: 패턴 변경(2회 그리기), 패턴 선 숨기기 토글, 복구 코드 재발급(기존 코드 즉시 무효화·1회 표시·복사), 자동 잠금(30초/1분/3분), 연속 10회 실패 자동 소거 옵션, 침입 로그, 암호화 백업(`.aegisvault`), 금고 초기화
+    - 최초 실행: 「잠금 해제 패턴을 그려 주세요」(최소 6점) → 「확인을 위해 한 번 더 그려 주세요」 일치 확인 → 금고 생성 → 금고 문 열림 영상 → 금고 화면
+    - 이후 실행: 시계·잠금 아이콘·안내 문구가 있는 패턴 해제 화면 (복구 코드 없음 — 패턴을 잊으면 초기화만 가능)
+    - 패턴 5회 연속 실패 → 30초, 7회 → 5분, 9회 → 30분 쿨다운, 10회째 자동 소거 옵션 ON이면 전체 삭제
+    - v1.0.0~1.0.3 레거시 금고: 패턴이 있으면 패턴 화면, PIN만 있으면 「이전 버전 금고」 PIN 패드로 1회 연 뒤 보안 탭에서 패턴 등록(헤더는 정리). 레거시 위장(kindId=`decoy`) 헤더·레코드는 영구 무시
+  - **금고 문 열림 영상 (v1.0.3)**: 패턴·레거시 PIN 해제 성공, 최초 설정 완료 시 `www/vault-door-open.mp4`(5초, 720×1280, H.264+AAC, faststart, ~1.6MB)를 풀스크린 재생(`playsinline`, `preload="auto"`, `currentTime=0`, `play()` → 소리 막힘 시 `muted=true` 재시도, `ended` 또는 5.8초 안전 타이머 → 페이드 전환). 우측 하단 `건너뛰기` 버튼. `<video>`가 불가능한 미니앱 등에서는 5초 애니메이션 WebP `www/vault-door-open-anim.webp` (~810KB) 자동 폴백
+  - **금고 생성 최적화**: `PBKDF2-HMAC-SHA256 600,000회` 단일 파생 + 골드 스피너/경과 시간 + `requestAnimationFrame` → `setTimeout(…, 30)` 양보
+  - **제로-지식 암호화**: 랜덤 256-bit DEK를 패턴 KEK가 래핑(별도 랜덤 16바이트 salt + PBKDF2 600,000회 + AES-256-GCM, 헤더·아이템마다 12바이트 랜덤 IV) + Android Keystore 기기 비밀값(Pepper) HMAC 기기 바인딩. 패턴 원문·해시, 평문은 어떤 저장소에도 기록하지 않음
+  - **v1.0.5: 대용량 영상 스트리밍 암호화 저장소 (Android 네이티브)**
+    - 금고 탭: 메모 / 사진 / **영상** / 파일 / 보안
+    - 신규 영상·대용량 파일은 `getFilesDir()/vault_blobs/{id}.lck` 에 **1MB 청크 단위 AES-256-GCM**(`LKB1` 헤더 + 청크별 독립 인증 태그, 임의 청크 Random-access 복호화)으로 스트리밍 저장. OOM 없이 기기 여유 공간 한도까지(수백 MB~수 GB) 저장 가능
+    - 가져오기: `ACTION_OPEN_DOCUMENT` → `ContentResolver.openInputStream` 을 1MB씩 읽으며 암호화(진행률 콜백), 내보내기: `ACTION_CREATE_DOCUMENT` → `ContentResolver.openOutputStream` 으로 청크별 복호화 스트리밍 기록
+    - 금고 내 재생: `https://lockon.local/blob/{id}?mime=…` 로컬 가상 호스트(외부 네트워크 0 · `INTERNET` 권한 0)를 `LockOnWebViewClient.shouldInterceptRequest` 에서 가로채 `Range: bytes=start-end` 만 해당 청크를 메모리에서 복호화해 `206 Partial Content` 로 응답. 세션 잠금 시 `403 Forbidden`. 평문 임시 파일 0바이트
+    - 세션 키: 금고 해제 시 암호화 settings 의 32바이트 `blobKey` 를 네이티브 메모리에만 전달(`setSessionKey`), 잠금·백그라운드 전환(`lockSession`/`onPause`/`onStop`) 시 `Arrays.fill(key, 0)` 즉시 0 초기화. 잠금 시 `<video>` pause() + src 제거 + 세션 키 초기화
+    - 브라우저·미니앱(브리지 없는 환경): 15MB 이하 소형 영상만 IndexedDB + ObjectURL 폴백 재생, 대용량 스트리밍은 "안드로이드 앱 전용" 안내 배지
+  - **v1.0.5: 무료 100MB 한도 UX (모듈화된 `QUOTA_CONFIG`)**
+    - `mode: 'quota'` · `freeLimitBytes: 100MB` · `warnRatio: 0.8` · `proPriceLabel: '₩9,900 ~ ₩12,900 (1회)'` (추후 `trial`/주간·평생권으로 교체 가능)
+    - 0~79%: 방해 없음(보안 탭에 사용량·기기 여유 공간 표시) / 80~99%: 닫기 가능한 예고 배너 / 100% 도달·초과 추가 시도: Pro 안내 모달(실제 과금 없는 **테스트용 Pro 활성화 토글**, 테스트 모드 명시)
+    - **한도를 넘어도 이미 저장된 파일의 열람·영상 재생·다운로드·삭제는 평생 무료** (한도는 새 사진·영상·파일 추가에만 적용, 메모는 영향 없음)
+  - 보안 탭: 패턴 변경, 선 숨기기 토글, 자동 잠금(30초/1분/3분), 연속 10회 실패 자동 소거, 침입 로그, 암호화 백업(`.aegisvault`), 저장 공간·무료 한도·테스트용 Pro, 금고 초기화(네이티브 `wipeBlobs` 포함)
   - `FLAG_SECURE`(화면 캡처·최근 앱 썸네일 차단), `hardwareAccelerated="true"`, WebView `setMediaPlaybackRequiresUserGesture(false)`, `INTERNET` 권한 0개, `allowBackup=false`
+  - CSP: `media-src 'self' data: blob: https://lockon.local` (로컬 가상 호스트만 허용, 외부 도메인 0)
 - `capacitor.config.json` — appId `com.aegisvault.app` (유지), appName `락온`
-- `android/app/src/main/java/com/aegisvault/app/MainActivity.java` — `FLAG_SECURE` + 금고 문 영상용 미디어 재생 설정
+- `android/app/src/main/java/com/aegisvault/app/`
+  - `MainActivity.java` — `FLAG_SECURE`, 미디어 재생 설정, `window.LockOnNative` 브리지(Keystore Pepper HMAC·SAF 저장·스트리밍 blob API), `onPause/onStop` 자동 재잠금 + 세션 키 0 초기화
+  - `VaultBlobCipher.java` — **순수 Java**(Android 의존성 0) 청크 AES-256-GCM `.lck` 포맷/스트리밍 암호화·복호화·Range 복호화. JVM 테스트 `tests/java/VaultBlobCipherTest.java` (33 assertions)
+  - `LockOnBlobStore.java` — `vault_blobs` 저장소, `ACTION_OPEN_DOCUMENT`/`ACTION_CREATE_DOCUMENT` 스트리밍, `https://lockon.local/blob/{id}` 206 Range 응답, StatFs 저장 공간, 진행률/결과 JS 콜백
+  - `LockOnWebViewClient.java` — Capacitor `BridgeWebViewClient` 앞단에서 `lockon.local` 요청만 가로채는 프록시
 - 런처 아이콘·스플래시: `vault-logo-1-vaulton.png` 기반 LockOn 휠 로고로 전 해상도 교체
 - APK 빌드: `HOME=/workspace/.toolchain/home` + `.toolchain` JDK/Android SDK/Gradle 캐시 사용 (debug 키스토어 지문 `b071b6ef…c0b8a285`)
-- 릴리스 APK: `apk/lockon-v1.0.3.apk` (`versionCode 4`, `versionName "1.0.3"`), 다운로드 사본 `downloads/락온-LockOn-테스트-v1.0.3.apk`
-- 테스트: `tests/run-tests.js` — 20개 그룹 / 653개 단언 0 fail (`tests/test-results.txt`)
+- 릴리스 APK: `apk/lockon-v1.0.5.apk` (`versionCode 6`, `versionName "1.0.5"`), 다운로드 사본 `downloads/락온-LockOn-테스트-v1.0.5.apk`
+- 테스트: `tests/run-tests.js` — 24개 그룹 / 932개 단언 0 fail (`tests/test-results.txt`) + `tests/vaultblobcipher-jvm.txt` (33 passed)
 - 미니앱: `f1838849-4b55-4596-9063-4fc10b5432c0` (제목 `락온`, WebP 애니메이션 폴백 포함 · .mp4 제외)

@@ -339,11 +339,11 @@ function bootApp(opts = {}) {
   };
 }
 
-/** Android Keystore 브리지(window.LockOnNative) 목업 — Node HMAC-SHA256(pepper, input) */
+/** Android Keystore 브리지(window.LockOnNative) 목업 — Node HMAC-SHA256(pepper, input) + v1.0.5 blob 브리지 */
 function makeNativeBridge(pepper, opts = {}) {
   const nodeCrypto = require('node:crypto');
   const pepperBuf = Buffer.from(pepper || 'TEST_PEPPER_32BYTES_0123456789', 'utf8');
-  const calls = { derive: [], save: [], info: 0, available: 0 };
+  const calls = { derive: [], save: [], info: 0, available: 0, sessionKey: [], lockSession: 0, blobImport: [], blobExport: [], blobDelete: [], wipeBlobs: 0 };
   const bridge = {
     isKeystoreAvailable() { calls.available++; if (opts.available === false) return false; if (opts.availabilityError) throw new Error('keystore unavailable'); return true; },
     keystoreBindingInfo() { calls.info++; return JSON.stringify({ available: opts.available !== false, algorithm: 'AES-256-GCM', hmac: 'HMAC-SHA256', hardwareBacked: opts.hardwareBacked !== false, keyAlias: 'lockon_device_master_key' }); },
@@ -357,7 +357,36 @@ function makeNativeBridge(pepper, opts = {}) {
       calls.save.push({ filename: String(filename), mime: String(mime), base64Data: String(base64Data || '') });
       if (opts.saveReturn) return opts.saveReturn;
       return 'started';
-    }
+    },
+    /* ---------- v1.0.5: 네이티브 스트리밍 청크 암호화 저장소 브리지 ---------- */
+    setSessionKey(base64Key) {
+      calls.sessionKey.push(String(base64Key));
+      if (opts.sessionKeyReturn === false) return false;
+      return true;
+    },
+    lockSession() { calls.lockSession++; },
+    hasSessionKey() { return calls.sessionKey.length > 0 && calls.lockSession < calls.sessionKey.length; },
+    pickImportBlob(kind, maxBytes) {
+      calls.blobImport.push({ kind: String(kind), maxBytes: Number(maxBytes) });
+      if (opts.importReturn) return opts.importReturn;
+      return 'started';
+    },
+    exportBlob(blobId, filename, mime) {
+      calls.blobExport.push({ blobId: String(blobId), filename: String(filename), mime: String(mime) });
+      if (opts.exportReturn) return opts.exportReturn;
+      return 'started';
+    },
+    deleteBlob(blobId) {
+      calls.blobDelete.push(String(blobId));
+      if (opts.deleteReturn) return opts.deleteReturn;
+      return 'ok';
+    },
+    getStorageInfo() {
+      if (opts.storageInfo !== undefined) return JSON.stringify(opts.storageInfo);
+      return JSON.stringify({ available: true, freeBytes: 12 * 1024 * 1024 * 1024, vaultUsedBytes: 0, blobCount: 0, blobBytes: 0 });
+    },
+    getBlobInfo(blobId) { return JSON.stringify({ exists: false, blobId: String(blobId) }); },
+    wipeBlobs() { calls.wipeBlobs++; return 'ok:0'; }
   };
   return { bridge, calls };
 }

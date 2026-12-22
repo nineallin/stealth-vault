@@ -1,6 +1,6 @@
 'use strict';
 /**
- * LockOn (락온) v1.0.4 — 패턴 전용 · Keystore 기기 바인딩 · SAF 파일 저장 전수 자동 검증
+ * LockOn (락온) v1.0.5 — 대용량 영상 스트리밍 암호화 · 금고 내 재생 · 무료 100MB 한도 전수 자동 검증
  * 실행: node run-tests.js
  * 실제 DOM(jsdom) + 실제 WebCrypto(PBKDF2 600,000회/AES-GCM) + IndexedDB(fake-indexeddb) +
  * Android Keystore 브리지 목업(window.LockOnNative)에서 배포용 www/index.html 을 그대로 구동해 검증한다.
@@ -796,7 +796,7 @@ async function main() {
   });
 
   /* ---------- 8. Android 정적 · APK 검증 ---------- */
-  await test('8. Android 정적·APK 검증: FLAG_SECURE·Keystore 브리지·SAF 저장·onPause/onStop 자동잠금·INTERNET 0·서명·versionCode 5/1.0.4·내장 해시 일치', async () => {
+  await test('8. Android 정적·APK 검증: FLAG_SECURE·Keystore 브리지·SAF 저장·onPause/onStop 자동잠금·INTERNET 0·서명·versionCode 6/1.0.5·내장 해시 일치', async () => {
     const mainJava = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/java/com/aegisvault/app/MainActivity.java'), 'utf8');
     assert(mainJava.includes('WindowManager.LayoutParams.FLAG_SECURE'), 'MainActivity.java references FLAG_SECURE');
     assert(/getWindow\(\)\.setFlags\(\s*WindowManager\.LayoutParams\.FLAG_SECURE,\s*WindowManager\.LayoutParams\.FLAG_SECURE\s*\)/.test(mainJava), 'MainActivity applies FLAG_SECURE in setFlags');
@@ -847,17 +847,18 @@ async function main() {
     assert(strings.includes('<string name="title_activity_main">락온</string>'), 'activity label = 락온');
     const gradle = fs.readFileSync(path.join(PROJECT, 'android/app/build.gradle'), 'utf8');
     assert(gradle.includes('applicationId "com.aegisvault.app"'), 'applicationId com.aegisvault.app (unchanged)');
-    assert(gradle.includes('versionName "1.0.4"'), 'gradle versionName 1.0.4');
-    assert(gradle.includes('versionCode 5'), 'gradle versionCode 5');
+    assert(gradle.includes('versionName "1.0.5"'), 'gradle versionName 1.0.5');
+    assert(gradle.includes('versionCode 6'), 'gradle versionCode 6');
     const capCfg = JSON.parse(fs.readFileSync(path.join(PROJECT, 'capacitor.config.json'), 'utf8'));
     assertEq(capCfg.appId, 'com.aegisvault.app', 'capacitor appId');
     assertEq(capCfg.appName, '락온', 'capacitor appName 락온');
     assertEq(capCfg.webDir, 'www', 'capacitor webDir');
     const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT, 'package.json'), 'utf8'));
-    assertEq(pkg.version, '1.0.4', 'package.json version = 1.0.4');
+    assertEq(pkg.version, '1.0.5', 'package.json version = 1.0.5');
 
     const html = fs.readFileSync(HTML_PATH, 'utf8');
-    assert(!/https?:\/\//.test(html), 'index.html has ZERO external http(s) URLs (no CDN)');
+    const htmlNoLocalHost = html.split('https://lockon.local').join('');
+    assert(!/https?:\/\//.test(htmlNoLocalHost), 'index.html has ZERO external http(s) URLs (only local virtual host https://lockon.local)');
     assert(html.includes("default-src 'none'"), 'strict CSP meta present (default-src none)');
     assert(html.includes("connect-src 'none'"), 'CSP blocks network connections');
     assert(html.includes("object-src 'none'"), 'CSP blocks plugins/objects');
@@ -865,9 +866,9 @@ async function main() {
     assert(!/<script[^>]+src=/i.test(html), 'no external script src');
 
     // APK checks
-    const apkPath = path.join(PROJECT, 'apk/lockon-v1.0.4.apk');
+    const apkPath = path.join(PROJECT, 'apk/lockon-v1.0.5.apk');
     assert(fs.existsSync(apkPath), 'APK exists at project apk/ path: ' + apkPath);
-    const dlApk = '/workspace/downloads/락온-LockOn-테스트-v1.0.4.apk';
+    const dlApk = '/workspace/downloads/락온-LockOn-테스트-v1.0.5.apk';
     assert(fs.existsSync(dlApk), 'APK exists at downloads path');
     const sha = (p) => cp.execSync('sha256sum "' + p + '"').toString().split(' ')[0];
     assertEq(sha(apkPath), sha(dlApk), 'project APK and downloads APK are byte-identical');
@@ -878,7 +879,7 @@ async function main() {
     assert(/Verified using v1 scheme \(JAR signing\): true/.test(verify) && /Verified using v2 scheme \(APK Signature Scheme v2\): true/.test(verify), 'APK signed with both v1 and v2 schemes');
     assert(verify.toLowerCase().includes('signer #1 certificate sha-256 digest: b071b6ef5e41e713e747bf593e652c0caf6993b83c170977b86bfae5c0b8a285'), 'APK signer cert SHA-256 matches the existing keystore (overwrite install)');
     const badging = cp.execSync(path.join(bt, 'aapt') + ' dump badging "' + apkPath + '" 2>&1', { env: envJ }).toString();
-    assert(badging.includes("package: name='com.aegisvault.app' versionCode='5' versionName='1.0.4'"), 'aapt badging package/version correct (versionCode 5, versionName 1.0.4)');
+    assert(badging.includes("package: name='com.aegisvault.app' versionCode='6' versionName='1.0.5'"), 'aapt badging package/version correct (versionCode 6, versionName 1.0.5)');
     assert(badging.includes("application-label:'락온'"), "aapt badging application-label = '락온'");
     assert(!badging.includes("uses-permission: name='android.permission.INTERNET'"), 'APK requests no INTERNET permission');
     const perms = badging.split('\n').filter(l => l.startsWith('uses-permission:'));
@@ -897,7 +898,7 @@ async function main() {
       assertEq(parseInt(outA[1], 10), fs.statSync(path.join(PROJECT, 'www', asset)).size, 'APK embedded ' + asset + ' size matches www');
     }
     // 컴파일된 dex 에 네이티브 브리지가 실제 포함됐는지 확인
-    const pyDex = 'import zipfile,glob; z=zipfile.ZipFile(' + JSON.stringify(apkPath) + '); ds=[z.read(n) for n in z.namelist() if n.endswith(".dex")]; b=b"".join(ds); print(len(b), b.count(b"LockOnNative"), b.count(b"lockon_device_master_key"), b.count(b"android.intent.action.CREATE_DOCUMENT"), b.count(b"deriveBinding"), b.count(b"saveDocument"), b.count(b"lockon_secure_prefs"), b.count(b"HmacSHA256"))';
+    const pyDex = 'import zipfile; z=zipfile.ZipFile(' + JSON.stringify(apkPath) + '); ds=[z.read(n) for n in z.namelist() if n.endswith(".dex")]; b=b"".join(ds); ks=[b"LockOnNative", b"lockon_device_master_key", b"android.intent.action.CREATE_DOCUMENT", b"deriveBinding", b"saveDocument", b"lockon_secure_prefs", b"HmacSHA256", b"VaultBlobCipher", b"lockon.local", b"LKB1", b"setSessionKey", b"lockSession", b"pickImportBlob", b"exportBlob", b"deleteBlob", b"wipeBlobs"]; print(len(b), *[b.count(k) for k in ks])';
     const dexOut = cp.execFileSync('python3', ['-c', pyDex]).toString().trim().split(' ').map(Number);
     assert(dexOut[0] > 1000, 'dex present in APK');
     assert(dexOut[1] >= 1, 'compiled dex contains LockOnNative bridge');
@@ -905,6 +906,12 @@ async function main() {
     assert(dexOut[3] >= 1, 'compiled dex contains android.intent.action.CREATE_DOCUMENT');
     assert(dexOut[4] >= 1 && dexOut[5] >= 1, 'compiled dex contains deriveBinding + saveDocument');
     assert(dexOut[6] >= 1 && dexOut[7] >= 1, 'compiled dex contains lockon_secure_prefs + HmacSHA256');
+    assert(dexOut[8] >= 1, 'compiled dex contains VaultBlobCipher class');
+    assert(dexOut[9] >= 1, 'compiled dex contains lockon.local virtual host');
+    assert(dexOut[10] >= 1, 'compiled dex contains LKB1 blob magic');
+    assert(dexOut[11] >= 1 && dexOut[12] >= 1, 'compiled dex contains setSessionKey + lockSession');
+    assert(dexOut[13] >= 1 && dexOut[14] >= 1 && dexOut[15] >= 1, 'compiled dex contains pickImportBlob + exportBlob + deleteBlob');
+    assert(dexOut[16] >= 1, 'compiled dex contains wipeBlobs');
   });
 
   /* ---------- 9. 보안 탭 · 패턴 변경 · 선 숨기기 ---------- */
@@ -1213,12 +1220,12 @@ async function main() {
   });
 
   /* ---------- 12. 정적 보안 검사 ---------- */
-  await test('12. v1.0.4 정적 보안 검사: 위장/미끼/계산기 잔재 0, 패턴 평문 저장 금지, 필수 상수·함수·문구', async () => {
+  await test('12. v1.0.5 정적 보안 검사: 위장/미끼/계산기 잔재 0, 패턴 평문 저장 금지, 필수 상수·함수·문구', async () => {
     const html = fs.readFileSync(HTML_PATH, 'utf8');
-    assert(html.includes('<meta name="app-version" content="1.0.4">'), 'index.html app-version = 1.0.4');
-    assert(html.includes("var APP_VERSION = '1.0.4'"), 'APP_VERSION = 1.0.4');
+    assert(html.includes('<meta name="app-version" content="1.0.5">'), 'index.html app-version = 1.0.5');
+    assert(html.includes("var APP_VERSION = '1.0.5'"), 'APP_VERSION = 1.0.5');
     const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT, 'package.json'), 'utf8'));
-    assertEq(pkg.version, '1.0.4', 'package.json version = 1.0.4');
+    assertEq(pkg.version, '1.0.5', 'package.json version = 1.0.5');
 
     // 미끼 금고·계산기·마스터 PIN·비밀 수식 UI 잔재 없음
     assert(!html.includes('미끼'), 'no decoy vault wording anywhere in index.html');
@@ -1261,7 +1268,7 @@ async function main() {
     assert(html.includes('crypto.getRandomValues') && html.includes('crypto.subtle'), 'WebCrypto only (no custom crypto)');
     assertEq((html.match(/innerHTML/g) || []).length, 0, 'no innerHTML usage');
     const lsConsts = html.match(/var LS_[A-Z]+ = 'av_[a-z]+';/g) || [];
-    assertEq(new Set(lsConsts).size, 7, 'storage key constants: headers/guard/intr/opt/ptn/trig/ui');
+    assertEq(new Set(lsConsts).size, 8, 'storage key constants: headers/guard/intr/opt/ptn/trig/ui/pro');
     // 스피너/yield 유지
     const yfp = (html.match(/function yieldForPaint\(\)[\s\S]*?\n  \}/) || [''])[0];
     assert(yfp.indexOf('requestAnimationFrame(function () {') >= 0 && yfp.indexOf('setTimeout(function () { clearTimeout(guard); finish(); }, 30)') > yfp.indexOf('requestAnimationFrame(function () {'), 'yieldForPaint: requestAnimationFrame -> setTimeout(30)');
@@ -1269,7 +1276,7 @@ async function main() {
   });
 
   /* ---------- 13. 브랜드·로고·금고 문 에셋 유지 ---------- */
-  await test('13. LockOn(락온) v1.0.4 브랜드·로고·금고 문 에셋 유지: 워드마크·아이콘·스플래시·mp4·애니메이션 WebP·스크림/스피너 CSS', async () => {
+  await test('13. LockOn(락온) v1.0.5 브랜드·로고·금고 문 에셋 유지: 워드마크·아이콘·스플래시·mp4·애니메이션 WebP·스크림/스피너 CSS', async () => {
     const html = fs.readFileSync(HTML_PATH, 'utf8');
     assert(html.includes('<title>락온</title>'), 'page title = 락온');
     assert(!html.includes('VAULTON') && !html.includes('볼튼'), 'no leftover VAULTON wording');
@@ -1278,8 +1285,8 @@ async function main() {
     assert(html.includes('<div class="brand-name">LockOn</div>'), 'vault header wordmark LockOn');
     assert((html.match(/class="brand-top-name">LockOn</g) || []).length >= 2, 'setup/lock brand wordmark LockOn (reveal screen removed)');
     assert(html.includes('락온 · ZERO-KNOWLEDGE VAULT'), 'Korean sub-wordmark 락온');
-    assert(html.includes('락온 · Zero-Knowledge Vault v1.0.4'), 'vault header version v1.0.4');
-    assert(html.includes('<meta name="app-version" content="1.0.4">') && html.includes("var APP_VERSION = '1.0.4'"), 'version 1.0.4 meta/const');
+    assert(html.includes('락온 · Zero-Knowledge Vault v1.0.5'), 'vault header version v1.0.5');
+    assert(html.includes('<meta name="app-version" content="1.0.5">') && html.includes("var APP_VERSION = '1.0.5'"), 'version 1.0.5 meta/const');
     assert(html.includes('src="lockon-logo.png"'), 'brand logo image used in UI');
     assert(html.includes('aria-label="LockOn 금고"'), 'vault aria-label LockOn');
     const strings = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/res/values/strings.xml'), 'utf8');
@@ -1743,13 +1750,521 @@ async function main() {
     } finally { anchorApp.cleanup(); }
   });
 
+  /* ============================================================ */
+  /* ---------- v1.0.5: 대용량 영상 스트리밍 암호화 · 금고 내 재생 · 무료 100MB 한도 ---------- */
+  const hexId = (ch) => String(ch).repeat(32);
+
+  async function openVaultFresh(app) {
+    await app.setupVault(PAT);
+    app.clickEl(app.byId('doorSkipBtn'));
+    await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
+  }
+  async function nativeAddBlob(app, nb, o) {
+    const kind = o.kind || 'video';
+    app.switchTab(kind === 'video' ? 'videos' : 'files');
+    await waitFor(() => app.byId(kind === 'video' ? 'fabBtn' : 'fabLargeBtn'), 3000, 'blob fab ' + kind);
+    const beforeItems = app.probe().itemCount;
+    const beforeCalls = nb.calls.blobImport.length;
+    app.clickEl(app.byId(kind === 'video' ? 'fabBtn' : 'fabLargeBtn'));
+    await waitFor(() => nb.calls.blobImport.length === beforeCalls + 1, 3000, 'pickImportBlob called');
+    app.window.__aegisBlobImportResult({
+      status: 'ok', kind: kind, blobId: o.blobId, name: o.name,
+      mime: o.mime || (kind === 'video' ? 'video/mp4' : 'application/octet-stream'), size: o.size
+    });
+    await waitFor(() => app.probe().itemCount === beforeItems + 1 && !app.isVisible('busyOverlay'), 5000, 'blob item saved');
+  }
+
+  /* ---------- 18. VaultBlobCipher JVM 실측 ---------- */
+  await test('18. VaultBlobCipher JVM 실측: 대용량 멀티 청크(5MB+123)·Range 임의 오프셋 206 슬라이스·잘못된 키·변조 청크 태그·용량 한도', async () => {
+    const javaHome = '/workspace/.toolchain/jdk';
+    const outDir = '/workspace/tmp/lktest';
+    fs.rmSync(outDir, { recursive: true, force: true });
+    fs.mkdirSync(outDir, { recursive: true });
+    const envJ = Object.assign({}, process.env, { JAVA_HOME: javaHome, PATH: javaHome + '/bin:' + process.env.PATH });
+    const cipherSrc = path.join(PROJECT, 'android/app/src/main/java/com/aegisvault/app/VaultBlobCipher.java');
+    const testSrc = path.join(PROJECT, 'tests/java/VaultBlobCipherTest.java');
+    assert(fs.existsSync(cipherSrc), 'VaultBlobCipher.java exists');
+    assert(fs.existsSync(testSrc), 'VaultBlobCipherTest.java exists');
+    const comp = cp.spawnSync(path.join(javaHome, 'bin/javac'), ['-d', outDir, cipherSrc, testSrc], { env: envJ, encoding: 'utf8' });
+    assertEq(comp.status, 0, 'javac compiles VaultBlobCipher + JVM test (pure Java, no Android)');
+    const run = cp.spawnSync(path.join(javaHome, 'bin/java'), ['-cp', outDir, 'VaultBlobCipherTest'], { env: envJ, encoding: 'utf8', timeout: 120000 });
+    const out = String(run.stdout || '') + String(run.stderr || '');
+    assertEq(run.status, 0, 'VaultBlobCipherTest JVM exit code 0');
+    const m = out.match(/VaultBlobCipher JVM: (\d+) passed, (\d+) failed/);
+    assert(!!m, 'JVM summary line present');
+    if (m) {
+      assertEq(Number(m[2]), 0, 'JVM failures = 0');
+      assert(Number(m[1]) >= 33, 'JVM assertions >= 33 (got ' + m[1] + ')');
+    }
+    assert(out.includes('PASS | full decrypt roundtrip equals original 5MB+123'), 'JVM: 5MB+123 multi-chunk roundtrip verified');
+    assert(out.includes('PASS | random-access Range decrypt slices match'), 'JVM: random-access Range(206 slice) decrypt verified');
+    assert(out.includes('PASS | wrong key rejected'), 'JVM: wrong key rejected');
+    assert(out.includes('PASS | tampered ciphertext/tag in chunk 2 fails auth'), 'JVM: tampered chunk tag fails');
+    assert(out.includes('PASS | plaintext marker bytes are absent from .lck file'), 'JVM: no plaintext bytes in .lck');
+    assert(out.includes('PASS | quota exceeded stops streaming at limit'), 'JVM: quota limit abort verified');
+    const saved = path.join(PROJECT, 'tests/vaultblobcipher-jvm.txt');
+    assert(fs.existsSync(saved), 'tests/vaultblobcipher-jvm.txt recorded');
+    assert(fs.readFileSync(saved, 'utf8').includes('0 failed'), 'saved JVM log shows 0 failed');
+  });
+
+  /* ---------- 19. v1.0.5 Android 정적 검사 ---------- */
+  await test('19. v1.0.5 Android/JS 정적 검사: VaultBlobCipher·LockOnBlobStore·lockon.local·206 Range·세션 키 0 초기화·영상 탭·QUOTA_CONFIG', async () => {
+    const javaDir = path.join(PROJECT, 'android/app/src/main/java/com/aegisvault/app');
+    const cipher = fs.readFileSync(path.join(javaDir, 'VaultBlobCipher.java'), 'utf8');
+    const store = fs.readFileSync(path.join(javaDir, 'LockOnBlobStore.java'), 'utf8');
+    const client = fs.readFileSync(path.join(javaDir, 'LockOnWebViewClient.java'), 'utf8');
+    const mainJava = fs.readFileSync(path.join(javaDir, 'MainActivity.java'), 'utf8');
+    const html = fs.readFileSync(HTML_PATH, 'utf8');
+    // VaultBlobCipher (순수 Java)
+    assert(!/import\s+android\./.test(cipher), 'VaultBlobCipher is pure Java (no android imports)');
+    assert(cipher.includes("MAGIC = { 'L', 'K', 'B', '1' }"), 'VaultBlobCipher magic LKB1');
+    assert(cipher.includes('DEFAULT_CHUNK_SIZE = 1024 * 1024'), 'VaultBlobCipher 1MB chunk');
+    assert(cipher.includes('AES/GCM/NoPadding') && cipher.includes('GCMParameterSpec'), 'VaultBlobCipher AES-GCM');
+    assert(cipher.includes('chunkNonce(') && cipher.includes('chunkAad('), 'per-chunk nonce + AAD');
+    assert(cipher.includes('decryptRange(') && cipher.includes('decryptChunk(') && cipher.includes('decryptToStream('), 'chunk/range/stream decrypt');
+    assert(cipher.includes('QuotaExceededException') && cipher.includes('CorruptBlobException'), 'quota + corruption exceptions');
+    // LockOnBlobStore
+    assert(store.includes('VIRTUAL_HOST = "lockon.local"'), 'virtual host lockon.local');
+    assert(store.includes('DIR_NAME = "vault_blobs"') && store.includes('getFilesDir()'), 'blob dir under getFilesDir()/vault_blobs');
+    assert(store.includes('"{id}.lck"'.replace('{id}', '')) || store.includes('.lck"'), '.lck file naming');
+    assert(store.includes('Intent.ACTION_OPEN_DOCUMENT') && store.includes('Intent.ACTION_CREATE_DOCUMENT'), 'SAF open/create document intents');
+    assert(store.includes('openInputStream(uri)') && store.includes('openOutputStream(uri)'), 'streaming via ContentResolver input/output streams');
+    assert(store.includes('parseRange(') && store.includes('206') && store.includes('Partial Content') && store.includes('Content-Range'), 'HTTP Range 206 parsing + Content-Range');
+    assert(store.includes('403') && store.includes('Forbidden'), '403 Forbidden when session locked');
+    assert(store.includes('Arrays.fill(key, (byte) 0)') && store.includes('Arrays.fill(sessionKey, (byte) 0)'), 'session key zeroized with Arrays.fill');
+    assert(store.includes('new StatFs('), 'device free space via StatFs');
+    assert(store.includes("notifyJs(\"__aegisBlobProgress\"") && store.includes("notifyJs(\"__aegisBlobImportResult\"") && store.includes("notifyJs(\"__aegisBlobExportResult\""), 'progress/import/export JS callbacks');
+    assert(store.includes('setSuppressAutoLock(true)'), 'auto-lock suppressed while picker/SAT intent open');
+    assert(store.includes('kind:') || store.includes('VaultBlobCipher.DEFAULT_CHUNK_SIZE'), 'uses VaultBlobCipher 1MB chunk size');
+    // WebView에서 VIDEO Range 요청을 가로챈다
+    assert(client.includes('extends BridgeWebViewClient') && client.includes('blobStore.interceptRequest(request)'), 'LockOnWebViewClient intercepts lockon.local before Capacitor local server');
+    assert(mainJava.includes('bridge.setWebViewClient(new LockOnWebViewClient(bridge, blobStore))'), 'MainActivity installs LockOnWebViewClient');
+    assert(mainJava.includes('installBlobStore()'), 'MainActivity installs blob store');
+    assert(/@JavascriptInterface\s+public boolean setSessionKey\(String base64Key\)/.test(mainJava), 'bridge exposes setSessionKey(base64)');
+    assert(/@JavascriptInterface\s+public void lockSession\(\)/.test(mainJava), 'bridge exposes lockSession()');
+    assert(mainJava.includes('public String pickImportBlob(String kind, long maxBytes)') && mainJava.includes('public String exportBlob(String blobId, String filename, String mime)'), 'bridge exposes pickImportBlob + exportBlob');
+    assert(mainJava.includes('public String deleteBlob(String blobId)') && mainJava.includes('public String getStorageInfo()') && mainJava.includes('public String wipeBlobs()'), 'bridge exposes deleteBlob + getStorageInfo + wipeBlobs');
+    assert(/public void onPause\(\)[\s\S]{0,220}lockSession\(\)[\s\S]{0,120}notifyJsAutoLock\("pause"\)/.test(mainJava), 'onPause zeroes session key before JS auto-lock');
+    assert(/public void onStop\(\)[\s\S]{0,220}lockSession\(\)[\s\S]{0,120}notifyJsAutoLock\("stop"\)/.test(mainJava), 'onStop zeroes session key before JS auto-lock');
+    assert(mainJava.includes('blobStore.onActivityResult(requestCode, resultCode, data)'), 'blob import/export results routed to blobStore');
+    const manifest = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+    assert(!manifest.includes('android.permission.') && !/<uses-permission/.test(manifest), 'Manifest still declares zero system permissions (no INTERNET)');
+    // JS/HTML
+    assert(html.includes('data-tab="videos"') && html.includes('>영상</button>'), 'videos tab button present');
+    assert(html.includes("media-src 'self' data: blob: https://lockon.local"), 'CSP media-src allows only local virtual host lockon.local');
+    assert(html.includes("var BLOB_HOST = 'https://lockon.local'"), 'JS BLOB_HOST = https://lockon.local');
+    assert(html.includes("var MAX_SMALL_VIDEO_BYTES = 15 * 1024 * 1024"), 'browser fallback small-video cap 15MB');
+    assert(html.includes("mode: 'quota'") && html.includes('freeLimitBytes: 100 * 1024 * 1024') && html.includes('warnRatio: 0.8') && html.includes("proPriceLabel: '₩9,900 ~ ₩12,900 (1회)'"), 'QUOTA_CONFIG constant object (mode/limit/warn/proPriceLabel)');
+    assert(html.includes('function quotaState()') && html.includes('function ensureQuotaForSize(') && html.includes('function openProModal(') && html.includes('function renderQuotaBanner('), 'quota state/ensure/pro modal/banner helpers');
+    assert(html.includes('window.__aegisBlobProgress') && html.includes('window.__aegisBlobImportResult') && html.includes('window.__aegisBlobExportResult'), 'JS blob callbacks exposed to Android');
+    assert(html.includes('function setNativeSessionKey()') && html.includes('function releaseNativeSessionKey()') && html.includes('function stopActiveVideo()'), 'session key + active video cleanup helpers');
+    assert(html.includes('function startBlobImport(') && html.includes('function startBlobExport(') && html.includes('function handleSmallVideoFile('), 'native import/export + small video fallback');
+    assert(html.includes("pickImportBlob(state.pendingBlobKind, maxBytes)"), 'JS passes remaining free quota as maxBytes to native import');
+    assert(html.includes('blobKey:') && html.includes('blobKey: bytesToB64(blobKey)'), 'blobKey stored inside encrypted settings record');
+  });
+
+  /* ---------- 20. 영상 탭 + 네이티브 스트리밍 흐름 ---------- */
+  await test('20. v1.0.5 영상 탭·네이티브 스트리밍 가져오기·금고 내 206 Range 재생(src)·스트리밍 내보내기·잠금 시 video src 해제+세션 키 0 초기화', async () => {
+    const nb = makeNativeBridge(PEPPER);
+    const app = bootApp({ nativeBridge: nb.bridge });
+    try {
+      await openVaultFresh(app);
+      // 5개 탭
+      const tabs = Array.from(app.document.querySelectorAll('.vault-tab')).map(b => b.getAttribute('data-tab'));
+      assertEq(tabs.join(','), 'notes,photos,videos,files,security', '5 vault tabs incl. videos');
+      // 세션 키가 blobKey 와 일치하는지 (독립 복호화로 settings.blobKey 확인)
+      assert(nb.calls.sessionKey.length >= 1, 'setSessionKey called on unlock');
+      const cmap = await cryptoMapForSecret(app, PAT_STR, { pepper: PEPPER });
+      const settingsRec = cmap.decrypted.find(o => o.kind === 'settings');
+      assert(!!settingsRec && typeof settingsRec.blobKey === 'string' && Buffer.from(settingsRec.blobKey, 'base64').length === 32, 'encrypted settings holds 32-byte blobKey');
+      assertEq(nb.calls.sessionKey[nb.calls.sessionKey.length - 1], settingsRec.blobKey, 'native session key == encrypted settings.blobKey');
+      assert(!cmap.decrypted.some(o => o.blobKey && o.kind !== 'settings'), 'blobKey only in settings record');
+
+      // 영상 탭
+      app.switchTab('videos');
+      await waitFor(() => app.byId('fabBtn'), 3000, 'videos fab');
+      assertEq(app.byId('fabBtn').textContent, '+ 영상 추가', 'videos FAB label');
+      assert(app.byId('vaultMain').textContent.includes('아직 저장된 영상이 없습니다'), 'videos empty card');
+      assert(!app.byId('videoAndroidOnlyBadge'), 'no android-only badge when native blob bridge present');
+
+      // 가져오기
+      app.clickEl(app.byId('fabBtn'));
+      await waitFor(() => nb.calls.blobImport.length === 1, 3000, 'pickImportBlob called');
+      assertEq(nb.calls.blobImport[0].kind, 'video', 'pickImportBlob kind video');
+      assertEq(nb.calls.blobImport[0].maxBytes, 100 * 1024 * 1024, 'maxBytes = remaining free quota (100MB)');
+      assert(app.isVisible('busyOverlay'), 'busy overlay shown during streaming encrypt');
+      assert(app.toastText().includes('영상을 선택하세요'), 'toast asks to pick a video');
+      // 진행률 콜백
+      app.window.__aegisBlobProgress({ op: 'import', blobId: hexId('a'), read: 1048576, total: 3145728 });
+      assert(app.byId('busyText').textContent.includes('암호화 저장 중… 33%'), 'progress updates busy text with percent (33%)');
+      app.window.__aegisBlobProgress(JSON.stringify({ op: 'import', blobId: hexId('a'), read: 3145728, total: 3145728 }));
+      assert(app.byId('busyText').textContent.includes('100%'), 'progress accepts JSON string and reaches 100%');
+      // 결과
+      app.window.__aegisBlobImportResult({ status: 'ok', kind: 'video', blobId: hexId('a'), name: 'clip.mp4', mime: 'video/mp4', size: 3145728 });
+      await waitFor(() => app.document.querySelectorAll('.item-card[data-kind="video"]').length === 1 && !app.isVisible('busyOverlay'), 5000, 'video item saved');
+      assert(app.toastText().includes('영상을 암호화해 저장했습니다'), 'video saved toast');
+      assert(app.byId('fabBtn') && app.isVisible('vaultScreen'), 'stays on videos tab after import');
+      // 메타데이터는 암호화되어 저장(평문 파일명 0), 영상 바이트는 IDB에 없음
+      const dump = await app.dumpStorage();
+      assert(!app.storageSearchText(dump).includes('clip.mp4'), 'video metadata encrypted (filename not in plaintext storage)');
+      assertEq(dump.idb.length, 2, 'IDB = settings + video metadata only (2 records, no video bytes)');
+      const cmap2 = await cryptoMapForSecret(app, PAT_STR, { pepper: PEPPER });
+      const vRec = cmap2.decrypted.find(o => o.kind === 'video');
+      assert(!!vRec && vRec.blobId === hexId('a') && vRec.size === 3145728 && vRec.mime === 'video/mp4' && !('dataUrl' in vRec), 'video record: kind/blobId/size/mime, no dataUrl');
+
+      // 상세: 금고 안 인라인 재생
+      let pauseCount = 0;
+      const origPause = app.window.HTMLMediaElement.prototype.pause;
+      app.window.HTMLMediaElement.prototype.pause = function () { pauseCount++; };
+      app.clickEl(app.document.querySelector('.item-card[data-kind="video"]'));
+      await waitFor(() => app.byId('detailVideo'), 3000, 'video detail');
+      const vEl = app.byId('detailVideo');
+      const srcAttr = vEl.getAttribute('src') || vEl.src;
+      assertEq(srcAttr, 'https://lockon.local/blob/' + hexId('a') + '?mime=video%2Fmp4', 'video src = lockon.local virtual host blob URL (no network)');
+      assert(vEl.controls === true && vEl.hasAttribute('playsinline'), 'video has controls + playsinline');
+      assert(app.probe().activeVideo, 'probe.activeVideo true while detail open');
+      assert(app.byId('detailVideoNote') && app.byId('detailVideoNote').textContent.includes('평문 임시 파일은 만들지 않'), 'detail note explains chunk streaming/no temp plaintext');
+      // 스트리밍 내보내기
+      app.clickEl(app.byId('detailDownloadBtn'));
+      await waitFor(() => nb.calls.blobExport.length === 1, 3000, 'exportBlob called');
+      assertEq(nb.calls.blobExport[0].blobId, hexId('a'), 'exportBlob blobId');
+      assertEq(nb.calls.blobExport[0].filename, 'clip.mp4', 'exportBlob filename');
+      assertEq(nb.calls.blobExport[0].mime, 'video/mp4', 'exportBlob mime');
+      assert(app.isVisible('busyOverlay'), 'busy overlay during stream export');
+      assert(app.toastText().includes('저장할 위치를 선택하세요'), 'export toast asks location');
+      app.window.__aegisBlobExportResult({ status: 'ok' });
+      assert(app.toastText().includes('파일을 저장했습니다'), 'export ok toast');
+      assert(!app.isVisible('busyOverlay'), 'busy hidden after export');
+      // 백그라운드 전환(네이티브 onPause) → 영상 정지·src 제거·세션 키 0
+      const lockBefore = nb.calls.lockSession;
+      app.window.__aegisNativeAutoLock('pause');
+      assert(!app.probe().unlocked && app.probe().blobKeyNull, 'locked: unlocked=false + blobKey zeroized');
+      assert(nb.calls.lockSession > lockBefore, 'lockSession() called on background lock');
+      assert(!app.probe().activeVideo, 'activeVideo cleared on lock');
+      assert(pauseCount >= 1, 'video.pause() called on lock');
+      assert(vEl.getAttribute('src') === null, 'video src attribute removed on lock');
+      assert(app.byId('vaultMain').children.length === 0, 'decrypted DOM cleared on lock');
+      assertEq(app.errors.length, 0, 'no runtime errors in streaming flow');
+      app.window.HTMLMediaElement.prototype.pause = origPause;
+
+      // 재해제 → 영상 목록 유지 + 삭제 시 deleteBlob 호출
+      assertEq(await app.unlockWithPattern(PAT), true, 'unlock again after background lock');
+      app.clickEl(app.byId('doorSkipBtn'));
+      await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
+      app.switchTab('videos');
+      await waitFor(() => app.document.querySelectorAll('.item-card[data-kind="video"]').length === 1, 3000, 'video persisted');
+      app.clickEl(app.document.querySelector('.item-card[data-kind="video"]'));
+      await waitFor(() => app.byId('detailDeleteBtn'), 3000, 'video detail 2');
+      app.clickEl(app.byId('detailDeleteBtn'));
+      await waitFor(() => app.byId('confirmOkBtn'), 3000, 'delete confirm');
+      app.clickEl(app.byId('confirmOkBtn'));
+      await waitFor(() => nb.calls.blobDelete.includes(hexId('a')) && app.document.querySelectorAll('.item-card[data-kind="video"]').length === 0, 4000, 'blob deleted');
+      assert(app.toastText().includes('삭제했습니다'), 'delete toast');
+      assertEq(app.errors.length, 0, 'no runtime errors after delete');
+    } finally { app.cleanup(); }
+  });
+
+  /* ---------- 21. 무료 100MB 한도 UX ---------- */
+  await test('21. v1.0.5 무료 100MB 한도: 0~79% 방해 없음 · 80% 닫기 가능 예고 배너 · 100% 도달/초과 추가 차단+Pro 모달 · 기존 파일 열람·재생·다운로드·삭제 평생 무료 · 테스트용 Pro 토글', async () => {
+    const MB = 1024 * 1024;
+    const nb = makeNativeBridge(PEPPER);
+    const app = bootApp({ nativeBridge: nb.bridge });
+    try {
+      await openVaultFresh(app);
+      // 0% ~ 79%: 배너·모달 없음
+      await nativeAddBlob(app, nb, { blobId: hexId('1'), name: 'v79.mp4', size: 79 * MB });
+      assert(!app.byId('quotaWarnBanner'), '79%: no quota banner (0~79% unobstructed)');
+      app.switchTab('notes');
+      assert(!app.byId('quotaWarnBanner'), '79%: no banner on notes tab');
+      app.switchTab('security');
+      await waitFor(() => app.byId('quotaUsageText'), 3000, 'security quota text');
+      assert(app.byId('quotaUsageText').textContent.includes('79.00 MB') && app.byId('quotaUsageText').textContent.includes('(79%)'), 'security tab shows 79.00 MB (79%)');
+      assert(app.byId('proPriceText').textContent.includes('₩9,900 ~ ₩12,900 (1회)') && app.byId('proPriceText').textContent.includes('테스트 모드'), 'security tab shows Pro price + test mode');
+
+      // 80%: 예고 배너(닫기 가능)
+      await nativeAddBlob(app, nb, { blobId: hexId('2'), name: 'v1.mp4', size: 1 * MB });
+      await waitFor(() => app.byId('quotaWarnBanner'), 3000, '80% banner');
+      assert(app.byId('quotaWarnText').textContent.includes('무료 한도 100MB 중') && app.byId('quotaWarnText').textContent.includes('80.00 MB') && app.byId('quotaWarnText').textContent.includes('(80%)') && app.byId('quotaWarnText').textContent.includes('Pro에서 무제한'), '80% banner text');
+      assert(!app.byId('proModalTitle'), 'no Pro modal at 80% (banner only)');
+      app.clickEl(app.byId('quotaWarnClose'));
+      assert(!app.byId('quotaWarnBanner'), 'banner dismissible');
+      app.switchTab('notes');
+      assert(!app.byId('quotaWarnBanner'), 'dismiss persists across tabs in session');
+      app.switchTab('videos');
+      assert(!app.byId('quotaWarnBanner'), 'dismissed banner stays hidden on videos');
+      assert(app.byId('quotaProBtn') === null, 'banner controls gone after dismiss');
+
+      // 100% 도달 (80 + 20 = 100MB)
+      await nativeAddBlob(app, nb, { blobId: hexId('3'), name: 'v20.mp4', size: 20 * MB });
+      await waitFor(() => app.byId('quotaWarnBanner'), 3000, '100% reached banner');
+      assert(app.byId('quotaWarnBanner').className.includes('reached'), '100% banner marked reached');
+      assert(app.byId('quotaWarnText').textContent.includes('무료 한도 100MB를 모두 사용했습니다') && app.byId('quotaWarnText').textContent.includes('100%'), '100% reached banner text');
+      assert(app.byId('quotaWarnText').textContent.includes('계속 무료'), 'banner states existing files stay free');
+
+      // 한도 도달 상태에서도 메모 추가(노트 무제한)·기존 영상 열람·재생·다운로드 가능
+      await app.addNote('한도 도달 메모', '노트는 한도와 무관하게 저장됩니다.');
+      assert(app.byId('vaultMain').textContent.includes('한도 도달 메모'), 'notes are not blocked by quota');
+      const beforeImport = nb.calls.blobImport.length;
+      app.switchTab('videos');
+      await waitFor(() => app.document.querySelectorAll('.item-card[data-kind="video"]').length === 3, 3000, '3 videos listed at 100%');
+      app.clickEl(app.document.querySelector('.item-card[data-kind="video"]'));
+      await waitFor(() => app.byId('detailVideo'), 3000, 'existing video detail at 100%');
+      assert((app.byId('detailVideo').getAttribute('src') || '').startsWith('https://lockon.local/blob/'), 'existing video still playable at 100% (lifetime free)');
+      app.clickEl(app.byId('detailDownloadBtn'));
+      await waitFor(() => nb.calls.blobExport.length === 1, 3000, 'existing video downloadable at 100%');
+      app.window.__aegisBlobExportResult({ status: 'ok' });
+      app.clickEl(app.byId('detailCloseBtn'));
+      await waitFor(() => !app.isVisible('modalRoot'), 2000, 'detail closed');
+
+      // 새 영상 추가 시도 → Pro 안내 모달(결제 없음·테스트 모드 명시)
+      app.clickEl(app.byId('fabBtn'));
+      await waitFor(() => app.byId('proModalTitle'), 3000, 'Pro modal at 100%');
+      assertEq(nb.calls.blobImport.length, beforeImport, 'native picker NOT opened when quota reached');
+      assert(app.byId('proModalTitle').textContent.includes('무료 저장 공간 100MB를 모두 사용했습니다'), 'Pro modal title at limit');
+      const pmText = app.byId('proModalText').textContent;
+      assert(pmText.includes('테스트 모드') && pmText.includes('₩9,900 ~ ₩12,900 (1회)') && pmText.includes('평생 무료'), 'Pro modal text: test mode + price + lifetime free existing files');
+      assert(app.byId('proActivateTestBtn') && app.byId('proActivateTestBtn').textContent === '테스트용 Pro 활성화', 'Pro modal has test activation button');
+      // 닫기 → 아무 변화 없음
+      app.clickEl(app.byId('proCloseBtn'));
+      assert(!app.probe().proActive, 'closing Pro modal leaves Pro off');
+      // 다시 열어 테스트용 Pro 활성화
+      app.clickEl(app.byId('fabBtn'));
+      await waitFor(() => app.byId('proActivateTestBtn'), 3000, 'Pro modal again');
+      app.clickEl(app.byId('proActivateTestBtn'));
+      await waitFor(() => app.probe().proActive, 3000, 'Pro active');
+      assert(app.toastText().includes('테스트용 Pro가 활성화되었습니다'), 'Pro test toast');
+      const proRec = JSON.parse(app.window.localStorage.getItem('av_pro'));
+      assert(proRec.pro === true && proRec.test === true, 'av_pro stores {pro:true,test:true} (non-secret test toggle)');
+      assert(!app.byId('quotaWarnBanner'), 'banner hidden when Pro active');
+      app.switchTab('security');
+      await waitFor(() => app.byId('proTestToggle'), 3000, 'pro toggle in security');
+      assert(app.byId('proTestToggle').checked === true, 'security Pro test toggle checked');
+      assert(app.byId('quotaUsageText').textContent.includes('Pro 활성화됨(테스트 모드)'), 'security usage text reflects Pro active');
+
+      // Pro 활성화 중에는 한도 없이 추가(maxBytes 0)
+      await nativeAddBlob(app, nb, { blobId: hexId('4'), name: 'pro50.mp4', size: 50 * MB });
+      assertEq(nb.calls.blobImport[nb.calls.blobImport.length - 1].maxBytes, 0, 'Pro: maxBytes 0 (unlimited)');
+      assert(!app.byId('quotaWarnBanner'), 'no banner after Pro add (150MB total)');
+      app.switchTab('security');
+      await waitFor(() => app.byId('quotaUsageText'), 3000, 'quota text after pro add');
+      assert(app.byId('quotaUsageText').textContent.includes('150.0') || app.byId('quotaUsageText').textContent.includes('150.00 MB'), 'usage 150MB shown under Pro');
+
+      // 테스트용 Pro 토글 끄기 → 다시 100% 초과 상태 배너
+      const tg = app.byId('proTestToggle');
+      tg.checked = false;
+      tg.dispatchEvent(new app.window.Event('change', { bubbles: true }));
+      await waitFor(() => !app.probe().proActive, 3000, 'Pro off');
+      assert(app.window.localStorage.getItem('av_pro') === null, 'av_pro removed when toggled off');
+      app.switchTab('videos');
+      await waitFor(() => app.byId('quotaWarnBanner'), 3000, 'reached banner back after Pro off');
+      assert(app.byId('quotaWarnText').textContent.includes('150%'), '150MB shows 150% usage label');
+      const beforeImport2 = nb.calls.blobImport.length;
+      app.clickEl(app.byId('fabBtn'));
+      await waitFor(() => app.byId('proModalTitle'), 3000, 'Pro modal after Pro off');
+      assertEq(nb.calls.blobImport.length, beforeImport2, 'add blocked again after Pro off');
+      app.clickEl(app.byId('proCloseBtn'));
+      assertEq(app.errors.length, 0, 'no runtime errors in quota flow');
+    } finally { app.cleanup(); }
+
+    // 초과 추가 시도(quota_exceeded): 남은 10MB 보다 큰 영상 → Pro 모달
+    const nb2 = makeNativeBridge(PEPPER);
+    const app2 = bootApp({ nativeBridge: nb2.bridge });
+    try {
+      await openVaultFresh(app2);
+      await nativeAddBlob(app2, nb2, { blobId: hexId('5'), name: 'v90.mp4', size: 90 * MB });
+      const beforeItems = app2.probe().itemCount;
+      app2.clickEl(app2.byId('fabBtn'));
+      await waitFor(() => nb2.calls.blobImport.length === 2, 3000, 'second import started');
+      assertEq(nb2.calls.blobImport[1].maxBytes, 10 * MB, 'remaining quota 10MB passed to native');
+      app2.window.__aegisBlobImportResult({ status: 'quota_exceeded', kind: 'video', limit: 10 * MB, attempted: 12 * MB });
+      await waitFor(() => app2.byId('proModalTitle'), 3000, 'Pro modal on quota_exceeded');
+      assert(app2.byId('proModalTitle').textContent.includes('넘어 추가할 수 없습니다'), 'over-limit modal title');
+      assert(app2.byId('proModalText').textContent.includes('무료 한도를 넘습니다') && app2.byId('proModalText').textContent.includes('12.00 MB'), 'over-limit modal explains attempted size');
+      assert(!app2.isVisible('busyOverlay'), 'busy hidden after quota_exceeded');
+      assertEq(app2.probe().itemCount, beforeItems, 'no item saved on quota_exceeded');
+      app2.clickEl(app2.byId('proCloseBtn'));
+      // 같은 앱에서 남은 한도(10MB)보다 큰 사진(8MB?)이 아니라 파일 추가는 10MB 한도 내 가능: 1MB 파일은 추가됨
+      await app2.addFile(app2.makeFile('ok.txt', 'text/plain', 'FITS_IN_10MB'));
+      assertEq(app2.probe().itemCount, beforeItems + 1, '1MB-ish small file within remaining quota allowed');
+      // 그 다음 10MB 초과 시도(웹 사진은 8MB 상한이므로 영상 소형 폴백 > 남은 용량은 다음 행위로 확인): 한도가 100% 넘으면 추가 차단
+      app2.switchTab('videos');
+      await waitFor(() => app2.byId('quotaWarnBanner'), 3000, 'banner after 90MB');
+      assertEq(app2.errors.length, 0, 'no runtime errors in over-limit flow');
+    } finally { app2.cleanup(); }
+  });
+
+  /* ---------- 22. 브리지 없는 환경(미니앱·브라우저) 폴백 ---------- */
+  await test('22. v1.0.5 브리지 없는 환경(미니앱·브라우저): 영상 탭 안드로이드 전용 안내 배지 · 15MB 이하 소형 영상 IndexedDB+ObjectURL 재생 · 15MB 초과 거부 · 모달 닫기/잠금 시 ObjectURL 해제', async () => {
+    const app = bootApp();
+    try {
+      await openVaultFresh(app);
+      app.switchTab('videos');
+      await waitFor(() => app.byId('fabBtn'), 3000, 'videos fab (no bridge)');
+      assert(!!app.byId('videoAndroidOnlyBadge'), 'android-only badge visible without native bridge');
+      assert(app.byId('videoAndroidOnlyBadge').textContent.includes('안드로이드 앱'), 'badge explains Android-only streaming');
+      assert(app.byId('vaultMain').textContent.includes('15MB 이하 소형 영상'), 'empty card mentions 15MB small-video fallback');
+      // 파일 탭에는 대용량 파일 버튼 없음
+      app.switchTab('files');
+      await waitFor(() => app.byId('fabBtn'), 3000, 'files fab (no bridge)');
+      assert(!app.byId('fabLargeBtn'), 'no large-file native FAB without bridge');
+      // 보안 탭 안내
+      app.switchTab('security');
+      await waitFor(() => app.byId('deviceStorageText'), 3000, 'device storage text');
+      assert(app.byId('deviceStorageText').textContent.includes('브라우저·미니앱 모드'), 'security tab: browser/mini-app mode note');
+      assert(app.byId('streamInfoText').textContent.includes('브라우저·미니앱 모드 — 15MB 이하 소형 영상만 지원'), 'security tab: streaming info fallback text');
+
+      // 소형 영상 추가 (IndexedDB ObjectURL 폴백)
+      app.switchTab('videos');
+      await waitFor(() => app.byId('fabBtn'), 3000, 'videos fab 2');
+      app.clickEl(app.byId('fabBtn'));
+      await waitFor(() => app.byId('filePickerInput'), 3000, 'video picker');
+      assertEq(app.byId('filePickerInput').accept, 'video/*', 'video picker accept=video/*');
+      app.setPickerFile(app.makeFile('small.mp4', 'video/mp4', Buffer.alloc(2048, 7)));
+      await waitFor(() => app.document.querySelectorAll('.item-card[data-kind="video"]').length === 1, 5000, 'small video saved');
+      assert(app.toastText().includes('영상을 암호화해 저장했습니다'), 'small video saved toast');
+      assert(app.byId('vaultMain').textContent.includes('금고 내 저장'), 'small video card tagged 금고 내 저장');
+      const dump = await app.dumpStorage();
+      assert(!app.storageSearchText(dump).includes('small.mp4'), 'small video metadata encrypted at rest');
+      // 상세 재생: ObjectURL
+      const origCreate = app.window.URL.createObjectURL;
+      let revoked = [];
+      app.window.URL.revokeObjectURL = (u) => { revoked.push(u); };
+      app.clickEl(app.document.querySelector('.item-card[data-kind="video"]'));
+      await waitFor(() => app.byId('detailVideo'), 3000, 'small video detail');
+      const src = app.byId('detailVideo').getAttribute('src') || '';
+      assert(src.startsWith('blob:'), 'small video plays via ObjectURL blob: src');
+      assert(app.probe().activeVideo, 'activeVideo set for small video');
+      assert(app.byId('detailVideoNote').textContent.includes('15MB 이하'), 'detail note explains small-video ObjectURL');
+      app.clickEl(app.byId('detailCloseBtn'));
+      await waitFor(() => !app.probe().activeVideo, 2000, 'video cleared on modal close');
+      assert(revoked.length >= 1 && revoked[0] === src, 'ObjectURL revoked when modal closes');
+      // 15MB 초과 영상 거부
+      app.clickEl(app.byId('fabBtn'));
+      await waitFor(() => app.byId('filePickerInput'), 3000, 'video picker 2');
+      app.setPickerFile(app.makeFile('huge.mp4', 'video/mp4', Buffer.alloc(15 * 1024 * 1024 + 1, 1)));
+      await waitFor(() => app.toastText().includes('15MB를 넘는 영상'), 3000, '15MB reject toast');
+      assertEq(app.document.querySelectorAll('.item-card[data-kind="video"]').length, 1, 'huge video not saved');
+      // 사용량 표시(소형 영상 1개)
+      app.switchTab('security');
+      await waitFor(() => app.byId('quotaUsageText'), 3000, 'quota usage text');
+      assert(app.byId('quotaUsageText').textContent.includes('2.0 KB'), 'security usage shows 2.0 KB for small video');
+      assert(!app.byId('quotaWarnBanner'), 'no banner at tiny usage');
+      assertEq(app.errors.length, 0, 'no runtime errors in bridge-less fallback');
+    } finally { app.cleanup(); }
+  });
+
+  /* ---------- 23. 저장 공간 표시 · 취소/실패/잠금 흐름 · 대용량 파일 · 초기화 ---------- */
+  await test('23. v1.0.5 저장 공간 표시(StatFs 응답)·가져오기 취소/실패/locked·잠긴 사이 도착 결과 폐기·대용량 파일 스트리밍·내보내기 not_found/locked·초기화 시 wipeBlobs', async () => {
+    const nb = makeNativeBridge(PEPPER, { storageInfo: { available: true, freeBytes: 5 * 1024 * 1024 * 1024, vaultUsedBytes: 3 * 1024 * 1024, blobCount: 2, blobBytes: 3 * 1024 * 1024 } });
+    const app = bootApp({ nativeBridge: nb.bridge });
+    try {
+      await openVaultFresh(app);
+      app.switchTab('security');
+      await waitFor(() => app.byId('deviceStorageText'), 3000, 'device storage text');
+      const ds = app.byId('deviceStorageText').textContent;
+      assert(ds.includes('5.00 GB') && ds.includes('3.00 MB') && ds.includes('암호화 파일 2개'), 'security tab shows device free space + vault used (StatFs mock)');
+      assert(app.byId('streamInfoText').textContent.includes('vault_blobs') && app.byId('streamInfoText').textContent.includes('Range 206'), 'security tab shows native streaming info');
+
+      // 가져오기 취소
+      app.switchTab('videos');
+      await waitFor(() => app.byId('fabBtn'), 3000, 'videos fab');
+      app.clickEl(app.byId('fabBtn'));
+      await waitFor(() => nb.calls.blobImport.length === 1 && app.isVisible('busyOverlay'), 3000, 'import started');
+      app.window.__aegisBlobImportResult({ status: 'cancelled', kind: 'video' });
+      assert(app.toastText().includes('영상 선택을 취소했습니다'), 'cancel toast');
+      assert(!app.isVisible('busyOverlay'), 'busy hidden after cancel');
+      assertEq(app.probe().itemCount, 1, 'no item saved on cancel (only settings)');
+      // 취소 후에는 guard 해제 → 바로 잠금 가능
+      app.window.__aegisNativeAutoLock('pause');
+      assert(!app.probe().unlocked, 'auto-lock works right after cancelled picker (guard cleared)');
+      assert(app.isVisible('lockScreen'), 'lock screen shown');
+
+      // 잠금 상태에서 pickImportBlob → locked 안내
+      nb.bridge.pickImportBlob = (kind, max) => { nb.calls.blobImport.push({ kind: String(kind), maxBytes: Number(max) }); return 'locked'; };
+      assertEq(await app.unlockWithPattern(PAT), true, 'unlock again');
+      app.clickEl(app.byId('doorSkipBtn'));
+      await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped');
+      app.switchTab('videos');
+      await waitFor(() => app.byId('fabBtn'), 3000, 'videos fab 2');
+      app.clickEl(app.byId('fabBtn'));
+      assert(app.toastText().includes('금고 세션이 잠겨 있습니다'), 'locked toast when native returns locked');
+      assert(!app.isVisible('busyOverlay'), 'no busy overlay when locked');
+
+      // 실패 결과
+      nb.bridge.pickImportBlob = (kind, max) => { nb.calls.blobImport.push({ kind: String(kind), maxBytes: Number(max) }); return 'started'; };
+      app.clickEl(app.byId('fabBtn'));
+      await waitFor(() => app.isVisible('busyOverlay'), 3000, 'import started 2');
+      app.window.__aegisBlobImportResult({ status: 'error', kind: 'video' });
+      assert(app.toastText().includes('암호화 저장에 실패했습니다'), 'error toast on import failure');
+      assert(!app.isVisible('busyOverlay'), 'busy hidden after failure');
+
+      // 금고가 잠긴 사이 도착한 OK 결과 → 즉시 deleteBlob 폐기(메타데이터 저장 안 함)
+      app.clickEl(app.byId('fabBtn'));
+      await waitFor(() => app.isVisible('busyOverlay'), 3000, 'import started 3');
+      app.window.dispatchEvent(new app.window.Event('pagehide'));
+      await waitFor(() => !app.probe().unlocked, 3000, 'locked by pagehide');
+      const delBefore = nb.calls.blobDelete.length;
+      app.window.__aegisBlobImportResult({ status: 'ok', kind: 'video', blobId: hexId('9'), name: 'late.mp4', mime: 'video/mp4', size: 5000 });
+      await waitFor(() => nb.calls.blobDelete.includes(hexId('9')), 3000, 'late blob deleted');
+      assert(nb.calls.blobDelete.length === delBefore + 1, 'deleteBlob called for result arriving after lock');
+      assert(app.probe().itemCount === 0, 'no item saved for late result (locked state cleared)');
+
+      // 대용량 파일 스트리밍 가져오기 (files 탭 #fabLargeBtn)
+      assertEq(await app.unlockWithPattern(PAT), true, 'unlock for large file');
+      app.clickEl(app.byId('doorSkipBtn'));
+      await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
+      app.switchTab('files');
+      await waitFor(() => app.byId('fabLargeBtn'), 3000, 'large file fab');
+      app.clickEl(app.byId('fabLargeBtn'));
+      await waitFor(() => nb.calls.blobImport[nb.calls.blobImport.length - 1].kind === 'file', 3000, 'pickImportBlob file');
+      app.window.__aegisBlobImportResult({ status: 'ok', kind: 'file', blobId: hexId('b'), name: 'big-archive.zip', mime: 'application/zip', size: 700 * 1024 * 1024 });
+      await waitFor(() => app.document.querySelectorAll('.item-card[data-kind="file"]').length === 1, 5000, 'large file item');
+      assert(app.byId('vaultMain').textContent.includes('big-archive.zip'), 'large file listed in files tab');
+      assert(app.toastText().includes('파일을 암호화해 저장했습니다'), 'large file saved toast');
+      app.clickEl(app.document.querySelector('.item-card[data-kind="file"]'));
+      await waitFor(() => app.byId('detailBlobFileNote'), 3000, 'blob file detail');
+      assert(!app.byId('fileTextPreview'), 'no text preview for blob-backed file');
+      app.clickEl(app.byId('detailDownloadBtn'));
+      await waitFor(() => nb.calls.blobExport.length === 1, 3000, 'exportBlob for large file');
+      assertEq(nb.calls.blobExport[0].filename, 'big-archive.zip', 'large file export filename');
+      assertEq(nb.calls.blobExport[0].mime, 'application/zip', 'large file export mime');
+      app.window.__aegisBlobExportResult({ status: 'cancelled' });
+      assert(app.toastText().includes('파일 저장을 취소했습니다'), 'export cancel toast');
+      app.clickEl(app.byId('detailCloseBtn'));
+
+      // export not_found / locked 반환 안내
+      nb.bridge.exportBlob = (blobId, filename, mime) => { nb.calls.blobExport.push({ blobId: String(blobId), filename: String(filename), mime: String(mime) }); return 'not_found'; };
+      app.clickEl(app.document.querySelector('.item-card[data-kind="file"]'));
+      await waitFor(() => app.byId('detailDownloadBtn'), 3000, 'detail again');
+      app.clickEl(app.byId('detailDownloadBtn'));
+      assert(app.toastText().includes('암호화된 데이터를 찾을 수 없습니다'), 'export not_found toast');
+      nb.bridge.exportBlob = (blobId, filename, mime) => { nb.calls.blobExport.push({ blobId: String(blobId), filename: String(filename), mime: String(mime) }); return 'locked'; };
+      app.clickEl(app.byId('detailDownloadBtn'));
+      assert(app.toastText().includes('금고 세션이 잠겨 있습니다'), 'export locked toast');
+      app.clickEl(app.byId('detailCloseBtn'));
+
+      // 초기화 → wipeBlobs + av_pro 제거 + 금고 초기화 화면
+      app.window.localStorage.setItem('av_pro', JSON.stringify({ pro: true, test: true, since: 1 }));
+      app.switchTab('security');
+      await waitFor(() => app.byId('resetVaultBtn'), 3000, 'reset button');
+      app.clickEl(app.byId('resetVaultBtn'));
+      await waitFor(() => app.byId('confirmOkBtn'), 3000, 'reset confirm');
+      app.clickEl(app.byId('confirmOkBtn'));
+      await waitFor(() => app.isVisible('setupScreen'), 5000, 'setup screen after reset');
+      assert(nb.calls.wipeBlobs >= 1, 'wipeBlobs() called on full reset');
+      assert(app.window.localStorage.getItem('av_pro') === null, 'av_pro cleared on reset');
+      assert(nb.calls.lockSession >= 1, 'lockSession called on reset');
+      assertEq(app.errors.length, 0, 'no runtime errors in storage/edge flow');
+    } finally { app.cleanup(); }
+  });
+
   /* ---------- 결과 저장 ---------- */
   const summary = '\n========================================\nTOTAL: ' + pass + ' passed, ' + fail + ' failed\n' + resultsLog.join('\n') + '\n';
   console.log(summary);
   if (fail > 0) {
     console.log('FAILURES:\n' + failures.map(f => ' - ' + f).join('\n'));
   }
-  fs.writeFileSync(RESULTS_PATH, 'LockOn (락온) v1.0.4 test results @ ' + new Date().toISOString() + '\n' + summary + (fail ? '\nFAILURES:\n' + failures.map(f => ' - ' + f).join('\n') + '\n' : ''));
+  fs.writeFileSync(RESULTS_PATH, 'LockOn (락온) v1.0.5 test results @ ' + new Date().toISOString() + '\n' + summary + (fail ? '\nFAILURES:\n' + failures.map(f => ' - ' + f).join('\n') + '\n' : ''));
   process.exit(fail === 0 ? 0 : 1);
 }
 

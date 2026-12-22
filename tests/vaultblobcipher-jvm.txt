@@ -1,0 +1,35 @@
+PASS | encrypt returns plainSize 5MB+123 (5243003)
+PASS | progress callback invoked (7 calls, last=5243003)
+PASS | header version = 1
+PASS | header chunkSize = 1048576
+PASS | header plainSize == 5243003
+PASS | chunkCount == 6 (got 6)
+PASS | file size == header+plain+6*16 (5243131)
+PASS | last chunk plain length 123
+PASS | file magic 'LKB1'
+PASS | full decrypt roundtrip equals original 5MB+123
+PASS | wrong key rejected (GCM auth failure)
+PASS | per-chunk nonces are unique
+PASS | chunk 0 nonce == baseNonce
+PASS | random-access Range decrypt slices match (11 ranges incl. cross-chunk boundaries)
+PASS | decryptToStream roundtrip equals original
+PASS | plaintext marker bytes are absent from .lck file
+PASS | first plaintext bytes absent from .lck file
+PASS | tampered ciphertext/tag in chunk 2 fails auth
+PASS | chunk 1 still decrypts independently (chunk isolation)
+PASS | full stream decrypt aborts on tampered chunk 2
+PASS | range decrypt spanning tampered chunk fails
+PASS | tampered GCM tag in chunk 2 fails auth
+PASS | restored chunk 2 decrypts again
+PASS | tampered header baseNonce breaks chunk auth
+PASS | bad magic rejected on parseHeader
+PASS | tampered header chunkSize breaks chunk auth
+PASS | edge sizes roundtrip (0, 1, 15, 16, 1MB-1, 1MB, 1MB+1, 2MB)
+PASS | quota exceeded stops streaming at limit (3145728 > 2097652)
+PASS | exact limit size is allowed
+PASS | custom 64KB chunk size: chunkCount=81, random range ok
+PASS | out-of-range chunk index rejected
+PASS | out-of-bounds range rejected
+PASS | 16-byte key rejected (requires AES-256 32 bytes)
+----------------------------------------
+VaultBlobCipher JVM: 33 passed, 0 failed

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0F1115">
-<meta name="app-version" content="1.0.4">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'none'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="app-version" content="1.0.5">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob: https://lockon.local; font-src 'none'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <title>락온</title>
 <style>
 :root {
@@ -328,6 +328,27 @@ select.field { padding-right: 34px; }
 @media (min-width: 620px) {
   .modal-root { align-items: center; }
 }
+
+/* ============ LockOn v1.0.5: 영상 탭 · 스트리밍 재생 · 무료 100MB 한도 ============ */
+.fab-holder { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.fab-secondary {
+  height: 46px; padding: 0 16px; font-size: 13px; border-radius: 999px;
+  border: 1px solid rgba(229,192,123,.45); background: rgba(19,26,39,.92); color: var(--gold-hi);
+  font-weight: 700; box-shadow: 0 8px 22px rgba(0,0,0,.45); display: flex; align-items: center; gap: 6px;
+}
+.fab-secondary:active { transform: scale(.97); }
+.video-badge { color: #9ad0ff; border-color: rgba(120,170,240,.4); }
+.detail-video { width: 100%; max-height: 56vh; border-radius: 12px; background: #000; border: 1px solid var(--line-soft); display: block; margin: 10px 0 4px; }
+.detail-video-note { font-size: 11.5px; color: var(--muted); line-height: 1.55; margin: 4px 0 2px; word-break: keep-all; }
+.quota-banner {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px 13px; border-radius: 14px; margin: 4px 0 12px;
+  background: rgba(229,192,123,.08); border: 1px solid rgba(229,192,123,.38);
+}
+.quota-banner.reached { background: rgba(248,113,113,.09); border-color: rgba(248,113,113,.42); }
+.quota-banner-text { font-size: 12.5px; color: #f0dcb4; line-height: 1.6; word-break: keep-all; }
+.quota-banner.reached .quota-banner-text { color: var(--danger-ink); }
+.quota-banner-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.android-only-badge { display: block; margin-top: 12px; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--line); background: rgba(19,26,39,.5); }
 </style>
 </head>
 <body>
@@ -420,7 +441,7 @@ select.field { padding-right: 34px; }
           <img class="brand-mark" src="lockon-logo.png" alt="LockOn 로고">
           <div>
             <div class="brand-name">LockOn</div>
-            <div class="brand-sub">락온 · Zero-Knowledge Vault v1.0.4 · <span id="vaultStatusLabel">암호화 활성</span></div>
+            <div class="brand-sub">락온 · Zero-Knowledge Vault v1.0.5 · <span id="vaultStatusLabel">암호화 활성</span></div>
           </div>
         </div>
         <button id="lockBtn" class="btn-lock" type="button" aria-label="잠그기">잠그기</button>
@@ -428,6 +449,7 @@ select.field { padding-right: 34px; }
       <nav class="vault-tabs" id="vaultTabs" role="tablist" aria-label="금고 구역">
         <button class="vault-tab active" type="button" role="tab" data-tab="notes">메모</button>
         <button class="vault-tab" type="button" role="tab" data-tab="photos">사진</button>
+        <button class="vault-tab" type="button" role="tab" data-tab="videos">영상</button>
         <button class="vault-tab" type="button" role="tab" data-tab="files">파일</button>
         <button class="vault-tab" type="button" role="tab" data-tab="security">보안</button>
       </nav>
@@ -463,7 +485,7 @@ select.field { padding-right: 34px; }
   'use strict';
 
   /* ============================================================
-   * LockOn (락온) v1.0.4 — Zero-Knowledge 금고 (패턴 전용 · Keystore 기기 바인딩)
+   * LockOn (락온) v1.0.5 — Zero-Knowledge 금고 (패턴 전용 · Keystore 기기 바인딩 · 대용량 영상 스트리밍 암호화)
    *  - 복구 코드 완전 제거: 패턴(최소 6점)으로만 금고를 보관한다
    *  - 첫 화면: 금고 문 배경 + 휴대폰 잠금화면 스타일 3×3 패턴 설정 / 해제
    *  - 잠금 해제 시 금고 문 열림 영상(vault-door-open.mp4, 폴백 애니메이션 WebP) 재생
@@ -471,8 +493,11 @@ select.field { padding-right: 34px; }
    *  - AES-256-GCM (헤더·모든 아이템 개별 12바이트 랜덤 IV)
    *  - 랜덤 256-bit DEK를 패턴 KEK가 래핑 (헤더 1개)
    *  - 패턴 원문·해시·평문은 어떤 저장소에도 기록하지 않음
+   *  - v1.0.5: 대용량 영상·파일은 네이티브 스트리밍 저장소(vault_blobs/{id}.lck, 1MB 청크 AES-256-GCM)에
+   *    암호화 저장하고 https://lockon.local/blob/{id} 가상 호스트 206 Range 스트리밍으로 금고에서 바로 재생
+   *  - v1.0.5: 무료 100MB 한도(0~79% 방해 없음 · 80% 예고 배너 · 100% 도달/초과 추가 시 Pro 안내, 기존 파일은 평생 무료)
    *  - 외부 네트워크·CDN 의존성 0건, DOM API(textContent/createElement)만 사용
-   *  - 내부 매직/저장소 키/패키지는 v1.0.0~v1.0.3과 호환 유지
+   *  - 내부 매직/저장소 키/패키지는 v1.0.0~v1.0.4와 호환 유지
    * ============================================================ */
 
   var MAGIC = 'AEGIS_VAULT_V1';
@@ -485,7 +510,8 @@ select.field { padding-right: 34px; }
   var LS_PTN = 'av_ptn';
   var LS_TRIG = 'av_trig';
   var LS_UI = 'av_ui';
-  var APP_VERSION = '1.0.4';
+  var LS_PRO = 'av_pro';
+  var APP_VERSION = '1.0.5';
   var DOOR_MAX_MS = 5800;      // ended 이벤트가 없어도 금고 메인으로 전환하는 안전 타이머
   var DOOR_FADE_MS = 420;
   var PATTERN_MIN_DOTS = 6;    // v1.0.4: 보안을 위해 최소 6점 강제
@@ -504,6 +530,18 @@ select.field { padding-right: 34px; }
   var MAX_PHOTO_BYTES = 8 * 1024 * 1024;
   var MAX_FILE_BYTES = 10 * 1024 * 1024;
   var MAX_PREVIEW_CHARS = 4000;
+  /* v1.0.5: 대용량 영상 스트리밍 저장소 + 무료 100MB 한도 설정 (추후 요금제 교체를 위해 상수/설정 객체로 분리) */
+  var BLOB_HOST = 'https://lockon.local';   // 로컬 가상 호스트(shouldInterceptRequest 가로채기 · 외부 네트워크 0)
+  var MAX_SMALL_VIDEO_BYTES = 15 * 1024 * 1024; // 브리지 없는 브라우저·미니앱 폴백 재생 상한(15MB)
+  var QUOTA_CONFIG = {
+    mode: 'quota',                        // 'quota' | 추후 'trial' 등으로 교체 예정
+    freeLimitBytes: 100 * 1024 * 1024,    // 무료 한도 100MB
+    warnRatio: 0.8,                       // 80% 예고 배너
+    proPriceLabel: '₩9,900 ~ ₩12,900 (1회)',
+    proWeeklyLabel: '주간권·평생권은 추후 도입 예정',
+    trialDays: 30,
+    testMode: true                        // 결제 연동 전 테스트 버전(실제 과금 없음)
+  };
 
   var enc = new TextEncoder();
   var dec = new TextDecoder();
@@ -573,7 +611,12 @@ select.field { padding-right: 34px; }
     patternStage: 0,
     patternFirst: null,
     patternEditMode: false,
-    doorOpen: false
+    doorOpen: false,
+    blobKey: null,
+    activeVideo: null,
+    activeVideoObjectUrl: null,
+    quotaWarnDismissed: false,
+    pendingBlobKind: null
   };
   var pickerGuardUntil = 0;
   var pickerReturnTimer = null;
@@ -805,7 +848,7 @@ select.field { padding-right: 34px; }
           node.setAttribute('aria-label', String(v));
         } else if (k === 'data-tab' || k === 'data-key' || k === 'data-id' || k === 'data-kind' || k === 'data-pkey') {
           node.setAttribute(k, String(v));
-        } else if (k === 'disabled' || k === 'checked' || k === 'selected') {
+        } else if (k === 'disabled' || k === 'checked' || k === 'selected' || k === 'controls' || k === 'muted' || k === 'loop') {
           node[k] = !!v;
         } else if (k === 'value' || k === 'type' || k === 'id' || k === 'placeholder' || k === 'maxLength' || k === 'inputMode' || k === 'autoComplete' || k === 'accept' || k === 'title' || k === 'role' || k === 'rows' || k === 'src' || k === 'alt' || k === 'href' || k === 'download' || k === 'htmlFor' || k === 'for') {
           try { node[k] = v; } catch (e) { node.setAttribute(k, String(v)); }
@@ -871,7 +914,8 @@ select.field { padding-right: 34px; }
   function fmtBytes(n) {
     if (n < 1024) return n + ' B';
     if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
-    return (n / (1024 * 1024)).toFixed(2) + ' MB';
+    if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + ' MB';
+    return (n / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
   }
   function sanitizeName(name) {
     var s = String(name || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '').trim();
@@ -1359,14 +1403,28 @@ select.field { padding-right: 34px; }
         wipeOn10: !!(settingsItem && settingsItem.wipeOn10),
         patternSalt: settingsItem && typeof settingsItem.patternSalt === 'string' ? settingsItem.patternSalt : null,
         recoverySalt: settingsItem && typeof settingsItem.recoverySalt === 'string' ? settingsItem.recoverySalt : null,
+        blobKey: settingsItem && typeof settingsItem.blobKey === 'string' ? settingsItem.blobKey : null,
         createdAt: settingsItem ? settingsItem.createdAt : Date.now(),
         _id: settingsItem ? settingsItem._id : null
       };
+      // v1.0.5: 스트리밍 저장소 세션 키(blobKey) — 새 금고·구버전 금고는 32바이트 랜덤 생성 후 암호화 settings 에 저장
+      var bkeyBytes = null;
+      if (state.settings.blobKey) { try { bkeyBytes = b64ToBytes(state.settings.blobKey); } catch (e) { bkeyBytes = null; } }
+      var generatedBlobKey = false;
+      if (!bkeyBytes || bkeyBytes.length !== 32) {
+        bkeyBytes = randomBytes(32);
+        state.settings.blobKey = bytesToB64(bkeyBytes);
+        generatedBlobKey = true;
+      }
+      state.blobKey = bkeyBytes;
+      setNativeSessionKey();
       state.idleSec = state.settings.idleSec;
       state.wipeOn10 = state.settings.wipeOn10;
       state.patternEditMode = false;
       state.patternStage = 0;
       state.patternFirst = null;
+      state.quotaWarnDismissed = false;
+      state.pendingBlobKind = null;
       saveOpt({ wipe: state.wipeOn10 });
       state.tab = 'notes';
       state.lastActivity = Date.now();
@@ -1379,6 +1437,15 @@ select.field { padding-right: 34px; }
         playDoorOpen((mig && mig.migrated) ? function () { showLegacyMigrationNotice(mig); } : null);
       };
       return migrateVaultIfNeeded(settingsItem, opts).then(function (mig) {
+        if (generatedBlobKey && state.unlocked && state.settings) {
+          return saveSettings({ blobKey: state.settings.blobKey }).then(function () {
+            finish(mig);
+            return null;
+          }, function () {
+            finish(mig);
+            return null;
+          });
+        }
         finish(mig);
         return null;
       }, function () {
@@ -1390,6 +1457,7 @@ select.field { padding-right: 34px; }
   }
   function lockVault(reason) {
     cancelDoorOpen();
+    stopActiveVideo();
     if (!state.unlocked) { openLockScreen(); return; }
     state.unlocked = false;
     state.dek = null;
@@ -1397,6 +1465,8 @@ select.field { padding-right: 34px; }
       try { state.dekRaw.fill(0); } catch (e) {}
       state.dekRaw = null;
     }
+    releaseNativeSessionKey();
+    state.pendingBlobKind = null;
     state.meta = null;
     state.items = [];
     state.settings = null;
@@ -1414,6 +1484,7 @@ select.field { padding-right: 34px; }
   }
   function wipeAllData(reason) {
     cancelDoorOpen();
+    stopActiveVideo();
     try {
       localStorage.removeItem(LS_HEADERS);
       localStorage.removeItem(LS_GUARD);
@@ -1422,7 +1493,10 @@ select.field { padding-right: 34px; }
       localStorage.removeItem(LS_PTN);
       localStorage.removeItem(LS_UI);
       localStorage.removeItem(LS_TRIG);
+      localStorage.removeItem(LS_PRO);
     } catch (e) {}
+    releaseNativeSessionKey();
+    try { var wnb = getBlobBridge(); if (wnb && typeof wnb.wipeBlobs === 'function') wnb.wipeBlobs(); } catch (e) {}
     closeLockScreen();
     return idbClear().then(function () {
       state.unlocked = false;
@@ -1449,12 +1523,14 @@ select.field { padding-right: 34px; }
     var merged = {
       idleSec: patch.idleSec !== undefined ? patch.idleSec : state.settings.idleSec,
       wipeOn10: patch.wipeOn10 !== undefined ? !!patch.wipeOn10 : state.settings.wipeOn10,
-      patternSalt: patch.patternSalt !== undefined ? patch.patternSalt : state.settings.patternSalt
+      patternSalt: patch.patternSalt !== undefined ? patch.patternSalt : state.settings.patternSalt,
+      blobKey: patch.blobKey !== undefined ? patch.blobKey : state.settings.blobKey
     };
     var now = Date.now();
     var payload = {
       kind: 'settings', idleSec: merged.idleSec, wipeOn10: merged.wipeOn10,
       patternSalt: merged.patternSalt,
+      blobKey: merged.blobKey,
       createdAt: state.settings.createdAt || now, updatedAt: now
     };
     var existingId = state.settings._id || null;
@@ -1477,6 +1553,7 @@ select.field { padding-right: 34px; }
       state.settings.idleSec = merged.idleSec;
       state.settings.wipeOn10 = merged.wipeOn10;
       state.settings.patternSalt = merged.patternSalt;
+      state.settings.blobKey = merged.blobKey;
       state.settings.recoverySalt = null;
       state.idleSec = merged.idleSec;
       state.wipeOn10 = merged.wipeOn10;
@@ -1512,6 +1589,7 @@ select.field { padding-right: 34px; }
     if (opts.onClose) state.modalOnClose = opts.onClose; else state.modalOnClose = null;
   }
   function closeModal(silent) {
+    stopActiveVideo();
     if (modalRoot.firstChild) clearNode(modalRoot);
     modalRoot.classList.add('hidden');
     state.modalOpen = false;
@@ -1541,6 +1619,7 @@ select.field { padding-right: 34px; }
    * ============================================================ */
   function createVaultFromPattern(patternStr) {
     var dekBytes = randomBytes(32);
+    var blobKey = randomBytes(32);
     var vaultId = newId();
     var now = Date.now();
     var patHdr = null;
@@ -1557,15 +1636,18 @@ select.field { padding-right: 34px; }
       return putEncryptedItem(key, vaultId, {
         kind: 'settings', idleSec: 60, wipeOn10: false,
         patternSalt: patHdr.salt,
+        blobKey: bytesToB64(blobKey),
         createdAt: now, updatedAt: now
       });
     }).then(function () {
       resetGuard();
       var meta = { magic: MAGIC, type: 'pattern', kindId: 'real', vaultId: vaultId, createdAt: now, dek: bytesToB64(dekBytes), slot: slotIndex };
       try { dekBytes.fill(0); } catch (e) {}
+      try { blobKey.fill(0); } catch (e) {}
       return openVault({ slot: slotIndex, meta: meta }, { fresh: true });
     }, function (e) {
       try { dekBytes.fill(0); } catch (e2) {}
+      try { blobKey.fill(0); } catch (e2) {}
       throw e;
     });
   }
@@ -1852,8 +1934,10 @@ select.field { padding-right: 34px; }
     clearNode(vaultMain);
     clearNode(fabHolder);
     activeSecPad = null;
+    if (state.tab !== 'security') renderQuotaBanner();
     if (state.tab === 'notes') renderNotes();
     else if (state.tab === 'photos') renderPhotos();
+    else if (state.tab === 'videos') renderVideos();
     else if (state.tab === 'files') renderFiles();
     else renderSecurity();
   }
@@ -1916,12 +2000,12 @@ select.field { padding-right: 34px; }
     } else {
       files.forEach(function (item) {
         var ext = (String(item.name || '').split('.').pop() || 'FILE').toUpperCase().slice(0, 5);
-        var card = el('button', { class: 'item-card', type: 'button', 'data-id': item._id }, [
+        var card = el('button', { class: 'item-card', type: 'button', 'data-id': item._id, 'data-kind': 'file' }, [
           el('span', { class: 'file-row' }, [
             el('span', { class: 'file-badge', text: ext }),
             el('span', { class: 'file-info' }, [
               el('span', { class: 'item-title', text: item.name || 'file' }),
-              el('span', { class: 'item-meta', text: fmtBytes(item.size || 0) + ' · ' + fmtDate(item.updatedAt || item.createdAt) })
+              el('span', { class: 'item-meta', text: fmtBytes(item.size || 0) + (item.blobId ? ' · 스트리밍 암호화' : '') + ' · ' + fmtDate(item.updatedAt || item.createdAt) })
             ])
           ])
         ]);
@@ -1932,6 +2016,44 @@ select.field { padding-right: 34px; }
     makeFab('+ 파일 추가', function () {
       pickFile(null, handleGenericFile);
     });
+    if (getBlobBridge()) {
+      // v1.0.5: Android 앱에서는 10MB 상한 없는 대용량 파일을 네이티브 스트리밍 암호화로 추가할 수 있다.
+      var largeBtn = el('button', { class: 'fab-secondary', type: 'button', id: 'fabLargeBtn', text: '+ 대용량 파일', on: { click: function () { startLargeFileAdd(); } } });
+      fabHolder.appendChild(largeBtn);
+    }
+  }
+  function renderVideos() {
+    var videos = itemsOfKind('video');
+    var nativeBlob = !!getBlobBridge();
+    if (!videos.length) {
+      vaultMain.appendChild(el('div', { class: 'empty-card' }, [
+        el('div', { class: 'empty-title', text: '아직 저장된 영상이 없습니다' }),
+        el('div', { text: nativeBlob
+          ? '대용량 영상(수백 MB~수 GB)을 1MB 청크 AES-256-GCM으로 스트리밍 암호화해 저장하고, 금고 안에서 평문 임시 파일 없이 바로 재생합니다.'
+          : '브라우저·미니앱에서는 15MB 이하 소형 영상만 저장·재생할 수 있습니다. 대용량 스트리밍은 안드로이드 앱 전용입니다.' })
+      ]));
+    } else {
+      videos.forEach(function (item) {
+        var streaming = !!item.blobId;
+        var ext = (String(item.name || '').split('.').pop() || 'VID').toUpperCase().slice(0, 5);
+        var meta = fmtBytes(item.size || 0) + ' · ' + fmtDate(item.updatedAt || item.createdAt) + ' · ' + (streaming ? '스트리밍 암호화' : '금고 내 저장');
+        var card = el('button', { class: 'item-card', type: 'button', 'data-id': item._id, 'data-kind': 'video' }, [
+          el('span', { class: 'file-row' }, [
+            el('span', { class: 'file-badge video-badge', text: ext }),
+            el('span', { class: 'file-info' }, [
+              el('span', { class: 'item-title', text: item.name || 'video' }),
+              el('span', { class: 'item-meta', text: meta })
+            ])
+          ])
+        ]);
+        card.addEventListener('click', function () { openItemDetail(item._id); });
+        vaultMain.appendChild(card);
+      });
+    }
+    if (!nativeBlob) {
+      vaultMain.appendChild(el('div', { class: 'hint android-only-badge', id: 'videoAndroidOnlyBadge', text: '대용량 영상 스트리밍 암호화 저장·재생은 안드로이드 앱(LockOn APK) 전용입니다. 이 환경(브라우저·미니앱)에서는 15MB 이하 소형 영상만 저장할 수 있습니다.' }));
+    }
+    makeFab('+ 영상 추가', function () { startVideoAdd(); });
   }
   function findItem(id) {
     for (var i = 0; i < state.items.length; i++) if (state.items[i]._id === id) return state.items[i];
@@ -2070,6 +2192,31 @@ select.field { padding-right: 34px; }
     });
     cDisp.appendChild(secRow('패턴 선 숨기기', '켜면 패턴 잠금 해제 중 연결선이 보이지 않고 점만 표시됩니다. (최초 설정 화면에서는 안내를 위해 선을 표시)', hideToggle));
     wrap.appendChild(cDisp);
+
+    /* 3b) v1.0.5 저장 공간 · 무료 100MB 한도 · 테스트용 Pro */
+    var cStore = secCard('STORAGE · 저장 공간 · 무료 한도 100MB');
+    var qNow = quotaState();
+    var qPct = Math.min(999, Math.floor(qNow.ratio * 100));
+    var qline = qNow.pro
+      ? 'Pro 활성화됨(테스트 모드) — 무료 한도 100MB 제한이 해제되었습니다. 현재 사용 ' + fmtBytes(qNow.used)
+      : '무료 한도 100MB 중 ' + fmtBytes(qNow.used) + ' (' + qPct + '%) 사용 중'
+        + (qNow.ratio >= 1 ? ' · 한도 도달(기존 파일 열람·재생·다운로드·삭제는 평생 무료)'
+          : (qNow.ratio >= QUOTA_CONFIG.warnRatio ? ' · 80% 이상 사용 — 예고 배너 표시' : ''));
+    cStore.appendChild(secRow('무료 저장 공간 사용량', '사진·영상·파일의 저장 용량을 합산합니다. 0~79%는 방해 없이 사용, 80%부터 닫기 가능한 예고 배너, 100% 도달·초과 추가 시도 시 Pro 안내 모달이 표시됩니다. 한도를 넘어도 이미 저장된 파일의 열람·영상 재생·다운로드·삭제는 절대 막지 않습니다(평생 무료).', null));
+    cStore.appendChild(el('div', { class: 'sec-row stack' }, [
+      el('div', { class: 'sec-desc', id: 'quotaUsageText', text: qline }),
+      el('div', { class: 'sec-desc', id: 'deviceStorageText', text: deviceStorageSummary() }),
+      el('div', { class: 'sec-desc', id: 'streamInfoText', text: '대용량 영상 스트리밍 암호화: ' + (getBlobBridge() ? 'Android 네이티브 저장소(vault_blobs) · 1MB 청크 AES-256-GCM · Range 206 로컬 재생 · 평문 임시 파일 0' : '브라우저·미니앱 모드 — 15MB 이하 소형 영상만 지원(대용량 스트리밍은 안드로이드 앱 전용)') }),
+      el('div', { class: 'sec-desc', id: 'proPriceText', text: 'Pro 가격: ' + QUOTA_CONFIG.proPriceLabel + ' · ' + QUOTA_CONFIG.proWeeklyLabel + ' · 결제 연동 전 테스트 버전(테스트 모드)' })
+    ]));
+    var proToggle = el('input', { type: 'checkbox', class: 'switch', id: 'proTestToggle', checked: isProActive() });
+    proToggle.addEventListener('change', function () {
+      savePro(proToggle.checked);
+      renderVault();
+      showToast(proToggle.checked ? '테스트용 Pro가 활성화되었습니다. (테스트 모드 · 실제 과금 없음)' : '테스트용 Pro가 꺼졌습니다.');
+    });
+    cStore.appendChild(secRow('테스트용 Pro 활성화 (테스트 모드)', '결제 연동 전 테스트 버전용 토글입니다. 켜면 무료 100MB 한도가 해제되고 80% 예고 배너와 Pro 안내가 표시되지 않습니다. 실제 과금은 없습니다.', proToggle));
+    wrap.appendChild(cStore);
 
     /* 4) 자동 잠금 + 자폭 */
     var c1 = secCard('AUTO LOCK · 자동 잠금');
@@ -2418,6 +2565,7 @@ select.field { padding-right: 34px; }
     if (file.size > MAX_PHOTO_BYTES) { showToast('사진은 8MB 이하만 저장할 수 있습니다.'); return Promise.resolve(); }
     var mime = String(file.type || '').toLowerCase();
     if (ALLOWED_IMAGE_MIMES.indexOf(mime) < 0) { showToast('PNG·JPG·GIF·WebP·BMP 이미지만 사진으로 저장할 수 있습니다.'); return Promise.resolve(); }
+    if (!ensureQuotaForSize(file.size)) return Promise.resolve();
     return readFileAsDataURL(file).then(function (dataUrl) {
       if (!isValidImageDataUrl(dataUrl, mime)) { showToast('이미지 데이터가 올바르지 않습니다.'); return; }
       var now = Date.now();
@@ -2431,6 +2579,7 @@ select.field { padding-right: 34px; }
   function handleGenericFile(file) {
     if (!state.unlocked) return Promise.resolve();
     if (file.size > MAX_FILE_BYTES) { showToast('파일은 10MB 이하만 저장할 수 있습니다.'); return Promise.resolve(); }
+    if (!ensureQuotaForSize(file.size)) return Promise.resolve();
     return readFileAsDataURL(file).then(function (dataUrl) {
       if (dataUrl.indexOf('data:') !== 0 || dataUrl.indexOf(';base64,') < 0) { showToast('파일 데이터가 올바르지 않습니다.'); return; }
       var now = Date.now();
@@ -2455,7 +2604,13 @@ select.field { padding-right: 34px; }
     });
   }
   function deleteItemById(id) {
+    var victim = findItem(id);
+    var blobId = victim && victim.blobId ? victim.blobId : null;
     return idbDelete(id).then(function () {
+      if (blobId) {
+        var nb = getBlobBridge();
+        if (nb && typeof nb.deleteBlob === 'function') { try { nb.deleteBlob(blobId); } catch (e) {} }
+      }
       return reloadItems();
     }).then(function () {
       renderVault();
@@ -2591,6 +2746,7 @@ select.field { padding-right: 34px; }
   function openItemDetail(id) {
     var item = findItem(id);
     if (!item) return;
+    stopActiveVideo();
     openModal(function (card, close) {
       if (item.kind === 'note') {
         card.appendChild(el('h2', { class: 'modal-title', text: item.title || '(제목 없음)' }));
@@ -2610,13 +2766,37 @@ select.field { padding-right: 34px; }
           openConfirm('메모 삭제', '이 메모를 금고에서 삭제할까요?', '삭제', function () { deleteItemById(item._id); }, true);
         });
       } else {
+        var kindLabel = item.kind === 'photo' ? '사진' : (item.kind === 'video' ? '영상' : '파일');
         card.appendChild(el('div', { class: 'detail-file-name', text: item.name || 'file' }));
-        card.appendChild(el('div', { class: 'detail-meta', text: (item.kind === 'photo' ? '사진' : '파일') + ' · ' + fmtBytes(item.size || 0) + ' · ' + fmtDate(item.updatedAt || item.createdAt) }));
+        card.appendChild(el('div', { class: 'detail-meta', text: kindLabel + ' · ' + fmtBytes(item.size || 0) + ' · ' + fmtDate(item.updatedAt || item.createdAt) + (item.blobId ? ' · 스트리밍 암호화 저장' : '') }));
         if (item.kind === 'photo' && isValidImageDataUrl(item.dataUrl || '', item.mime || '')) {
           card.appendChild(el('img', { class: 'detail-img', src: item.dataUrl, alt: item.name || '사진', id: 'detailImage' }));
-        } else if (item.kind === 'file') {
+        } else if (item.kind === 'video') {
+          if (item.blobId) {
+            if (getBlobBridge()) {
+              var vEl = el('video', { id: 'detailVideo', class: 'detail-video', controls: true, playsinline: true, preload: 'metadata', src: blobUrlFor(item) });
+              state.activeVideo = vEl;
+              card.appendChild(vEl);
+              card.appendChild(el('div', { class: 'detail-video-note', id: 'detailVideoNote', text: '암호화된 .lck 영상을 1MB 청크 단위로 필요할 때만 메모리에서 복호화해 재생합니다. 평문 임시 파일은 만들지 않으며, 탐색(Seek) 시에도 해당 위치의 청크만 복호화합니다. 백그라운드 전환·잠금 시 즉시 재생을 멈추고 세션 키를 0으로 지웁니다.' }));
+            } else {
+              card.appendChild(el('div', { class: 'detail-video-note', id: 'detailVideoNote', text: '이 대용량 스트리밍 영상은 안드로이드 앱(LockOn APK)에서만 재생할 수 있습니다. 이 환경에서는 영상 데이터에 접근할 수 없습니다.' }));
+            }
+          } else if (item.dataUrl) {
+            try {
+              var vBlob = dataUrlToBlob(item.dataUrl);
+              var vUrl = URL.createObjectURL(vBlob);
+              state.activeVideoObjectUrl = vUrl;
+              var vSmall = el('video', { id: 'detailVideo', class: 'detail-video', controls: true, playsinline: true, preload: 'metadata', src: vUrl });
+              state.activeVideo = vSmall;
+              card.appendChild(vSmall);
+              card.appendChild(el('div', { class: 'detail-video-note', id: 'detailVideoNote', text: '금고 안에 암호화 저장된 소형 영상(15MB 이하)입니다. 재생을 위해 이 기기 메모리에 임시 ObjectURL을 만들고, 모달을 닫거나 잠기면 즉시 해제합니다.' }));
+            } catch (e) {}
+          }
+        } else {
           var mime = String(item.mime || '');
-          if (ALLOWED_IMAGE_MIMES.indexOf(mime) >= 0 && /^data:image\//.test(item.dataUrl || '')) {
+          if (item.kind === 'file' && item.blobId) {
+            card.appendChild(el('div', { class: 'detail-video-note', id: 'detailBlobFileNote', text: '대용량 스트리밍 암호화 파일입니다. 복호화 다운로드로 원하는 위치에 저장할 수 있습니다.' }));
+          } else if (ALLOWED_IMAGE_MIMES.indexOf(mime) >= 0 && /^data:image\//.test(item.dataUrl || '')) {
             card.appendChild(el('img', { class: 'detail-img', src: item.dataUrl, alt: item.name || '이미지', id: 'detailImage' }));
           } else if (mime.indexOf('text/') === 0 || mime === 'application/json' || mime === 'application/xml' || mime === 'application/javascript') {
             var preview = decodeTextPreview(item.dataUrl || '');
@@ -2627,7 +2807,7 @@ select.field { padding-right: 34px; }
           }
         }
         var row2 = el('div', { class: 'modal-actions' });
-        var dlBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'detailDownloadBtn', text: '복호화 다운로드' });
+        var dlBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'detailDownloadBtn', text: item.blobId ? '복호화 다운로드 (스트리밍)' : '복호화 다운로드' });
         var delBtn2 = el('button', { class: 'btn btn-danger btn-sm', type: 'button', id: 'detailDeleteBtn', text: '삭제' });
         row2.appendChild(dlBtn); row2.appendChild(delBtn2);
         card.appendChild(row2);
@@ -2635,6 +2815,7 @@ select.field { padding-right: 34px; }
         closeRow2.appendChild(el('button', { class: 'btn btn-primary btn-sm', type: 'button', id: 'detailCloseBtn', text: '닫기', on: { click: close } }));
         card.appendChild(closeRow2);
         dlBtn.addEventListener('click', function () {
+          if (item.blobId) { startBlobExport(item); return; }
           try {
             var dlBlob = dataUrlToBlob(item.dataUrl);
             downloadBlob(dlBlob, item.name || 'file', dlBlob.type).then(function (r) {
@@ -2644,11 +2825,341 @@ select.field { padding-right: 34px; }
           } catch (e) { showToast('다운로드에 실패했습니다.'); }
         });
         delBtn2.addEventListener('click', function () {
-          openConfirm('삭제', '이 ' + (item.kind === 'photo' ? '사진' : '파일') + '을 금고에서 삭제할까요?', '삭제', function () { deleteItemById(item._id); }, true);
+          openConfirm('삭제', '이 ' + (item.kind === 'photo' ? '사진' : (item.kind === 'video' ? '영상' : '파일')) + '을 금고에서 삭제할까요?', '삭제', function () { deleteItemById(item._id); }, true);
         });
       }
     });
   }
+
+  /* ============================================================
+   * v1.0.5 — 대용량 영상 스트리밍 암호화 저장소 · 금고 내 재생 · 무료 100MB 한도
+   * ============================================================ */
+  function getBlobBridge() {
+    try {
+      var nb = window.LockOnNative;
+      if (nb && typeof nb.setSessionKey === 'function' && typeof nb.pickImportBlob === 'function' && typeof nb.exportBlob === 'function' && typeof nb.deleteBlob === 'function') {
+        return nb;
+      }
+    } catch (e) {}
+    return null;
+  }
+  function setNativeSessionKey() {
+    var nb = getBlobBridge();
+    if (!nb || !state.settings || !state.settings.blobKey) return false;
+    try {
+      var r = nb.setSessionKey(String(state.settings.blobKey));
+      return r !== false;
+    } catch (e) { return false; }
+  }
+  function releaseNativeSessionKey() {
+    var nb = getBlobBridge();
+    if (nb) { try { nb.lockSession(); } catch (e) {} }
+    if (state.blobKey) {
+      try { state.blobKey.fill(0); } catch (e) {}
+      state.blobKey = null;
+    }
+  }
+  function blobUrlFor(item) {
+    if (!item || !item.blobId) return '';
+    var mime = String(item.mime || 'video/mp4');
+    return BLOB_HOST + '/blob/' + encodeURIComponent(item.blobId) + '?mime=' + encodeURIComponent(mime);
+  }
+  function stopActiveVideo() {
+    var v = state.activeVideo;
+    state.activeVideo = null;
+    if (v) {
+      try { if (typeof v.pause === 'function') v.pause(); } catch (e) {}
+      try { if (typeof v.removeAttribute === 'function') v.removeAttribute('src'); } catch (e) {}
+      try { if (typeof v.load === 'function') v.load(); } catch (e) {}
+    }
+    if (state.activeVideoObjectUrl) {
+      try { URL.revokeObjectURL(state.activeVideoObjectUrl); } catch (e) {}
+      state.activeVideoObjectUrl = null;
+    }
+    try {
+      var vs = document.querySelectorAll('video');
+      for (var i = 0; i < vs.length; i++) {
+        var elv = vs[i];
+        if (elv.id === 'doorVideo') continue;
+        var srcAttr = elv.getAttribute ? elv.getAttribute('src') : null;
+        if (srcAttr && (String(srcAttr).indexOf('lockon.local/blob/') >= 0 || String(srcAttr).indexOf('blob:') === 0)) {
+          try { elv.pause(); } catch (e) {}
+          try { elv.removeAttribute('src'); } catch (e) {}
+          try { if (typeof elv.load === 'function') elv.load(); } catch (e) {}
+        }
+      }
+    } catch (e) {}
+  }
+  /* ---------- 무료 100MB 한도 + 테스트용 Pro ---------- */
+  function loadPro() {
+    try {
+      var o = JSON.parse(localStorage.getItem(LS_PRO) || 'null');
+      if (o && typeof o === 'object') return { pro: !!o.pro, test: !!o.test, since: Number(o.since) || 0 };
+    } catch (e) {}
+    return { pro: false, test: false, since: 0 };
+  }
+  function savePro(on) {
+    try {
+      if (on) localStorage.setItem(LS_PRO, JSON.stringify({ pro: true, test: true, since: Date.now() }));
+      else localStorage.removeItem(LS_PRO);
+    } catch (e) {}
+  }
+  function isProActive() {
+    if (QUOTA_CONFIG.mode === 'trial') {
+      var p = loadPro();
+      if (p.pro) return true;
+      return !!(p.since && (Date.now() - p.since) < QUOTA_CONFIG.trialDays * 86400000);
+    }
+    return loadPro().pro;
+  }
+  function vaultUsedBytes() {
+    var sum = 0;
+    for (var i = 0; i < state.items.length; i++) {
+      var it = state.items[i];
+      if (it && (it.kind === 'photo' || it.kind === 'file' || it.kind === 'video')) {
+        sum += Math.max(0, Number(it.size) || 0);
+      }
+    }
+    return sum;
+  }
+  function quotaState() {
+    var used = vaultUsedBytes();
+    var limit = QUOTA_CONFIG.freeLimitBytes;
+    var ratio = limit > 0 ? used / limit : 0;
+    return {
+      used: used, limit: limit, ratio: ratio,
+      percent: Math.min(999, Math.floor(ratio * 100)),
+      pro: isProActive(),
+      warn: !isProActive() && ratio >= QUOTA_CONFIG.warnRatio && ratio < 1,
+      reached: !isProActive() && ratio >= 1
+    };
+  }
+  function ensureQuotaForSize(addSize) {
+    var q = quotaState();
+    if (q.pro) return true;
+    if (q.used >= q.limit) { openProModal('limit', q); return false; }
+    if (addSize > 0 && q.used + addSize > q.limit) {
+      q.addSize = addSize;
+      q.remaining = Math.max(0, q.limit - q.used);
+      openProModal('over', q);
+      return false;
+    }
+    return true;
+  }
+  function openProModal(reason, q) {
+    q = q || quotaState();
+    var pct = Math.min(999, Math.floor(q.ratio * 100));
+    openModal(function (card, close) {
+      card.appendChild(el('div', { class: 'modal-sub', text: 'LOCKON PRO · 무료 한도 안내 (테스트 모드)' }));
+      var title = reason === 'over' ? '무료 한도 100MB를 넘어 추가할 수 없습니다'
+        : (reason === 'limit' ? '무료 저장 공간 100MB를 모두 사용했습니다' : 'LockOn Pro에서 무제한으로');
+      card.appendChild(el('h2', { class: 'modal-title', id: 'proModalTitle', text: title }));
+      var body = '현재 무료 한도 100MB 중 ' + fmtBytes(q.used) + ' (' + pct + '%) 사용 중입니다. '
+        + (reason === 'over' && q.addSize ? '이 항목(' + fmtBytes(q.addSize) + ')을 더하면 무료 한도를 넘습니다. ' : '')
+        + '새 파일(사진·영상·파일)을 더 추가하려면 Pro가 필요합니다. '
+        + '가격: ' + QUOTA_CONFIG.proPriceLabel + '. '
+        + '결제 연동 전 테스트 버전(테스트 모드)이라 실제 과금 없이 아래 [테스트용 Pro 활성화]로 바로 테스트할 수 있습니다. '
+        + '이미 저장된 파일의 열람·영상 재생·다운로드·삭제는 한도와 관계없이 평생 무료입니다.';
+      card.appendChild(el('p', { class: 'modal-text', id: 'proModalText', text: body }));
+      var row = el('div', { class: 'modal-actions' });
+      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'proCloseBtn', text: '닫기', on: { click: close } }));
+      row.appendChild(el('button', { class: 'btn btn-primary', type: 'button', id: 'proActivateTestBtn', text: '테스트용 Pro 활성화', on: { click: function () {
+        savePro(true);
+        closeModal();
+        renderVault();
+        showToast('테스트용 Pro가 활성화되었습니다. (테스트 모드 · 실제 과금 없음)');
+      } } }));
+      card.appendChild(row);
+    });
+  }
+  function renderQuotaBanner() {
+    var q = quotaState();
+    if (q.pro) return;
+    if (q.ratio < QUOTA_CONFIG.warnRatio) return;
+    var reached = q.ratio >= 1;
+    if (state.quotaWarnDismissed && !reached) return;
+    var pct = Math.min(999, Math.floor(q.ratio * 100));
+    var text = reached
+      ? '무료 한도 100MB를 모두 사용했습니다 (' + fmtBytes(q.used) + ' · ' + pct + '%). 기존 파일의 열람·영상 재생·다운로드·삭제는 계속 무료이며, 새 파일 추가 시 Pro 안내가 표시됩니다.'
+      : '무료 한도 100MB 중 ' + fmtBytes(q.used) + ' (' + pct + '%) 사용 중 · Pro에서 무제한';
+    var banner = el('div', { class: 'quota-banner' + (reached ? ' reached' : ''), id: 'quotaWarnBanner', role: 'status' }, [
+      el('div', { class: 'quota-banner-text', id: 'quotaWarnText', text: text }),
+      el('div', { class: 'quota-banner-actions' }, [
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'quotaProBtn', text: 'Pro 안내', on: { click: function () { openProModal(reached ? 'limit' : 'info', quotaState()); } } }),
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'quotaWarnClose', text: '닫기', 'aria-label': '무료 한도 안내 닫기', on: { click: function () { state.quotaWarnDismissed = true; renderVault(); } } })
+      ])
+    ]);
+    vaultMain.appendChild(banner);
+  }
+  function deviceStorageSummary() {
+    var nb = getBlobBridge();
+    if (!nb || typeof nb.getStorageInfo !== 'function') return '기기 여유 공간: 브라우저·미니앱 모드에서는 표시할 수 없습니다.';
+    try {
+      var info = nb.getStorageInfo();
+      if (typeof info === 'string') info = JSON.parse(info);
+      if (!info || typeof info !== 'object') return '기기 여유 공간을 읽지 못했습니다.';
+      var free = Number(info.freeBytes), used = Number(info.vaultUsedBytes);
+      return '기기 여유 공간 ' + (isFinite(free) && free > 0 ? fmtBytes(free) : '알 수 없음')
+        + ' · 암호화 저장소 실제 사용 ' + (isFinite(used) && used >= 0 ? fmtBytes(used) : '0 B')
+        + (info.blobCount !== undefined ? ' (암호화 파일 ' + Number(info.blobCount || 0) + '개)' : '');
+    } catch (e) { return '기기 여유 공간을 읽지 못했습니다.'; }
+  }
+  /* ---------- 영상·대용량 파일 추가 (네이티브 스트리밍 / 소형 영상 폴백) ---------- */
+  function startBlobImport(kind) {
+    var nb = getBlobBridge();
+    if (!nb) return false;
+    if (!ensureQuotaForSize(0)) return true;
+    var maxBytes = isProActive() ? 0 : Math.max(0, QUOTA_CONFIG.freeLimitBytes - vaultUsedBytes());
+    state.pendingBlobKind = kind === 'file' ? 'file' : 'video';
+    pickerGuardUntil = Date.now() + 120000; // 선택 창이 열린 동안 자동 재잠금 예외
+    var res;
+    try { res = nb.pickImportBlob(state.pendingBlobKind, maxBytes); } catch (e) { res = 'error'; }
+    if (res === 'started') {
+      showBusy(kind === 'file' ? '파일 암호화 준비 중…' : '영상 암호화 준비 중…', 'AES-256-GCM · 1MB 청크 스트리밍 · 평문 임시 파일 0');
+      showToast(kind === 'file' ? '암호화할 파일을 선택하세요.' : '암호화할 영상을 선택하세요.');
+    } else {
+      pickerGuardUntil = 0;
+      state.pendingBlobKind = null;
+      showToast(res === 'locked' ? '금고 세션이 잠겨 있습니다. 다시 잠금 해제해 주세요.' : (kind === 'file' ? '파일 선택기를 열지 못했습니다.' : '영상 선택기를 열지 못했습니다.'));
+    }
+    return true;
+  }
+  function startVideoAdd() {
+    if (!state.unlocked) return;
+    if (startBlobImport('video')) return;
+    pickFile('video/*', handleSmallVideoFile);
+  }
+  function startLargeFileAdd() {
+    if (!state.unlocked) return;
+    if (startBlobImport('file')) return;
+    showToast('대용량 스트리밍 파일은 안드로이드 앱 전용입니다.');
+  }
+  function handleSmallVideoFile(file) {
+    if (!state.unlocked || !file) return Promise.resolve();
+    var mime = String(file.type || '').toLowerCase();
+    if (mime.indexOf('video/') !== 0) { showToast('영상 파일만 영상 탭에 저장할 수 있습니다.'); return Promise.resolve(); }
+    if (file.size > MAX_SMALL_VIDEO_BYTES) { showToast('15MB를 넘는 영상은 안드로이드 앱에서 대용량 스트리밍 암호화로 저장할 수 있습니다.'); return Promise.resolve(); }
+    if (!ensureQuotaForSize(file.size)) return Promise.resolve();
+    return readFileAsDataURL(file).then(function (dataUrl) {
+      if (dataUrl.indexOf('data:') !== 0 || dataUrl.indexOf(';base64,') < 0) { showToast('영상 데이터가 올바르지 않습니다.'); return; }
+      var now = Date.now();
+      return saveNewItem({ kind: 'video', name: sanitizeName(file.name || 'video'), mime: mime, size: file.size, dataUrl: dataUrl, createdAt: now, updatedAt: now }).then(function () {
+        state.tab = 'videos';
+        renderVault();
+        showToast('영상을 암호화해 저장했습니다.');
+      });
+    });
+  }
+  function startBlobExport(item) {
+    var nb = getBlobBridge();
+    if (!nb || !item || !item.blobId) { showToast('이 기기에서는 대용량 파일을 내보낼 수 없습니다.'); return; }
+    pickerGuardUntil = Date.now() + 120000; // SAF 저장 창이 열린 동안 자동 재잠금 예외
+    var res;
+    try { res = nb.exportBlob(item.blobId, sanitizeName(item.name || 'file'), String(item.mime || 'application/octet-stream')); } catch (e) { res = 'error'; }
+    if (res === 'started') {
+      showBusy('복호화 저장 준비 중…', 'AES-256-GCM · 1MB 청크 스트리밍');
+      showToast('저장할 위치를 선택하세요.');
+    } else {
+      pickerGuardUntil = 0;
+      hideBusy();
+      if (res === 'not_found') showToast('암호화된 데이터를 찾을 수 없습니다.');
+      else if (res === 'locked') showToast('금고 세션이 잠겨 있습니다. 다시 잠금 해제해 주세요.');
+      else showToast('다운로드에 실패했습니다.');
+    }
+  }
+  window.__aegisBlobProgress = function (payload) {
+    try {
+      var p = typeof payload === 'string' ? JSON.parse(payload) : payload;
+      if (!p || typeof p !== 'object') return;
+      var total = Number(p.total) || 0;
+      var read = Number(p.read) || 0;
+      var pct = total > 0 ? Math.min(100, Math.floor(read / total * 100)) : 0;
+      if (busyActive) {
+        busyLabel = (p.op === 'export' ? '복호화 저장 중… ' : '암호화 저장 중… ') + pct + '%';
+        if (busyText) busyText.textContent = busyLabel + ' ' + ((Date.now() - busyStart) / 1000).toFixed(1) + 's';
+      }
+    } catch (e) {}
+  };
+  function finishBlobPickerLock() {
+    if (state.unlocked && state.pendingLockAfterPicker) {
+      state.pendingLockAfterPicker = false;
+      lockVault('picker');
+    }
+  }
+  window.__aegisBlobImportResult = function (payload) {
+    pickerGuardUntil = 0;
+    clearPickerReturnTimer();
+    var res = payload;
+    try { if (typeof res === 'string') res = JSON.parse(res); } catch (e) { res = null; }
+    hideBusy();
+    if (!res || typeof res !== 'object') { state.pendingBlobKind = null; return; }
+    var kind = res.kind === 'file' ? 'file' : (res.kind === 'video' ? 'video' : (state.pendingBlobKind || 'video'));
+    if (res.status === 'ok' && state.unlocked && typeof res.blobId === 'string' && /^[a-f0-9]{32}$/.test(res.blobId)) {
+      var now = Date.now();
+      var mime = String(res.mime || (kind === 'video' ? 'video/mp4' : 'application/octet-stream')).slice(0, 100);
+      var payloadItem = {
+        kind: kind,
+        name: sanitizeName(res.name || (kind === 'video' ? 'video' : 'file')),
+        mime: mime,
+        size: Math.max(0, Number(res.size) || 0),
+        blobId: res.blobId,
+        createdAt: now, updatedAt: now
+      };
+      saveNewItem(payloadItem).then(function () {
+        state.pendingBlobKind = null;
+        state.tab = kind === 'video' ? 'videos' : 'files';
+        renderVault();
+        showToast(kind === 'video' ? '영상을 암호화해 저장했습니다.' : '파일을 암호화해 저장했습니다.');
+        finishBlobPickerLock();
+      }, function () {
+        try { getBlobBridge().deleteBlob(res.blobId); } catch (e) {}
+        state.pendingBlobKind = null;
+        showToast('저장 정보를 기록하지 못했습니다.');
+        finishBlobPickerLock();
+      });
+      return;
+    }
+    state.pendingBlobKind = null;
+    if (res.status === 'quota_exceeded') {
+      var q = quotaState();
+      if (res.attempted) q.addSize = Number(res.attempted) || 0;
+      openProModal('over', q);
+      finishBlobPickerLock();
+      return;
+    }
+    if (res.status === 'cancelled') {
+      showToast(kind === 'video' ? '영상 선택을 취소했습니다.' : '파일 선택을 취소했습니다.');
+      finishBlobPickerLock();
+      return;
+    }
+    if (res.status === 'locked') {
+      showToast('금고 세션이 잠겨 있습니다. 다시 잠금 해제해 주세요.');
+      finishBlobPickerLock();
+      return;
+    }
+    if (res.status === 'ok') {
+      // 금고가 잠긴 사이 도착한 결과: 암호문 조각만 남으므로 즉시 삭제
+      try { getBlobBridge().deleteBlob(res.blobId); } catch (e) {}
+      finishBlobPickerLock();
+      return;
+    }
+    showToast('암호화 저장에 실패했습니다.');
+    finishBlobPickerLock();
+  };
+  window.__aegisBlobExportResult = function (payload) {
+    pickerGuardUntil = 0;
+    clearPickerReturnTimer();
+    hideBusy();
+    var res = payload;
+    try { if (typeof res === 'string') res = JSON.parse(res); } catch (e) { res = null; }
+    var status = res && typeof res === 'object' ? res.status : res;
+    if (status === 'ok') showToast('파일을 저장했습니다.');
+    else if (status === 'cancelled') showToast('파일 저장을 취소했습니다.');
+    else if (status === 'locked') showToast('금고 세션이 잠겨 있습니다. 다시 잠금 해제해 주세요.');
+    else if (status === 'not_found') showToast('암호화된 데이터를 찾을 수 없습니다.');
+    else showToast('파일 저장에 실패했습니다.');
+    finishBlobPickerLock();
+  };
 
   /* ============================================================
    * Encrypted backup
@@ -2802,7 +3313,7 @@ select.field { padding-right: 34px; }
     var btn = e.target && e.target.closest ? e.target.closest('button[data-tab]') : null;
     if (!btn || !state.unlocked) return;
     var tab = btn.getAttribute('data-tab');
-    if (['notes', 'photos', 'files', 'security'].indexOf(tab) >= 0) {
+    if (['notes', 'photos', 'videos', 'files', 'security'].indexOf(tab) >= 0) {
       state.tab = tab;
       state.lastActivity = Date.now();
       renderVault();
@@ -2897,6 +3408,9 @@ select.field { padding-right: 34px; }
       unlocked: !!state.unlocked,
       dekNull: !state.dek,
       dekRawNull: !state.dekRaw,
+      blobKeyNull: !state.blobKey,
+      activeVideo: !!state.activeVideo,
+      proActive: isProActive(),
       itemCount: state.items ? state.items.length : 0,
       settingsNull: !state.settings,
       metaNull: !state.meta,
