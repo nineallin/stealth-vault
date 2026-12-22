@@ -124,7 +124,7 @@ async function registerPatternViaUI(app, dots) {
   app.switchTab('security');
   await waitFor(() => app.byId('patternSetupPad'), 3000, 'pattern setup pad');
   app.drawPattern(dots, { canvas: app.byId('patternSetupPad') });
-  await waitFor(() => app.byId('patternSetupMsg') && app.byId('patternSetupMsg').textContent.includes('한 번 더'), 3000, 'pattern confirm stage');
+  await waitFor(() => app.byId('patternSetupMsg') && /한 번 더|once more/.test(app.byId('patternSetupMsg').textContent), 3000, 'pattern confirm stage');
   app.drawPattern(dots, { canvas: app.byId('patternSetupPad') });
   await waitFor(() => app.byId('patternChangeBtn'), 20000, 'pattern registered');
 }
@@ -267,9 +267,10 @@ async function main() {
       }
       assertEq(ivSet.size, 4, 'all item IVs are unique');
       assertEq(dump.local.av_ptn, JSON.stringify({ count: 1 }), 'av_ptn stores count only');
-      assertEq(localStorageKeyNames(dump).split(',').sort().join(','), 'av_guard,av_hdrs,av_ptn,av_trial', 'localStorage holds only opaque headers, pattern count, zeroed guard, and non-secret trial start (av_trial)');
+      assertEq(localStorageKeyNames(dump).split(',').sort().join(','), 'av_guard,av_hdrs,av_lang,av_ptn,av_trial', 'localStorage holds only opaque headers, pattern count, zeroed guard, non-secret trial start (av_trial), and UI language (av_lang)');
       const trialMeta = JSON.parse(dump.local.av_trial || 'null');
       assert(!!trialMeta && typeof trialMeta.startAt === 'number' && !('pattern' in trialMeta), 'av_trial stores only trial start timestamp (no secret material)');
+      assert(dump.local.av_lang === 'ko', 'av_lang stores only UI language code (ko/en), no secret material');
 
       // 평문·패턴 0건 검증
       const hay = app.storageSearchText(dump);
@@ -453,7 +454,7 @@ async function main() {
       assertEq(app.window.localStorage.getItem('av_ptn'), null, 'pattern count wiped');
       const dump = await app.dumpStorage();
       assertEq(dump.idb.length, 0, 'all encrypted IDB records wiped');
-      assertEq(Object.keys(dump.local).length, 0, 'localStorage empty after auto-wipe');
+      assertEq(Object.keys(dump.local).sort().join(','), 'av_lang', 'localStorage keeps only UI language (av_lang, non-secret) after auto-wipe');
       await waitFor(() => app.isVisible('setupScreen'), 4000, 'setup screen after auto-wipe');
       assert(!app.isVisible('lockScreen') && !app.isVisible('vaultScreen'), 'lock/vault screens hidden after auto-wipe');
       assert(app.toastText().includes('삭제'), 'wipe toast shown');
@@ -798,7 +799,7 @@ async function main() {
   });
 
   /* ---------- 8. Android 정적 · APK 검증 ---------- */
-  await test('8. Android 정적·APK 검증: FLAG_SECURE·Keystore 브리지·SAF 저장·onPause/onStop 자동잠금·INTERNET 0·서명·versionCode 7/1.0.6·내장 해시 일치', async () => {
+  await test('8. Android 정적·APK 검증: FLAG_SECURE·Keystore 브리지·SAF 저장·onPause/onStop 자동잠금·INTERNET 0·서명·versionCode 8/1.0.7·내장 해시 일치', async () => {
     const mainJava = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/java/com/aegisvault/app/MainActivity.java'), 'utf8');
     assert(mainJava.includes('WindowManager.LayoutParams.FLAG_SECURE'), 'MainActivity.java references FLAG_SECURE');
     assert(/getWindow\(\)\.setFlags\(\s*WindowManager\.LayoutParams\.FLAG_SECURE,\s*WindowManager\.LayoutParams\.FLAG_SECURE\s*\)/.test(mainJava), 'MainActivity applies FLAG_SECURE in setFlags');
@@ -847,16 +848,19 @@ async function main() {
     const strings = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/res/values/strings.xml'), 'utf8');
     assert(strings.includes('<string name="app_name">락온</string>'), 'launcher app_name = 락온 (LockOn)');
     assert(strings.includes('<string name="title_activity_main">락온</string>'), 'activity label = 락온');
+    const stringsEn = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/res/values-en/strings.xml'), 'utf8');
+    assert(stringsEn.includes('<string name="app_name">LockOn</string>'), 'values-en app_name = LockOn');
+    assert(stringsEn.includes('<string name="title_activity_main">LockOn</string>'), 'values-en activity label = LockOn');
     const gradle = fs.readFileSync(path.join(PROJECT, 'android/app/build.gradle'), 'utf8');
     assert(gradle.includes('applicationId "com.aegisvault.app"'), 'applicationId com.aegisvault.app (unchanged)');
-    assert(gradle.includes('versionName "1.0.6"'), 'gradle versionName 1.0.6');
-    assert(gradle.includes('versionCode 7'), 'gradle versionCode 7');
+    assert(gradle.includes('versionName "1.0.7"'), 'gradle versionName 1.0.7');
+    assert(gradle.includes('versionCode 8'), 'gradle versionCode 8');
     const capCfg = JSON.parse(fs.readFileSync(path.join(PROJECT, 'capacitor.config.json'), 'utf8'));
     assertEq(capCfg.appId, 'com.aegisvault.app', 'capacitor appId');
     assertEq(capCfg.appName, '락온', 'capacitor appName 락온');
     assertEq(capCfg.webDir, 'www', 'capacitor webDir');
     const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT, 'package.json'), 'utf8'));
-    assertEq(pkg.version, '1.0.6', 'package.json version = 1.0.6');
+    assertEq(pkg.version, '1.0.7', 'package.json version = 1.0.7');
 
     const html = fs.readFileSync(HTML_PATH, 'utf8');
     const htmlNoLocalHost = html.split('https://lockon.local').join('');
@@ -868,9 +872,9 @@ async function main() {
     assert(!/<script[^>]+src=/i.test(html), 'no external script src');
 
     // APK checks
-    const apkPath = path.join(PROJECT, 'apk/lockon-v1.0.6.apk');
+    const apkPath = path.join(PROJECT, 'apk/lockon-v1.0.7.apk');
     assert(fs.existsSync(apkPath), 'APK exists at project apk/ path: ' + apkPath);
-    const dlApk = '/workspace/downloads/락온-LockOn-테스트-v1.0.6.apk';
+    const dlApk = '/workspace/downloads/락온-LockOn-테스트-v1.0.7.apk';
     assert(fs.existsSync(dlApk), 'APK exists at downloads path');
     const sha = (p) => cp.execSync('sha256sum "' + p + '"').toString().split(' ')[0];
     assertEq(sha(apkPath), sha(dlApk), 'project APK and downloads APK are byte-identical');
@@ -881,7 +885,7 @@ async function main() {
     assert(/Verified using v1 scheme \(JAR signing\): true/.test(verify) && /Verified using v2 scheme \(APK Signature Scheme v2\): true/.test(verify), 'APK signed with both v1 and v2 schemes');
     assert(verify.toLowerCase().includes('signer #1 certificate sha-256 digest: b071b6ef5e41e713e747bf593e652c0caf6993b83c170977b86bfae5c0b8a285'), 'APK signer cert SHA-256 matches the existing keystore (overwrite install)');
     const badging = cp.execSync(path.join(bt, 'aapt') + ' dump badging "' + apkPath + '" 2>&1', { env: envJ }).toString();
-    assert(badging.includes("package: name='com.aegisvault.app' versionCode='7' versionName='1.0.6'"), 'aapt badging package/version correct (versionCode 7, versionName 1.0.6)');
+    assert(badging.includes("package: name='com.aegisvault.app' versionCode='8' versionName='1.0.7'"), 'aapt badging package/version correct (versionCode 8, versionName 1.0.7)');
     assert(badging.includes("application-label:'락온'"), "aapt badging application-label = '락온'");
     assert(!badging.includes("uses-permission: name='android.permission.INTERNET'"), 'APK requests no INTERNET permission');
     const perms = badging.split('\n').filter(l => l.startsWith('uses-permission:'));
@@ -1222,12 +1226,12 @@ async function main() {
   });
 
   /* ---------- 12. 정적 보안 검사 ---------- */
-  await test('12. v1.0.6 정적 보안 검사: 위장/미끼/계산기 잔재 0, 패턴 평문 저장 금지, 필수 상수·함수·문구', async () => {
+  await test('12. v1.0.7 정적 보안 검사: 위장/미끼/계산기 잔재 0, 패턴 평문 저장 금지, 필수 상수·함수·문구, i18n(av_lang)', async () => {
     const html = fs.readFileSync(HTML_PATH, 'utf8');
-    assert(html.includes('<meta name="app-version" content="1.0.6">'), 'index.html app-version = 1.0.6');
-    assert(html.includes("var APP_VERSION = '1.0.6'"), 'APP_VERSION = 1.0.6');
+    assert(html.includes('<meta name="app-version" content="1.0.7">'), 'index.html app-version = 1.0.7');
+    assert(html.includes("var APP_VERSION = '1.0.7'"), 'APP_VERSION = 1.0.7');
     const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT, 'package.json'), 'utf8'));
-    assertEq(pkg.version, '1.0.6', 'package.json version = 1.0.6');
+    assertEq(pkg.version, '1.0.7', 'package.json version = 1.0.7');
 
     // 미끼 금고·계산기·마스터 PIN·비밀 수식 UI 잔재 없음
     assert(!html.includes('미끼'), 'no decoy vault wording anywhere in index.html');
@@ -1254,9 +1258,9 @@ async function main() {
     assert(html.includes('window.LockOnNative') && html.includes('deriveBinding('), 'JS calls LockOnNative.deriveBinding');
     assert(html.includes('window.__aegisNativeAutoLock') && html.includes('window.__aegisSaveFileResult'), 'native hooks exposed to Android');
     assert(html.includes('function downloadBlob(blob, filename, mime)') && html.includes('saveDocument('), 'download uses native saveDocument bridge with anchor fallback');
-    assert(html.includes("runBusyTask('암호화 키 생성 중…', function () { return createVaultFromPattern(patternStr); })"), 'setup wraps single createVaultFromPattern with spinner+yield');
-    assert(html.includes("runBusyTask('잠금 해제 키 확인 중…', function () { return tryUnlockSecret(patternStr, 'pattern'); })"), 'pattern unlock wraps tryUnlockSecret with spinner+yield');
-    assert(html.includes("runBusyTask('새 패턴 키 생성 중…', function () { return registerPattern(str); })"), 'pattern change wraps registerPattern with spinner+yield');
+    assert(html.includes("runBusyTask(L('암호화 키 생성 중…', 'Generating encryption key…'), function () { return createVaultFromPattern(patternStr); })"), 'setup wraps single createVaultFromPattern with spinner+yield');
+    assert(html.includes("runBusyTask(L('잠금 해제 키 확인 중…', 'Verifying unlock key…'), function () { return tryUnlockSecret(patternStr, 'pattern'); })"), 'pattern unlock wraps tryUnlockSecret with spinner+yield');
+    assert(html.includes("runBusyTask(L('새 패턴 키 생성 중…', 'Generating new pattern key…'), function () { return registerPattern(str); })"), 'pattern change wraps registerPattern with spinner+yield');
     assert(!html.includes("tryUnlockSecret(code, 'recovery')") && !html.includes("tryUnlockSecret(pin, 'recovery')"), 'no recovery-type unlock call remains');
     assert(!html.includes("wantType === 'recovery'"), 'no recovery unlock path');
     assert(html.includes("tryUnlockSecret(patternStr, 'pattern')"), 'pattern unlock matches pattern-type headers only');
@@ -1270,8 +1274,15 @@ async function main() {
     assert(html.includes('crypto.getRandomValues') && html.includes('crypto.subtle'), 'WebCrypto only (no custom crypto)');
     assertEq((html.match(/innerHTML/g) || []).length, 0, 'no innerHTML usage');
     const lsConsts = html.match(/var LS_[A-Z]+ = 'av_[a-z]+';/g) || [];
-    assertEq(new Set(lsConsts).size, 9, 'storage key constants: headers/guard/intr/opt/ptn/trig/ui/pro/trial');
+    assertEq(new Set(lsConsts).size, 10, 'storage key constants: headers/guard/intr/opt/ptn/trig/ui/pro/trial/lang');
     assert(html.includes("var LS_TRIAL = 'av_trial'"), 'LS_TRIAL = av_trial (v1.0.6 tryout state key)');
+    assert(html.includes("var LS_LANG = 'av_lang'"), 'LS_LANG = av_lang (v1.0.7 UI language key, non-secret)');
+    // v1.0.7 i18n 정적 요건
+    assert(html.includes("function detectLang()") && html.includes("function changeLanguage(lang)") && html.includes("function applyStaticI18n()"), 'v1.0.7 i18n helpers present');
+    assert(html.includes("Zero Internet. Zero Ads. Just Your Vault.") && html.includes('인터넷 0개. 광고 0개. 오직 나만의 금고.'), 'global slogan present in EN and KO');
+    assert(html.includes('Zero Internet Permission') && html.includes('Android Keystore Binding') && html.includes('PBKDF2-SHA256 (600,000 rounds)') && html.includes('AES-256-GCM Chunk Streaming') && html.includes('No Recovery Code — Pattern Only'), 'privacy-community English security terms present');
+    assert(html.includes('id="setupLangSwitch"') && html.includes('id="lockLangSwitch"') && html.includes("id: 'langKoBtn'"), 'KO|EN toggles on setup/lock + security tab language row');
+    assert(html.includes('document.documentElement.lang = LANG'), 'documentElement.lang synced to chosen language');
     // 스피너/yield 유지
     const yfp = (html.match(/function yieldForPaint\(\)[\s\S]*?\n  \}/) || [''])[0];
     assert(yfp.indexOf('requestAnimationFrame(function () {') >= 0 && yfp.indexOf('setTimeout(function () { clearTimeout(guard); finish(); }, 30)') > yfp.indexOf('requestAnimationFrame(function () {'), 'yieldForPaint: requestAnimationFrame -> setTimeout(30)');
@@ -1279,7 +1290,7 @@ async function main() {
   });
 
   /* ---------- 13. 브랜드·로고·금고 문 에셋 유지 ---------- */
-  await test('13. LockOn(락온) v1.0.6 브랜드·로고·금고 문 에셋 유지: 워드마크·아이콘·스플래시·mp4·애니메이션 WebP·스크림/스피너 CSS', async () => {
+  await test('13. LockOn(락온) v1.0.7 브랜드·로고·금고 문 에셋 유지: 워드마크·아이콘·스플래시·mp4·애니메이션 WebP·스크림/스피너 CSS', async () => {
     const html = fs.readFileSync(HTML_PATH, 'utf8');
     assert(html.includes('<title>락온</title>'), 'page title = 락온');
     assert(!html.includes('VAULTON') && !html.includes('볼튼'), 'no leftover VAULTON wording');
@@ -1288,8 +1299,8 @@ async function main() {
     assert(html.includes('<div class="brand-name">LockOn</div>'), 'vault header wordmark LockOn');
     assert((html.match(/class="brand-top-name">LockOn</g) || []).length >= 2, 'setup/lock brand wordmark LockOn (reveal screen removed)');
     assert(html.includes('락온 · ZERO-KNOWLEDGE VAULT'), 'Korean sub-wordmark 락온');
-    assert(html.includes('락온 · Zero-Knowledge Vault v1.0.6'), 'vault header version v1.0.6');
-    assert(html.includes('<meta name="app-version" content="1.0.6">') && html.includes("var APP_VERSION = '1.0.6'"), 'version 1.0.6 meta/const');
+    assert(html.includes('락온 · Zero-Knowledge Vault v1.0.7'), 'vault header version v1.0.7');
+    assert(html.includes('<meta name="app-version" content="1.0.7">') && html.includes("var APP_VERSION = '1.0.7'"), 'version 1.0.7 meta/const');
     assert(html.includes('src="lockon-logo.png"'), 'brand logo image used in UI');
     assert(html.includes('aria-label="LockOn 금고"'), 'vault aria-label LockOn');
     const strings = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/res/values/strings.xml'), 'utf8');
@@ -1815,7 +1826,7 @@ async function main() {
   });
 
   /* ---------- 19. v1.0.5 Android 정적 검사 ---------- */
-  await test('19. v1.0.6 Android/JS 정적 검사: VaultBlobCipher·LockOnBlobStore·lockon.local·206 Range·세션 키 0 초기화·영상 탭·QUOTA_CONFIG(trial)', async () => {
+  await test('19. v1.0.7 Android/JS 정적 검사: VaultBlobCipher·LockOnBlobStore·lockon.local·206 Range·세션 키 0 초기화·영상 탭·QUOTA_CONFIG(trial)·i18n', async () => {
     const javaDir = path.join(PROJECT, 'android/app/src/main/java/com/aegisvault/app');
     const cipher = fs.readFileSync(path.join(javaDir, 'VaultBlobCipher.java'), 'utf8');
     const store = fs.readFileSync(path.join(javaDir, 'LockOnBlobStore.java'), 'utf8');
@@ -2458,13 +2469,198 @@ async function main() {
     } finally { app.cleanup(); }
   });
 
+  /* ---------- 25. v1.0.7 KO/EN 전면 다국어 · 글로벌 슬로건 · 달러 표기 ---------- */
+  await test('25. v1.0.7 다국어: navigator.language 자동 감지(ko-KR/ja-JP/en-US) · KO|EN 토글(av_lang·html lang) · 셋업/잠금/5탭/보안/모달/배너 영문 전환 · $2.99/$33 · 잠금 없이 데이터 유지', async () => {
+    function textHasHangul(node) {
+      if (!node) return false;
+      const clone = node.cloneNode(true);
+      // 한국어/English 언어 선택 버튼은 각 언어의 고유 표기(한국어)를 그대로 두므로 제외
+      clone.querySelectorAll('script,style,.lang-btn').forEach(x => x.remove());
+      return /[\uac00-\ud7a3]/.test(clone.textContent);
+    }
+    // (a) 기기 언어 자동 감지
+    for (const [nav, expect] of [['ko-KR', 'ko'], ['en-US', 'en'], ['ja-JP', 'en'], ['ko', 'ko'], ['en-GB', 'en']]) {
+      const a = bootApp({ lang: nav });
+      try {
+        await waitFor(() => a.isVisible('setupScreen'), 4000, 'setup screen ' + nav);
+        assertEq(a.probe().lang, expect, 'navigator.language ' + nav + ' -> ' + expect);
+        assertEq(a.document.documentElement.lang, expect, 'html lang synced for ' + nav);
+        assertEq(a.window.localStorage.getItem('av_lang'), expect, 'av_lang saved on boot for ' + nav);
+        if (expect === 'en') {
+          assertEq(a.byId('setupSlogan').textContent, 'Zero Internet. Zero Ads. Just Your Vault.', 'EN slogan visible (' + nav + ')');
+          assertEq(a.byId('setupTitle').textContent, 'Draw your unlock pattern', 'EN setup title (' + nav + ')');
+          assertEq(a.byId('setupMsg').textContent, 'Connect at least 6 dots for security.', 'EN setup hint (' + nav + ')');
+          assertEq(a.byId('setupNoRecoveryNotice').textContent.includes('No recovery code'), true, 'EN no-recovery notice (' + nav + ')');
+          assert(!textHasHangul(a.byId('setupScreen')), 'EN setup screen has no Hangul (' + nav + ')');
+        } else {
+          assertEq(a.byId('setupSlogan').textContent, '인터넷 0개. 광고 0개. 오직 나만의 금고.', 'KO slogan visible (' + nav + ')');
+          assertEq(a.byId('setupTitle').textContent, '잠금 해제 패턴을 그려 주세요', 'KO setup title (' + nav + ')');
+        }
+        assertEq(a.errors.length, 0, 'no errors on boot (' + nav + ')');
+      } finally { a.cleanup(); }
+    }
+
+    const nb = makeNativeBridge(PEPPER);
+    const app = bootApp({ nativeBridge: nb.bridge, lang: 'ko-KR' });
+    try {
+      await waitFor(() => app.isVisible('setupScreen'), 4000, 'setup screen ko');
+      // (b) 셋업 화면 KO | EN 토글
+      assert(app.byId('setupLangKo').classList.contains('active'), 'KO toggle active initially');
+      app.clickEl(app.byId('setupLangEn'));
+      assertEq(app.probe().lang, 'en', 'setup toggle sets lang en');
+      assertEq(app.window.localStorage.getItem('av_lang'), 'en', 'setup toggle saves av_lang=en');
+      assertEq(app.document.documentElement.lang, 'en', 'setup toggle syncs html lang en');
+      assertEq(app.document.title, 'LockOn', 'document.title EN');
+      assertEq(app.byId('setupTitle').textContent, 'Draw your unlock pattern', 'setup title EN after toggle');
+      assertEq(app.byId('setupMsg').textContent, 'Connect at least 6 dots for security.', 'setup msg EN after toggle');
+      assertEq(app.byId('setupNoRecoveryNotice').textContent.includes('No recovery code'), true, 'no-recovery notice EN');
+      assertEq(app.byId('setupRestoreBtn').textContent, 'Restore Encrypted Backup', 'restore button EN');
+      assert(app.byId('setupLangEn').classList.contains('active') && !app.byId('setupLangKo').classList.contains('active'), 'EN toggle active');
+      assert(!textHasHangul(app.byId('setupScreen')), 'EN setup screen has no Hangul');
+      app.drawPattern(SHORT5, { canvas: app.byId('setupPad') });
+      await waitFor(() => app.byId('setupMsg').textContent.includes('at least 6'), 3000, 'EN min-6 message');
+      assert(!textHasHangul(app.byId('setupMsg')), 'EN min-6 error message has no Hangul');
+      app.clickEl(app.byId('setupLangKo'));
+      assertEq(app.byId('setupTitle').textContent, '잠금 해제 패턴을 그려 주세요', 'toggle back to KO title');
+      assertEq(app.byId('setupMsg').textContent, '보안을 위해 최소 6개의 점을 연결해 주세요.', 'toggle back to KO msg');
+      assertEq(app.window.localStorage.getItem('av_lang'), 'ko', 'av_lang=ko saved');
+      // (c) EN 상태에서 금고 생성
+      app.clickEl(app.byId('setupLangEn'));
+      await app.setupVault(PAT);
+      app.skipDoor();
+      await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped en');
+      assertEq(app.probe().lang, 'en', 'vault in EN');
+      assertEq(app.byId('lockBtn').textContent, 'Lock', 'lock button EN');
+      assertEq(app.byId('vaultSlogan').textContent, 'Zero Internet. Zero Ads. Just Your Vault.', 'vault slogan EN');
+      assertEq(app.byId('vaultStatusLabel').textContent, 'Encryption Active', 'vault status EN');
+      assertEq(Array.from(app.document.querySelectorAll('.vault-tab')).map(b => b.textContent).join(','), 'Notes,Photos,Videos,Files,Security', '5 tabs EN');
+      // (d) 4개 탭 빈 상태 EN · FAB EN
+      for (const [tab, text] of [['notes', 'No notes yet'], ['photos', 'No photos yet'], ['videos', 'No videos yet'], ['files', 'No files yet']]) {
+        app.switchTab(tab);
+        await sleep(30);
+        assert(app.byId('vaultMain').textContent.includes(text), tab + ' empty state EN');
+        assert(!textHasHangul(app.byId('vaultMain')), tab + ' tab has no Hangul in EN');
+        assert(app.byId('fabBtn') && !/[\uac00-\ud7a3]/.test(app.byId('fabBtn').textContent), tab + ' FAB EN');
+      }
+      // (e) 보안 탭 EN · 영문 보안 용어 · $2.99 / $33
+      app.switchTab('security');
+      await waitFor(() => app.byId('billingStatusText'), 3000, 'billing card');
+      const secText = app.byId('vaultMain').textContent;
+      assert(!textHasHangul(app.byId('vaultMain')), 'security tab has no Hangul in EN');
+      assert(secText.includes('BILLING · FREE TRIAL · PASSES'), 'billing heading EN');
+      assert(secText.includes('$2.99') && secText.includes('$33'), 'EN prices $2.99 / $33 shown');
+      assert(secText.includes('7-day one-time pass') && secText.includes('One-time · Lifetime'), 'EN pass price terms ($2.99 7-day one-time pass / $33 One-time · Lifetime)');
+      assert(!secText.includes('₩'), 'EN billing card shows no won prices');
+      assert(secText.includes('Android Keystore Binding'), 'EN term Android Keystore Binding');
+      assert(secText.includes('PBKDF2-SHA256 (600,000 rounds)'), 'EN term PBKDF2-SHA256 (600,000 rounds)');
+      assert(secText.includes('No Recovery Code — Pattern Only'), 'EN term No Recovery Code — Pattern Only');
+      assert(secText.includes('AES-256-GCM Chunk Streaming'), 'EN term AES-256-GCM Chunk Streaming');
+      assert(secText.includes('LANGUAGE · Language'), 'language card EN heading');
+      assert(app.byId('langEnBtn').classList.contains('active') && !app.byId('langKoBtn').classList.contains('active'), 'security language row shows English active');
+      // (f) 메모 추가 후 보안 탭에서 KO 전환: 재잠금 없음 · 데이터 유지 · 즉시 재렌더
+      await app.addNote('English Note', 'Body in English');
+      app.switchTab('security');
+      await waitFor(() => app.byId('langKoBtn'), 3000, 'langKoBtn');
+      assert(app.probe().unlocked, 'unlocked before language switch');
+      app.clickEl(app.byId('langKoBtn'));
+      assert(app.probe().unlocked && !app.probe().dekNull, 'language switch does not lock vault');
+      assertEq(app.probe().lang, 'ko', 'lang ko after security switch');
+      assertEq(app.window.localStorage.getItem('av_lang'), 'ko', 'av_lang=ko saved');
+      assertEq(app.document.documentElement.lang, 'ko', 'html lang ko');
+      assert(app.byId('vaultMain').textContent.includes('BILLING · 무료 체험 · 이용권'), 'security tab re-rendered KO immediately');
+      assert(app.byId('vaultMain').textContent.includes('₩3,900 ($2.99)') && app.byId('vaultMain').textContent.includes('₩29,900 ($33 글로벌 기준)'), 'KO prices preserved');
+      assert(app.byId('langKoBtn').classList.contains('active'), 'KO row button active after switch');
+      assert(app.probe().itemCount >= 1, 'data preserved after switch');
+      app.switchTab('notes');
+      assert(app.byId('vaultMain').textContent.includes('English Note'), 'note preserved after switch');
+      assertEq(app.byId('fabBtn').textContent, '+ 새 메모', 'notes FAB KO');
+      // (g) 다시 EN으로 전환 후 체험 만료 시뮬레이션 → 만료 배너 · 이용권 모달 EN ($2.99 / $33)
+      app.switchTab('security');
+      app.clickEl(app.byId('langEnBtn'));
+      await waitFor(() => app.byId('simTrialExpiredBtn'), 3000, 'security EN');
+      app.clickEl(app.byId('simTrialExpiredBtn'));
+      await waitFor(() => app.byId('billingStatusBadge').textContent === 'Trial ended', 3000, 'expired badge EN');
+      assert(!textHasHangul(app.byId('vaultMain')), 'security tab EN after expiry has no Hangul');
+      app.switchTab('photos');
+      await waitFor(() => app.byId('billingBannerText'), 3000, 'banner on photos');
+      assert(app.byId('billingBannerText').textContent.includes('Your free trial has ended'), 'expired banner EN on photos');
+      assert(!textHasHangul(app.byId('billingBanner')), 'banner EN has no Hangul');
+      app.clickEl(app.byId('fabBtn'));
+      await waitFor(() => app.byId('passModalTitle'), 3000, 'pass modal EN');
+      const modalText = app.byId('modalRoot').textContent;
+      assert(!textHasHangul(app.byId('modalRoot')), 'pass modal EN has no Hangul');
+      assert(modalText.includes('Your free trial has ended'), 'pass modal EN title');
+      assertEq(app.byId('passWeeklyPrice').textContent, '$2.99', 'EN weekly price $2.99');
+      assertEq(app.byId('passLifetimePrice').textContent, '$33', 'EN lifetime price $33');
+      assert(modalText.includes('7-Day Pass') && modalText.includes('Lifetime Pass'), 'EN pass option names');
+      assert(modalText.includes('7-day one-time pass'), 'EN weekly desc 7-day one-time pass');
+      assert(modalText.includes('One-time · Lifetime'), 'EN lifetime desc One-time · Lifetime');
+      assert(modalText.includes('Zero Internet Permission'), 'EN test notice uses Zero Internet Permission');
+      assert(!modalText.includes('₩'), 'EN pass modal has no won amounts');
+      // 주간 패스 활성화 → EN 배너
+      app.clickEl(app.byId('passWeeklyBtn'));
+      await waitFor(() => app.byId('billingBannerText') && app.byId('billingBannerText').textContent.includes('Weekly pass'), 3000, 'weekly banner EN');
+      assert(app.byId('billingBannerText').textContent.includes('Weekly pass · D-7 left'), 'weekly banner EN');
+      assert(!textHasHangul(app.byId('billingBanner')), 'weekly banner EN has no Hangul');
+      // (h) 잠금 화면: KO로 전환 → 오답 → English 토글 → 오류 메시지 즉시 영문 · 잠금 유지
+      await app.lock();
+      app.clickEl(app.byId('lockLangKo'));
+      assertEq(app.probe().lang, 'ko', 'lock toggle KO');
+      assertEq(app.byId('lockTitle').textContent, '패턴으로 잠금 해제', 'lock title KO');
+      assertEq(app.byId('lockHideLineText').textContent, '패턴 선 숨기기', 'hide-line label KO');
+      assertEq(app.byId('pinOkBtn').textContent, '확인', 'PIN ok KO');
+      app.drawPattern(WRONG, { canvas: app.byId('patternPad') });
+      await waitFor(() => app.byId('lockStatus').textContent.includes('일치하지 않습니다'), 15000, 'wrong pattern KO message');
+      app.clickEl(app.byId('lockLangEn'));
+      assertEq(app.probe().lang, 'en', 'lock toggle EN');
+      assertEq(app.window.localStorage.getItem('av_lang'), 'en', 'lock toggle saves av_lang=en');
+      assert(app.byId('lockStatus').textContent.includes('Incorrect pattern'), 'lock error re-rendered in EN');
+      assert(!textHasHangul(app.byId('lockScreen')), 'lock screen EN has no Hangul');
+      assert(!app.isVisible('vaultScreen') && app.probe().dekNull, 'still locked after language switch on lock screen');
+      // (i) EN 상태에서 정확한 패턴 해제 → 데이터 유지
+      assertEq(await app.unlockWithPattern(PAT), true, 'unlock in EN');
+      app.skipDoor();
+      await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped en 2');
+      await app.sleep(1200);
+      clearCooldownOnly(app);
+      assert(app.byId('vaultMain').textContent.includes('English Note'), 'note kept across language switch + lock/unlock');
+      // (j) 잠금 해제 상태 EN→KO 전환 후에도 데이터 유지
+      app.switchTab('security');
+      app.clickEl(app.byId('langKoBtn'));
+      app.switchTab('notes');
+      assert(app.byId('vaultMain').textContent.includes('English Note'), 'note preserved after EN->KO while unlocked');
+      assert(app.probe().unlocked, 'still unlocked after EN->KO');
+      // (k) 금고 초기화: av_lang 유지(사용자 편의) · 새 금고도 EN
+      app.switchTab('security');
+      app.clickEl(app.byId('langEnBtn'));
+      await waitFor(() => app.byId('resetVaultBtn'), 3000, 'reset button EN');
+      app.clickEl(app.byId('resetVaultBtn'));
+      await waitFor(() => app.byId('confirmOkBtn'), 3000, 'reset confirm EN');
+      assert(!textHasHangul(app.byId('modalRoot')), 'reset confirm modal EN has no Hangul');
+      app.clickEl(app.byId('confirmOkBtn'));
+      await waitFor(() => app.isVisible('setupScreen'), 5000, 'setup after reset');
+      assertEq(app.window.localStorage.getItem('av_lang'), 'en', 'av_lang kept after vault reset (user convenience)');
+      assertEq(app.probe().lang, 'en', 'stays EN after vault reset');
+      assertEq(app.byId('setupTitle').textContent, 'Draw your unlock pattern', 'setup EN after reset');
+      assertEq(app.errors.length, 0, 'no runtime errors during i18n flow');
+      // (l) 정적: values-en LockOn · INTERNET 0 · 건너뛰기 0
+      const html = fs.readFileSync(HTML_PATH, 'utf8');
+      const stringsEn = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/res/values-en/strings.xml'), 'utf8');
+      assert(stringsEn.includes('<string name="app_name">LockOn</string>'), 'values-en app_name LockOn');
+      assert(stringsEn.includes('<string name="title_activity_main">LockOn</string>'), 'values-en title_activity_main LockOn');
+      const manifest = fs.readFileSync(path.join(PROJECT, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+      assert(!manifest.includes('android.permission.') && !/<uses-permission/.test(manifest), 'zero permissions incl. INTERNET (v1.0.7)');
+      assert(!html.includes('건너뛰기') && !html.includes('doorSkipBtn') && !html.includes('door-skip'), 'no skip button on door overlay (v1.0.7)');
+    } finally { app.cleanup(); }
+  });
+
   /* ---------- 결과 저장 ---------- */
   const summary = '\n========================================\nTOTAL: ' + pass + ' passed, ' + fail + ' failed\n' + resultsLog.join('\n') + '\n';
   console.log(summary);
   if (fail > 0) {
     console.log('FAILURES:\n' + failures.map(f => ' - ' + f).join('\n'));
   }
-  fs.writeFileSync(RESULTS_PATH, 'LockOn (락온) v1.0.6 test results @ ' + new Date().toISOString() + '\n' + summary + (fail ? '\nFAILURES:\n' + failures.map(f => ' - ' + f).join('\n') + '\n' : ''));
+  fs.writeFileSync(RESULTS_PATH, 'LockOn (락온) v1.0.7 test results @ ' + new Date().toISOString() + '\n' + summary + (fail ? '\nFAILURES:\n' + failures.map(f => ' - ' + f).join('\n') + '\n' : ''));
   process.exit(fail === 0 ? 0 : 1);
 }
 

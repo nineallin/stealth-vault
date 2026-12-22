@@ -1,6 +1,6 @@
 # LockOn (락온) — 제로-지식 프라이빗 숨김 금고
 
-- `www/index.html` — 완전 오프라인 단일 HTML 앱 (외부 CDN·외부 요청 0건), **v1.0.6**
+- `www/index.html` — 완전 오프라인 단일 HTML 앱 (외부 CDN·외부 요청 0건), **v1.0.7**
   - **브랜드**: `LockOn` / `락온` (금고 휠 + ON 심볼 로고 `www/lockon-logo.png`, 프로젝트 루트 원본 `downloads/vault-logo-1-vaulton.png`). 패키지 ID `com.aegisvault.app`, 내부 매직 `AEGIS_VAULT_V1`, 저장소 키 `av_*`, 기존 키스토어(`b071b6ef…c0b8a285`)는 v1.0.0~v1.0.4와 그대로 호환
   - **첫 화면 = 금고 문 배경 + 휴대폰 잠금화면 스타일 3×3 패턴**: 닫힌 금고 문(`www/vault-door-closed.png`) 위에 어두운 반투명 스크림, 패턴 패드는 반투명 블러 유리로 또렷하게 표시. 상단에 LockOn 심볼 + 워드마크
     - 최초 실행: 「잠금 해제 패턴을 그려 주세요」(최소 6점) → 「확인을 위해 한 번 더 그려 주세요」 일치 확인 → 금고 생성 → 금고 문 열림 영상 → 금고 화면
@@ -27,7 +27,15 @@
     - 주간 패스 활성 중: 배너·보안 탭 배지에 `주간 패스 D-n` 카운트다운, 만료 시 다시 새 추가만 제한(만료 모달 「주간 패스가 만료되었습니다」). 평생권 활성 중: 배너 없음, 무제한·만료 없음.
     - 보안 탭 `BILLING · 무료 체험 · 이용권` 카드: 상태 배지(`무료 체험 D-n` / `체험 종료` / `주간 패스 D-n` / `평생 이용권`) + 상태 문구 + 암호화 저장소 사용량(`#quotaUsageText`) + 기기 여유 공간(StatFs, `#deviceStorageText`) + 스트리밍 방식 안내 + 가격·고지(`체험 종료·패스 만료 후에도 기존 파일 열람·재생·다운로드는 평생 무료입니다. (실제 출시 시 Google Play 결제 검증 연동 예정)`) + 테스트용 시뮬레이션 버튼 5종(`체험 D-5 임박 테스트`, `체험 만료 시뮬레이션`, `체험 초기화 (D-30)`, `테스트용 주간 패스 활성화/해제`, `테스트용 평생권 활성화/해제`).
     - 알려진 한계(테스트 버전): `INTERNET` 권한 0개로 실제 결제·서버 영수증 검증이 없어 `av_trial`/`av_pro`는 기기 로컬의 비밀 아닌 값이다. 실제 스토어 출시 시 Google Play Billing 구매 토큰의 서버 검증으로 체험 시간 우회를 막아야 한다.
-  - 보안 탭: 패턴 변경, 선 숨기기 토글, 자동 잠금(30초/1분/3분), 연속 10회 실패 자동 소거, 침입 로그, 암호화 백업(`.aegisvault`), STORAGE/BILLING(무료 체험·이용권·시뮬레이션), 금고 초기화(네이티브 `wipeBlobs` 포함)
+  - **v1.0.7: KO/EN 전면 다국어 · 글로벌 슬로건 · 달러 표기**
+    - 기기 언어 자동 감지: `navigator.language`가 `ko`로 시작하면 한국어, 그 외(예: `en-US`, `ja-JP`)는 영어 기본. 우선순위는 저장된 `av_lang` → `navigator.language`. 첫 부팅 시 결정된 언어를 `av_lang`(비밀 정보 아님)에 기록
+    - 수동 전환: 최초 설정·잠금 화면 우상단 `KO | EN` 토글 + 보안 탭 상단 `LANGUAGE · 언어` 카드(`한국어` / `English`, `#langKoBtn` / `#langEnBtn`). 변경 즉시 `av_lang` 저장 · `document.documentElement.lang` 동기화 · 현재 화면(셋업·잠금·금고 현재 탭)을 **재잠금·데이터 손실 없이** 리렌더
+    - 글로벌 슬로건: `Zero Internet. Zero Ads. Just Your Vault.` (한국어 `인터넷 0개. 광고 0개. 오직 나만의 금고.`) — 셋업·잠금·금고 헤더에 표시
+    - 영어 모드 가격: 일주일 패스 `$2.99` (`7-day one-time pass`) / 평생 이용권 `$33` (`One-time · Lifetime`, `About 11 weekly passes ($2.99 × 11)`) — 한국어 모드는 `₩3,900 ($2.99)` / `₩29,900 ($33 글로벌 기준)` 유지
+    - 정확한 영문 보안 용어: `Zero Internet Permission`, `Android Keystore Binding`, `PBKDF2-SHA256 (600,000 rounds)`, `AES-256-GCM Chunk Streaming`, `No Recovery Code — Pattern Only`
+    - 금고 초기화(`wipeAllData`) 시에도 `av_lang`은 사용자 편의를 위해 유지(새 금고도 같은 언어로 시작)
+    - Android 리소스: `values/strings.xml` `app_name` = `락온`, `values-en/strings.xml` `app_name` = `LockOn` (기기 언어에 따라 런처 이름 자동)
+  - 보안 탭: 패턴 변경, 선 숨기기 토글, 자동 잠금(30초/1분/3분), 연속 10회 실패 자동 소거, 침입 로그, 암호화 백업(`.aegisvault`), STORAGE/BILLING(무료 체험·이용권·시뮬레이션), 언어(한국어/English), 금고 초기화(네이티브 `wipeBlobs` 포함)
   - `FLAG_SECURE`(화면 캡처·최근 앱 썸네일 차단), `hardwareAccelerated="true"`, WebView `setMediaPlaybackRequiresUserGesture(false)`, `INTERNET` 권한 0개, `allowBackup=false`
   - CSP: `media-src 'self' data: blob: https://lockon.local` (로컬 가상 호스트만 허용, 외부 도메인 0)
 - `capacitor.config.json` — appId `com.aegisvault.app` (유지), appName `락온`
@@ -38,6 +46,6 @@
   - `LockOnWebViewClient.java` — Capacitor `BridgeWebViewClient` 앞단에서 `lockon.local` 요청만 가로채는 프록시
 - 런처 아이콘·스플래시: `vault-logo-1-vaulton.png` 기반 LockOn 휠 로고로 전 해상도 교체
 - APK 빌드: `HOME=/workspace/.toolchain/home GRADLE_USER_HOME=/workspace/.toolchain/gradle-home` + `.toolchain` JDK/Android SDK 사용, `-Duser.home=/workspace/.toolchain/home`(debug keystore 경로) (debug 키스토어 지문 `b071b6ef…c0b8a285`)
-- 릴리스 APK: `apk/lockon-v1.0.6.apk` (`versionCode 7`, `versionName "1.0.6"`), 다운로드 사본 `downloads/락온-LockOn-테스트-v1.0.6.apk`
-- 테스트: `tests/run-tests.js` — 25개 그룹 / 1016개 단언 0 fail (`tests/test-results.txt`) + `tests/vaultblobcipher-jvm.txt` (33 passed)
+- 릴리스 APK: `apk/lockon-v1.0.7.apk` (`versionCode 8`, `versionName "1.0.7"`), 다운로드 사본 `downloads/락온-LockOn-테스트-v1.0.7.apk`
+- 테스트: `tests/run-tests.js` — 30개 그룹 / 1154개 단언 0 fail (`tests/test-results.txt`) + `tests/vaultblobcipher-jvm.txt` (33 passed)
 - 미니앱: `f1838849-4b55-4596-9063-4fc10b5432c0` (제목 `락온`, WebP 애니메이션 폴백 포함 · .mp4 제외)

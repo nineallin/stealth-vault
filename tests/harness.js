@@ -60,6 +60,12 @@ function bootApp(opts = {}) {
         objectUrls.set(url, blob);
         return url;
       };
+      // v1.0.7: 기기 언어 자동 감지 테스트용 — 기본은 한국어 기기(ko-KR), opts.lang 으로 덮어쓴다
+      try {
+        const lang = opts.lang || 'ko-KR';
+        Object.defineProperty(window.navigator, 'language', { value: lang, configurable: true });
+        Object.defineProperty(window.navigator, 'languages', { value: [lang], configurable: true });
+      } catch (e) { errors.push('navigator.language define failed: ' + e.message); }
       window.URL.revokeObjectURL = () => {};
       window.HTMLAnchorElement.prototype.click = function () {
         downloads.push({ download: this.download || '', href: this.href || '' });
@@ -143,7 +149,7 @@ function bootApp(opts = {}) {
   async function setupVault(dots, opts2 = {}) {
     await waitFor(() => byId('setupScreen') && !byId('setupScreen').classList.contains('hidden'), 6000, 'setup screen');
     drawPattern(dots, { canvas: byId('setupPad') });
-    await waitFor(() => byId('setupTitle') && byId('setupTitle').textContent.includes('한 번 더'), 5000, 'setup confirm stage');
+    await waitFor(() => byId('setupTitle') && /한 번 더|once more/.test(byId('setupTitle').textContent), 5000, 'setup confirm stage');
     drawPattern(dots, { canvas: byId('setupPad') });
     const hasReveal = !!byId('revealScreen');
     if (hasReveal) {

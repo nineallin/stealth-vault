@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0F1115">
-<meta name="app-version" content="1.0.6">
+<meta name="app-version" content="1.0.7">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob: https://lockon.local; font-src 'none'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <title>락온</title>
 <style>
@@ -56,7 +56,34 @@ button { cursor: pointer; }
   user-select: none; -webkit-user-select: none;
 }
 .lock-inner { width: 100%; max-width: 480px; margin: 0 auto; flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.phone-top { padding: 16px 20px 2px; text-align: center; }
+.phone-top { padding: 40px 20px 2px; text-align: center; }
+/* ============ LockOn v1.0.7: KO | EN 언어 토글 · 글로벌 슬로건 ============ */
+.lang-switch {
+  display: inline-flex; align-items: center; gap: 3px; padding: 2px 4px; border-radius: 999px;
+  background: rgba(8, 12, 19, .74); border: 1px solid rgba(229, 192, 123, .30);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.lang-corner { position: absolute; top: calc(var(--safe-top) + 8px); right: 12px; z-index: 6; }
+.lang-opt {
+  background: transparent; border: none; color: var(--muted); font-size: 11px; font-weight: 800;
+  letter-spacing: .6px; padding: 4px 7px; border-radius: 999px; min-height: 26px; min-width: 30px;
+}
+.lang-opt.active { color: var(--accent-ink); background: linear-gradient(135deg, #f3d79b 0%, #d9aa55 100%); }
+.lang-sep { color: var(--dim); font-size: 10px; }
+.brand-slogan {
+  margin: 0 auto 8px; font-size: 11px; font-weight: 700; letter-spacing: .3px; color: var(--gold-hi);
+  text-align: center; word-break: keep-all; text-shadow: 0 1px 8px rgba(0,0,0,.85);
+}
+.brand-slogan-sm {
+  margin-top: 3px; font-size: 9.5px; font-weight: 700; letter-spacing: 0; color: var(--gold-dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+.lang-btn-row { display: flex; gap: 8px; margin-top: 10px; }
+.lang-btn {
+  flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid var(--line);
+  background: rgba(19, 26, 39, .7); color: var(--text); font-size: 13.5px; font-weight: 700;
+}
+.lang-btn.active { color: var(--accent-ink); border-color: transparent; background: linear-gradient(135deg, #f3d79b 0%, #d9aa55 100%); }
 .brand-top {
   display: inline-flex; align-items: center; gap: 9px; margin: 0 auto 10px; padding: 4px 14px 4px 4px;
   border-radius: 999px; background: rgba(8, 12, 19, .62); border: 1px solid rgba(229, 192, 123, .26);
@@ -375,15 +402,21 @@ select.field { padding-right: 34px; }
 <div id="app">
   <!-- 최초 실행: 휴대폰 잠금화면 스타일 3×3 패턴 설정 -->
   <section id="setupScreen" class="screen lock-screen" aria-label="잠금 해제 패턴 설정">
+    <div class="lang-switch lang-corner" id="setupLangSwitch" role="group" aria-label="Language / 언어">
+      <button type="button" class="lang-opt" data-lang="ko" id="setupLangKo">KO</button>
+      <span class="lang-sep">|</span>
+      <button type="button" class="lang-opt" data-lang="en" id="setupLangEn">EN</button>
+    </div>
     <div class="lock-inner">
       <div class="phone-top">
         <div class="brand-top" aria-label="LockOn 락온">
-          <img class="brand-top-logo" src="lockon-logo.png" alt="LockOn 로고">
+          <img class="brand-top-logo brand-logo-img" src="lockon-logo.png" alt="LockOn 로고">
           <div class="brand-top-text">
             <span class="brand-top-name">LockOn</span>
-            <span class="brand-top-sub">락온 · ZERO-KNOWLEDGE VAULT</span>
+            <span class="brand-top-sub" id="setupBrandSub">락온 · ZERO-KNOWLEDGE VAULT</span>
           </div>
         </div>
+        <div class="brand-slogan" id="setupSlogan">인터넷 0개. 광고 0개. 오직 나만의 금고.</div>
         <div id="setupClock" class="clock">--:--</div>
         <div id="setupDate" class="date-line"></div>
       </div>
@@ -408,15 +441,21 @@ select.field { padding-right: 34px; }
 
   <!-- 이후 실행: 휴대폰 잠금화면 스타일 3×3 패턴 해제 -->
   <section id="lockScreen" class="screen lock-screen hidden" aria-label="잠금 해제">
+    <div class="lang-switch lang-corner" id="lockLangSwitch" role="group" aria-label="Language / 언어">
+      <button type="button" class="lang-opt" data-lang="ko" id="lockLangKo">KO</button>
+      <span class="lang-sep">|</span>
+      <button type="button" class="lang-opt" data-lang="en" id="lockLangEn">EN</button>
+    </div>
     <div class="lock-inner">
       <div class="phone-top">
         <div class="brand-top" aria-label="LockOn 락온">
-          <img class="brand-top-logo" src="lockon-logo.png" alt="LockOn 로고">
+          <img class="brand-top-logo brand-logo-img" src="lockon-logo.png" alt="LockOn 로고">
           <div class="brand-top-text">
             <span class="brand-top-name">LockOn</span>
-            <span class="brand-top-sub">락온 · ZERO-KNOWLEDGE VAULT</span>
+            <span class="brand-top-sub" id="lockBrandSub">락온 · ZERO-KNOWLEDGE VAULT</span>
           </div>
         </div>
+        <div class="brand-slogan" id="lockSlogan">인터넷 0개. 광고 0개. 오직 나만의 금고.</div>
         <div id="lockClock" class="clock">--:--</div>
         <div id="lockDate" class="date-line"></div>
       </div>
@@ -429,7 +468,7 @@ select.field { padding-right: 34px; }
           <div class="pattern-wrap">
             <canvas id="patternPad" class="pattern-canvas" width="300" height="300" aria-label="3×3 패턴 패드"></canvas>
           </div>
-          <label class="inline-toggle" for="lockHideLineToggle"><input type="checkbox" id="lockHideLineToggle"><span>패턴 선 숨기기</span></label>
+          <label class="inline-toggle" for="lockHideLineToggle"><input type="checkbox" id="lockHideLineToggle"><span id="lockHideLineText">패턴 선 숨기기</span></label>
         </div>
         <div id="pinPane" class="pin-pane hidden">
           <div class="pin-display" id="pinDots"></div>
@@ -443,9 +482,9 @@ select.field { padding-right: 34px; }
             <button class="pin-key" type="button" data-pkey="7">7</button>
             <button class="pin-key" type="button" data-pkey="8">8</button>
             <button class="pin-key" type="button" data-pkey="9">9</button>
-            <button class="pin-key fn" type="button" data-pkey="del" aria-label="지우기">⌫</button>
+            <button class="pin-key fn" type="button" data-pkey="del" id="pinDelBtn" aria-label="지우기">⌫</button>
             <button class="pin-key" type="button" data-pkey="0">0</button>
-            <button class="pin-key ok" type="button" data-pkey="ok">확인</button>
+            <button class="pin-key ok" type="button" data-pkey="ok" id="pinOkBtn">확인</button>
           </div>
         </div>
         <div id="lockStatus" class="lock-status" role="status" aria-live="polite"></div>
@@ -458,10 +497,11 @@ select.field { padding-right: 34px; }
     <div class="vault-inner">
       <header class="vault-header">
         <div class="brand">
-          <img class="brand-mark" src="lockon-logo.png" alt="LockOn 로고">
+          <img class="brand-mark brand-logo-img" src="lockon-logo.png" alt="LockOn 로고">
           <div>
             <div class="brand-name">LockOn</div>
-            <div class="brand-sub">락온 · Zero-Knowledge Vault v1.0.6 · <span id="vaultStatusLabel">암호화 활성</span></div>
+            <div class="brand-sub"><span id="vaultBrandSub">락온 · Zero-Knowledge Vault v1.0.7 · </span><span id="vaultStatusLabel">암호화 활성</span></div>
+            <div class="brand-slogan-sm" id="vaultSlogan">인터넷 0개. 광고 0개. 오직 나만의 금고.</div>
           </div>
         </div>
         <button id="lockBtn" class="btn-lock" type="button" aria-label="잠그기">잠그기</button>
@@ -485,7 +525,7 @@ select.field { padding-right: 34px; }
   <video id="doorVideo" class="door-media hidden" src="vault-door-open.mp4" poster="vault-door-closed.png" playsinline webkit-playsinline preload="auto" aria-hidden="true"></video>
   <img id="doorFallbackImg" class="door-media hidden" src="vault-door-open-anim.webp" alt="" aria-hidden="true">
   <div class="door-vignette"></div>
-  <div class="door-caption">LockOn · 금고 열림</div>
+  <div class="door-caption" id="doorCaption">LockOn · 금고 열림</div>
 </div>
 
 <!-- LockOn v1.0.4: PBKDF2(600,000회) 로딩 스피너 -->
@@ -535,7 +575,8 @@ select.field { padding-right: 34px; }
   var LS_UI = 'av_ui';
   var LS_PRO = 'av_pro';        // v1.0.6: 이용권 상태(주간 패스/평생권, 테스트 모드)
   var LS_TRIAL = 'av_trial';    // v1.0.6: 30일 무료 체험 시작 시점
-  var APP_VERSION = '1.0.6';
+  var LS_LANG = 'av_lang';      // v1.0.7: UI 언어('ko'|'en', 비밀 정보 아님 · 금고 초기화 시에도 유지)
+  var APP_VERSION = '1.0.7';
   var DOOR_MAX_MS = 5800;      // ended 이벤트가 없어도 금고 메인으로 전환하는 안전 타이머
   var DOOR_FADE_MS = 420;
   var PATTERN_MIN_DOTS = 6;    // v1.0.4: 보안을 위해 최소 6점 강제
@@ -570,7 +611,9 @@ select.field { padding-right: 34px; }
     lifetimePriceKo: '₩29,900',
     lifetimePriceUs: '$33',
     weeklySavingNote: '주간권 약 7.7회 가격',
+    weeklySavingNoteEn: 'About 11 weekly passes',
     billingNotice: '체험 종료·패스 만료 후에도 기존 파일 열람·재생·다운로드는 평생 무료입니다. (실제 출시 시 Google Play 결제 검증 연동 예정)',
+    billingNoticeEn: 'Existing files stay free to view, play, and download for life after the trial ends or a pass expires. (Google Play purchase verification will be connected in the real release.)',
     /* --- v1.0.5 quota 모드(호환 유지) --- */
     freeLimitBytes: 100 * 1024 * 1024,    // 무료 한도 100MB
     warnRatio: 0.8,                       // 80% 예고 배너
@@ -581,6 +624,30 @@ select.field { padding-right: 34px; }
 
   var enc = new TextEncoder();
   var dec = new TextDecoder();
+
+  /* ============================================================
+   * v1.0.7 전면 다국어 (KO / EN)
+   *  - 최초 실행 시 navigator.language 가 'ko'로 시작하면 한국어, 그 외 영어
+   *  - 사용자가 KO | EN 토글(설정·잠금·보안 탭)을 누르면 av_lang 에 저장(비밀 정보 아님)
+   *  - LANG 변경 시 document.documentElement.lang 동기화 · 현재 화면 즉시 재렌더(재잠금 없음)
+   * ============================================================ */
+  var LANG = 'ko';
+  function detectLang() {
+    try {
+      var saved = localStorage.getItem(LS_LANG);
+      if (saved === 'ko' || saved === 'en') return saved;
+    } catch (e) {}
+    var nav = '';
+    try { nav = String((navigator && (navigator.language || (navigator.languages && navigator.languages[0]))) || ''); } catch (e) {}
+    return /^ko/i.test(nav) ? 'ko' : 'en';
+  }
+  function L(ko, en) { return LANG === 'en' ? en : ko; }
+  function weeklyPriceLabel() { return LANG === 'en' ? QUOTA_CONFIG.weeklyPriceUs : QUOTA_CONFIG.weeklyPriceLabel; }
+  function lifetimePriceLabel() { return LANG === 'en' ? QUOTA_CONFIG.lifetimePriceUs : QUOTA_CONFIG.lifetimePriceLabel; }
+  function weeklySavingNote() { return LANG === 'en' ? QUOTA_CONFIG.weeklySavingNoteEn : QUOTA_CONFIG.weeklySavingNote; }
+  function billingNotice() { return LANG === 'en' ? QUOTA_CONFIG.billingNoticeEn : QUOTA_CONFIG.billingNotice; }
+  function mkLockMsg(ko, en, err) { return { ko: ko, en: en, err: !!err }; }
+  function lockMsgText(m) { if (!m) return ''; return LANG === 'en' ? (m.en || m.ko || '') : (m.ko || m.en || ''); }
 
   /* ---------- DOM refs ---------- */
   var setupScreen = document.getElementById('setupScreen');
@@ -613,10 +680,13 @@ select.field { padding-right: 34px; }
   var doorOverlay = document.getElementById('doorOverlay');
   var doorVideo = document.getElementById('doorVideo');
   var doorFallbackImg = document.getElementById('doorFallbackImg');
+  var doorCaption = document.getElementById('doorCaption');
   var busyOverlay = document.getElementById('busyOverlay');
   var busyText = document.getElementById('busyText');
   var busySub = document.getElementById('busySub');
   var busyRing = document.getElementById('busyRing');
+  var setupLangSwitch = document.getElementById('setupLangSwitch');
+  var lockLangSwitch = document.getElementById('lockLangSwitch');
 
   /* ---------- state (금고 평문은 unlocked 동안만 메모리에 존재) ---------- */
   var state = {
@@ -668,6 +738,106 @@ select.field { padding-right: 34px; }
   var doorSeq = 0;
 
   /* ============================================================
+   * v1.0.7 정적 UI 텍스트 적용 · 언어 전환 (현재 화면 즉시 리렌더 · 재잠금 없음)
+   * ============================================================ */
+  function setTextById(id, text) {
+    var n = document.getElementById(id);
+    if (n) n.textContent = text;
+  }
+  function refreshSetupTexts() {
+    if (setupScreen && setupScreen.classList.contains('hidden')) return;
+    if (state.setupBusy) {
+      setSetupTitle(L('금고를 만드는 중…', 'Creating your vault…'));
+      setSetupMsg(L('안전한 암호화 키를 생성하고 있습니다.', 'Generating a secure encryption key.'), false);
+    } else if (state.setupStage === 1) {
+      setSetupTitle(L('확인을 위해 한 번 더 그려 주세요', 'Draw it once more to confirm'));
+      setSetupMsg(L('처음 그린 패턴과 같아야 합니다.', 'It must match the pattern you just drew.'), false);
+    } else {
+      setSetupTitle(L('잠금 해제 패턴을 그려 주세요', 'Draw your unlock pattern'));
+      setSetupMsg(L('보안을 위해 최소 6개의 점을 연결해 주세요.', 'Connect at least 6 dots for security.'), false);
+    }
+  }
+  function updateLangSwitches() {
+    var ids = [['setupLangKo', 'setupLangEn'], ['lockLangKo', 'lockLangEn']];
+    for (var i = 0; i < ids.length; i++) {
+      var ko = document.getElementById(ids[i][0]);
+      var en = document.getElementById(ids[i][1]);
+      if (ko) ko.classList.toggle('active', LANG === 'ko');
+      if (en) en.classList.toggle('active', LANG === 'en');
+    }
+  }
+  function applyStaticI18n() {
+    var SLOGAN_KO = '인터넷 0개. 광고 0개. 오직 나만의 금고.';
+    var SLOGAN_EN = 'Zero Internet. Zero Ads. Just Your Vault.';
+    try { document.title = L('락온', 'LockOn'); } catch (e) {}
+    try { document.documentElement.lang = LANG; } catch (e) {}
+    if (setupScreen) setupScreen.setAttribute('aria-label', L('잠금 해제 패턴 설정', 'Set unlock pattern'));
+    if (lockScreen) lockScreen.setAttribute('aria-label', L('잠금 해제', 'Unlock'));
+    if (vaultScreen) vaultScreen.setAttribute('aria-label', L('LockOn 금고', 'LockOn Vault'));
+    setTextById('setupBrandSub', L('락온 · ZERO-KNOWLEDGE VAULT', 'LockOn · ZERO-KNOWLEDGE VAULT'));
+    setTextById('lockBrandSub', L('락온 · ZERO-KNOWLEDGE VAULT', 'LockOn · ZERO-KNOWLEDGE VAULT'));
+    setTextById('setupSlogan', L(SLOGAN_KO, SLOGAN_EN));
+    setTextById('lockSlogan', L(SLOGAN_KO, SLOGAN_EN));
+    setTextById('vaultSlogan', L(SLOGAN_KO, SLOGAN_EN));
+    setTextById('vaultBrandSub', L('락온 · Zero-Knowledge Vault v1.0.7 · ', 'LockOn · Zero-Knowledge Vault v1.0.7 · '));
+    setTextById('vaultStatusLabel', L('암호화 활성', 'Encryption Active'));
+    setTextById('setupTitle', L('잠금 해제 패턴을 그려 주세요', 'Draw your unlock pattern'));
+    setTextById('setupMsg', L('보안을 위해 최소 6개의 점을 연결해 주세요.', 'Connect at least 6 dots for security.'));
+    setTextById('setupNoRecoveryNotice', L('복구 코드가 없어 패턴을 잊으면 개발자도 복구할 수 없으며, 초기화만 가능합니다.', 'No recovery code — if you forget your pattern, even the developer cannot recover it. Only a reset is possible.'));
+    setTextById('setupRestoreBtn', L('기존 암호화 백업 가져오기', 'Restore Encrypted Backup'));
+    setTextById('lockHideLineText', L('패턴 선 숨기기', 'Hide pattern line'));
+    setTextById('lockTitle', L('패턴으로 잠금 해제', 'Unlock with Pattern'));
+    setTextById('pinOkBtn', L('확인', 'OK'));
+    var pinDel = document.getElementById('pinDelBtn');
+    if (pinDel) pinDel.setAttribute('aria-label', L('지우기', 'Delete'));
+    var setupPadEl = document.getElementById('setupPad');
+    if (setupPadEl) setupPadEl.setAttribute('aria-label', L('3×3 패턴 설정 패드', '3×3 pattern setup pad'));
+    var patternPadEl = document.getElementById('patternPad');
+    if (patternPadEl) patternPadEl.setAttribute('aria-label', L('3×3 패턴 패드', '3×3 pattern pad'));
+    var brandTops = document.querySelectorAll('.brand-top');
+    for (var bt = 0; bt < brandTops.length; bt++) brandTops[bt].setAttribute('aria-label', L('LockOn 락온', 'LockOn'));
+    var logoImgs = document.querySelectorAll('.brand-logo-img');
+    for (var li = 0; li < logoImgs.length; li++) logoImgs[li].setAttribute('alt', L('LockOn 로고', 'LockOn logo'));
+    if (lockBtn) { lockBtn.textContent = L('잠그기', 'Lock'); lockBtn.setAttribute('aria-label', L('잠그기', 'Lock')); }
+    if (vaultTabs) vaultTabs.setAttribute('aria-label', L('금고 구역', 'Vault sections'));
+    var tabLabels = { notes: L('메모', 'Notes'), photos: L('사진', 'Photos'), videos: L('영상', 'Videos'), files: L('파일', 'Files'), security: L('보안', 'Security') };
+    for (var tk in tabLabels) {
+      if (!Object.prototype.hasOwnProperty.call(tabLabels, tk)) continue;
+      var tb = vaultTabs && vaultTabs.querySelector('.vault-tab[data-tab="' + tk + '"]');
+      if (tb) tb.textContent = tabLabels[tk];
+    }
+    if (doorCaption) doorCaption.textContent = L('LockOn · 금고 열림', 'LockOn · Vault Opening');
+    if (busySub) busySub.textContent = L('PBKDF2-SHA256 · 600,000회 · AES-256-GCM', 'PBKDF2-SHA256 · 600,000 rounds · AES-256-GCM');
+    if (busyText && !busyActive) busyText.textContent = L('암호화 키 생성 중…', 'Generating encryption key…') + ' 0.0s';
+  }
+  function changeLanguage(lang) {
+    LANG = (lang === 'en') ? 'en' : 'ko';
+    try { localStorage.setItem(LS_LANG, LANG); } catch (e) {}
+    try { document.documentElement.lang = LANG; } catch (e) {}
+    if (toastEl) { toastEl.classList.remove('show'); toastEl.textContent = ''; }
+    applyStaticI18n();
+    updateClocks();
+    updateLangSwitches();
+    if (state.lockOpen && lockScreen && !lockScreen.classList.contains('hidden')) {
+      syncLockUi();
+    }
+    if (setupScreen && !setupScreen.classList.contains('hidden')) {
+      refreshSetupTexts();
+    }
+    if (state.unlocked) {
+      renderVault();
+    }
+  }
+  function wireLangSwitch(node) {
+    if (!node) return;
+    node.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('button[data-lang]') : null;
+      if (!btn) return;
+      changeLanguage(btn.getAttribute('data-lang'));
+    });
+  }
+
+  /* ============================================================
    * v1.0.3 로딩 스피너 (골드 회전 링 + 경과 시간 0.0s 카운터)
    * Android WebView가 CPU 집약적 WebCrypto 호출 전에 스피너를 실제로 그릴 수 있도록
    * 오버레이를 표시한 뒤 requestAnimationFrame → setTimeout(30ms)으로 한 프레임 이상 양보한다.
@@ -676,9 +846,9 @@ select.field { padding-right: 34px; }
     if (!busyOverlay) return;
     busyActive = true;
     busyStart = Date.now();
-    busyLabel = label || '암호화 키 생성 중…';
+    busyLabel = label || L('암호화 키 생성 중…', 'Generating encryption key…');
     if (busyText) busyText.textContent = busyLabel + ' 0.0s';
-    if (busySub) busySub.textContent = sub || 'PBKDF2-SHA256 · 600,000회 · AES-256-GCM';
+    if (busySub) busySub.textContent = sub || L('PBKDF2-SHA256 · 600,000회 · AES-256-GCM', 'PBKDF2-SHA256 · 600,000 rounds · AES-256-GCM');
     if (busyRing) busyRing.classList.remove('hidden');
     busyOverlay.classList.remove('hidden');
     busyOverlay.setAttribute('aria-busy', 'true');
@@ -1268,8 +1438,15 @@ select.field { padding-right: 34px; }
   function updateClocks() {
     var d = new Date();
     var hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-    var days = ['일', '월', '화', '수', '목', '금', '토'];
-    var dateStr = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + days[d.getDay()] + '요일';
+    var dateStr;
+    if (LANG === 'en') {
+      var daysEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      var monthsEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      dateStr = daysEn[d.getDay()] + ', ' + monthsEn[d.getMonth()] + ' ' + d.getDate();
+    } else {
+      var days = ['일', '월', '화', '수', '목', '금', '토'];
+      dateStr = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + days[d.getDay()] + '요일';
+    }
     if (setupClock) setupClock.textContent = hm;
     if (setupDate) setupDate.textContent = dateStr;
     if (lockClock) lockClock.textContent = hm;
@@ -1299,8 +1476,8 @@ select.field { padding-right: 34px; }
     state.setupBusy = false;
     // 최초 설정 2회 확인에서는 사용자가 헷갈리지 않도록 항상 선을 보여 준다.
     if (setupPad) { setupPad.setEnabled(true); setupPad.clear(); setupPad.setHideLine(false); }
-    setSetupTitle('잠금 해제 패턴을 그려 주세요');
-    setSetupMsg('보안을 위해 최소 6개의 점을 연결해 주세요.', false);
+    setSetupTitle(L('잠금 해제 패턴을 그려 주세요', 'Draw your unlock pattern'));
+    setSetupMsg(L('보안을 위해 최소 6개의 점을 연결해 주세요.', 'Connect at least 6 dots for security.'), false);
     showScreen('setup');
   }
 
@@ -1391,17 +1568,17 @@ select.field { padding-right: 34px; }
   function showLegacyMigrationNotice(mig) {
     if (!state.unlocked) return;
     openModal(function (card, close) {
-      card.appendChild(el('div', { class: 'modal-sub', text: 'LOCKON v1.0.4 · 보안 업그레이드' }));
-      card.appendChild(el('h2', { class: 'modal-title', text: '패턴 전용 금고로 전환했습니다' }));
+      card.appendChild(el('div', { class: 'modal-sub', text: L('LOCKON v1.0.4 · 보안 업그레이드', 'LOCKON v1.0.4 · SECURITY UPGRADE') }));
+      card.appendChild(el('h2', { class: 'modal-title', text: L('패턴 전용 금고로 전환했습니다', 'Switched to a Pattern-Only Vault') }));
       var text;
       if (state.meta && state.meta.unlockedVia === 'pin') {
-        text = '이전 버전 금고의 복구 코드 키를 삭제했습니다. 보안 탭에서 새 패턴(최소 6점)을 등록하면 기존 비밀번호는 제거되고 패턴 전용 금고가 됩니다. 복구 코드는 이제 없습니다.';
+        text = L('이전 버전 금고의 복구 코드 키를 삭제했습니다. 보안 탭에서 새 패턴(최소 6점)을 등록하면 기존 비밀번호는 제거되고 패턴 전용 금고가 됩니다. 복구 코드는 이제 없습니다.', 'Removed the recovery code key from the previous vault. Register a new pattern (minimum 6 dots) in the Security tab and the old password is removed — your vault becomes pattern-only. There is no recovery code anymore.');
       } else {
-        text = '이전 버전 금고의 복구 코드 키를 삭제하고, 패턴 키를 PBKDF2-HMAC-SHA256 600,000회' + (getNativeBridge() ? ' + Android Keystore 기기 바인딩' : '') + '으로 다시 보호했습니다. 이제 복구 코드는 없으며, 패턴을 잊으면 초기화만 가능합니다.';
+        text = L('이전 버전 금고의 복구 코드 키를 삭제하고, 패턴 키를 PBKDF2-HMAC-SHA256 600,000회' + (getNativeBridge() ? ' + Android Keystore 기기 바인딩' : '') + '으로 다시 보호했습니다. 이제 복구 코드는 없으며, 패턴을 잊으면 초기화만 가능합니다.', 'Removed the recovery code key from the previous vault and re-protected the pattern key with PBKDF2-HMAC-SHA256 (600,000 rounds)' + (getNativeBridge() ? ' + Android Keystore Binding' : '') + '. There is no recovery code anymore — if you forget your pattern, only a reset is possible.');
       }
       card.appendChild(el('p', { class: 'modal-text', id: 'migrationNoticeText', text: text }));
       var row = el('div', { class: 'modal-actions' });
-      row.appendChild(el('button', { class: 'btn btn-primary', type: 'button', id: 'migrationNoticeOkBtn', text: '확인', on: { click: close } }));
+      row.appendChild(el('button', { class: 'btn btn-primary', type: 'button', id: 'migrationNoticeOkBtn', text: L('확인', 'OK'), on: { click: close } }));
       card.appendChild(row);
     });
   }
@@ -1465,7 +1642,7 @@ select.field { padding-right: 34px; }
       saveOpt({ wipe: state.wipeOn10 });
       state.tab = 'notes';
       state.lastActivity = Date.now();
-      vaultStatusLabel.textContent = '암호화 활성';
+      vaultStatusLabel.textContent = L('암호화 활성', 'Encryption Active');
       var finish = function (mig) {
         if (!state.unlocked) return;
         renderVault();
@@ -1551,8 +1728,8 @@ select.field { padding-right: 34px; }
       clearNode(fabHolder);
       closeModal(true);
       openSetupScreen();
-      if (reason === 'wipe') showToast('연속 실패로 모든 금고 데이터가 삭제되었습니다.');
-      else if (reason === 'reset') showToast('모든 금고 데이터가 삭제되었습니다.');
+      if (reason === 'wipe') showToast(L('연속 실패로 모든 금고 데이터가 삭제되었습니다.', 'All vault data was deleted after repeated failed attempts.'));
+      else if (reason === 'reset') showToast(L('모든 금고 데이터가 삭제되었습니다.', 'All vault data has been deleted.'));
     }, function () {
       openSetupScreen();
     });
@@ -1640,11 +1817,11 @@ select.field { padding-right: 34px; }
       card.appendChild(el('h2', { class: 'modal-title', text: title }));
       card.appendChild(el('p', { class: 'modal-text', text: message }));
       var row = el('div', { class: 'modal-actions' });
-      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'confirmCancelBtn', text: '취소', on: { click: close } }));
+      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'confirmCancelBtn', text: L('취소', 'Cancel'), on: { click: close } }));
       var okBtn = el('button', { class: 'btn ' + (danger ? 'btn-danger' : 'btn-primary'), type: 'button', id: 'confirmOkBtn', text: okLabel });
       okBtn.addEventListener('click', function () {
         closeModal();
-        try { Promise.resolve(onOk()).catch(function () { showToast('작업에 실패했습니다.'); }); } catch (e) {}
+        try { Promise.resolve(onOk()).catch(function () { showToast(L('작업에 실패했습니다.', 'Something went wrong.')); }); } catch (e) {}
       });
       row.appendChild(okBtn);
       card.appendChild(row);
@@ -1695,43 +1872,43 @@ select.field { padding-right: 34px; }
     if (state.setupBusy) return;
     if (setupScreen.classList.contains('hidden')) return;
     if (dotCount < PATTERN_MIN_DOTS) {
-      setSetupMsg('보안을 위해 최소 6개의 점을 연결해 주세요.', true);
+      setSetupMsg(L('보안을 위해 최소 6개의 점을 연결해 주세요.', 'Connect at least 6 dots for security.'), true);
       return;
     }
     if (state.setupStage === 0) {
       state.setupStage = 1;
       state.setupFirst = patternStr;
-      setSetupTitle('확인을 위해 한 번 더 그려 주세요');
-      setSetupMsg('처음 그린 패턴과 같아야 합니다.', false);
+      setSetupTitle(L('확인을 위해 한 번 더 그려 주세요', 'Draw it once more to confirm'));
+      setSetupMsg(L('처음 그린 패턴과 같아야 합니다.', 'It must match the pattern you just drew.'), false);
       return;
     }
     if (state.setupFirst !== patternStr) {
       state.setupStage = 0;
       state.setupFirst = null;
-      setSetupTitle('잠금 해제 패턴을 그려 주세요');
-      setSetupMsg('패턴이 일치하지 않습니다. 처음부터 다시 그려 주세요.', true);
+      setSetupTitle(L('잠금 해제 패턴을 그려 주세요', 'Draw your unlock pattern'));
+      setSetupMsg(L('패턴이 일치하지 않습니다. 처음부터 다시 그려 주세요.', "Patterns don't match. Please start over."), true);
       return;
     }
     state.setupBusy = true;
     if (setupPad) setupPad.setEnabled(false);
-    setSetupTitle('금고를 만드는 중…');
-    setSetupMsg('안전한 암호화 키를 생성하고 있습니다.', false);
+    setSetupTitle(L('금고를 만드는 중…', 'Creating your vault…'));
+    setSetupMsg(L('안전한 암호화 키를 생성하고 있습니다.', 'Generating a secure encryption key.'), false);
     // 스피너를 먼저 표시·페인트한 뒤 PBKDF2 600,000회(+기기 바인딩 HMAC) 단일 파생을 실행하고,
     // 성공/실패 어느 경우에도 runBusyTask 가 스피너를 해제한다.
-    runBusyTask('암호화 키 생성 중…', function () { return createVaultFromPattern(patternStr); }).then(function () {
+    runBusyTask(L('암호화 키 생성 중…', 'Generating encryption key…'), function () { return createVaultFromPattern(patternStr); }).then(function () {
       state.setupBusy = false;
       state.setupStage = 0;
       state.setupFirst = null;
       if (setupPad) { setupPad.setEnabled(true); setupPad.clear(); }
-      setSetupTitle('잠금 해제 패턴을 그려 주세요');
-      setSetupMsg('보안을 위해 최소 6개의 점을 연결해 주세요.', false);
+      setSetupTitle(L('잠금 해제 패턴을 그려 주세요', 'Draw your unlock pattern'));
+      setSetupMsg(L('보안을 위해 최소 6개의 점을 연결해 주세요.', 'Connect at least 6 dots for security.'), false);
     }, function () {
       state.setupBusy = false;
       state.setupStage = 0;
       state.setupFirst = null;
       if (setupPad) { setupPad.setEnabled(true); setupPad.clear(); }
-      setSetupTitle('잠금 해제 패턴을 그려 주세요');
-      setSetupMsg('금고 생성 중 오류가 발생했습니다. 다시 시도해 주세요.', true);
+      setSetupTitle(L('잠금 해제 패턴을 그려 주세요', 'Draw your unlock pattern'));
+      setSetupMsg(L('금고 생성 중 오류가 발생했습니다. 다시 시도해 주세요.', 'Could not create the vault. Please try again.'), true);
     });
   }
 
@@ -1746,8 +1923,8 @@ select.field { padding-right: 34px; }
 
   function fmtRemain(ms) {
     var s = Math.max(0, Math.ceil(ms / 1000));
-    if (s >= 60) return Math.floor(s / 60) + '분 ' + (s % 60) + '초';
-    return s + '초';
+    if (s >= 60) return L(Math.floor(s / 60) + '분 ' + (s % 60) + '초', Math.floor(s / 60) + 'm ' + (s % 60) + 's');
+    return L(s + '초', s + 's');
   }
   function openLockScreen() {
     if (state.unlocked) return;
@@ -1785,7 +1962,7 @@ select.field { padding-right: 34px; }
   function renderPinDots() {
     clearNode(pinDotsEl);
     if (!state.lockPin) {
-      pinDotsEl.appendChild(el('span', { class: 'pin-placeholder', text: 'PIN 6~12자리' }));
+      pinDotsEl.appendChild(el('span', { class: 'pin-placeholder', text: L('PIN 6~12자리', 'PIN 6–12 digits') }));
       return;
     }
     for (var i = 0; i < state.lockPin.length; i++) {
@@ -1796,7 +1973,7 @@ select.field { padding-right: 34px; }
     var isPat = state.lockMode === 'pattern';
     lockPatternPane.classList.toggle('hidden', !isPat);
     pinPane.classList.toggle('hidden', isPat);
-    lockTitle.textContent = isPat ? '패턴으로 잠금 해제' : '이전 버전 금고';
+    lockTitle.textContent = isPat ? L('패턴으로 잠금 해제', 'Unlock with Pattern') : L('이전 버전 금고', 'Legacy vault');
     var pref = loadUiPref().hidePatternLine;
     if (lockHideLineToggle) lockHideLineToggle.checked = !!pref;
     if (lockPad) {
@@ -1815,21 +1992,21 @@ select.field { padding-right: 34px; }
     var text = '', err = false;
     if (state.lockMode === 'pattern') {
       if (busy) {
-        text = '확인 중…';
+        text = L('확인 중…', 'Verifying…');
       } else if (cdLeft > 0) {
-        text = '잠금 중입니다. ' + fmtRemain(cdLeft) + ' 후 다시 시도하세요.';
+        text = L('잠금 중입니다. ' + fmtRemain(cdLeft) + ' 후 다시 시도하세요.', 'Locked. Try again in ' + fmtRemain(cdLeft) + '.');
         err = true;
-      } else if (state.lockMsg && state.lockMsg.text) {
-        text = state.lockMsg.text;
+      } else if (state.lockMsg && (state.lockMsg.ko || state.lockMsg.text)) {
+        text = state.lockMsg.ko ? lockMsgText(state.lockMsg) : state.lockMsg.text;
         err = !!state.lockMsg.err;
       } else {
-        text = '패턴을 그려 주세요. (최소 6점)';
+        text = L('패턴을 그려 주세요. (최소 6점)', 'Draw your pattern. (Min. 6 dots)');
       }
     } else {
-      if (busy) text = '확인 중…';
-      else if (cdLeft > 0) { text = '잠금 중입니다. ' + fmtRemain(cdLeft) + ' 후 다시 시도하세요.'; err = true; }
-      else if (state.lockMsg && state.lockMsg.text) { text = state.lockMsg.text; err = !!state.lockMsg.err; }
-      else text = 'v1.0.1 이전 금고입니다. 기존 비밀번호로 연 뒤 보안 탭에서 새 패턴을 설정하세요.';
+      if (busy) text = L('확인 중…', 'Verifying…');
+      else if (cdLeft > 0) { text = L('잠금 중입니다. ' + fmtRemain(cdLeft) + ' 후 다시 시도하세요.', 'Locked. Try again in ' + fmtRemain(cdLeft) + '.'); err = true; }
+      else if (state.lockMsg && (state.lockMsg.ko || state.lockMsg.text)) { text = state.lockMsg.ko ? lockMsgText(state.lockMsg) : state.lockMsg.text; err = !!state.lockMsg.err; }
+      else text = L('v1.0.1 이전 금고입니다. 기존 비밀번호로 연 뒤 보안 탭에서 새 패턴을 설정하세요.', 'This is a pre-v1.0.1 vault. Unlock with your old PIN, then set a new pattern in the Security tab.');
     }
     lockStatus.textContent = text;
     lockStatus.className = 'lock-status' + (err ? ' err' : '');
@@ -1840,7 +2017,7 @@ select.field { padding-right: 34px; }
     if (!state.lockOpen || state.lockMode !== 'pattern') return;
     if (state.patternBusy || state.pinBusy) return;
     if (dotCount < PATTERN_MIN_DOTS) {
-      state.lockMsg = { text: '보안을 위해 최소 6개의 점을 연결해 주세요.', err: true };
+      state.lockMsg = mkLockMsg('보안을 위해 최소 6개의 점을 연결해 주세요.', 'Connect at least 6 dots for security.', true);
       renderLockStatus();
       return;
     }
@@ -1848,21 +2025,21 @@ select.field { padding-right: 34px; }
     var now = Date.now();
     if (g.lockUntil && now < g.lockUntil) {
       recordIntrusion(dotCount, 'locked');
-      state.lockMsg = { text: '잠시 후 다시 시도하세요.', err: true };
+      state.lockMsg = mkLockMsg('잠시 후 다시 시도하세요.', 'Please try again shortly.', true);
       renderLockStatus();
       return;
     }
     state.patternBusy = true;
-    state.lockMsg = { text: '확인 중…', err: false };
+    state.lockMsg = mkLockMsg('확인 중…', 'Verifying…', false);
     renderLockStatus();
-    runBusyTask('잠금 해제 키 확인 중…', function () { return tryUnlockSecret(patternStr, 'pattern'); }).then(function (res) {
+    runBusyTask(L('잠금 해제 키 확인 중…', 'Verifying unlock key…'), function () { return tryUnlockSecret(patternStr, 'pattern'); }).then(function (res) {
       state.patternBusy = false;
       if (res && res.meta) {
         resetGuard();
         return openVault(res, { secret: patternStr });
       }
       if (res && res.bindingBlocked) {
-        state.lockMsg = { text: '이 금고는 이 기기의 보안 키(Android Keystore)에 묶여 있어 지금 환경에서는 열 수 없습니다.', err: true };
+        state.lockMsg = mkLockMsg('이 금고는 이 기기의 보안 키(Android Keystore)에 묶여 있어 지금 환경에서는 열 수 없습니다.', "This vault is bound to this device's Android Keystore key and can't be opened in this environment.", true);
         renderLockStatus();
         return null;
       }
@@ -1879,15 +2056,15 @@ select.field { padding-right: 34px; }
         return wipeAllData('wipe');
       }
       if (cd > 0) {
-        state.lockMsg = { text: '패턴이 일치하지 않습니다. ' + (cd >= 60 ? Math.round(cd / 60) + '분' : cd + '초') + ' 후 다시 시도하세요.', err: true };
+        state.lockMsg = mkLockMsg('패턴이 일치하지 않습니다. ' + (cd >= 60 ? Math.round(cd / 60) + '분' : cd + '초') + ' 후 다시 시도하세요.', 'Incorrect pattern. Try again in ' + (cd >= 60 ? Math.round(cd / 60) + 'm' : cd + 's') + '.', true);
       } else {
-        state.lockMsg = { text: '패턴이 일치하지 않습니다.', err: true };
+        state.lockMsg = mkLockMsg('패턴이 일치하지 않습니다.', 'Incorrect pattern.', true);
       }
       renderLockStatus();
       return null;
     }, function () {
       state.patternBusy = false;
-      state.lockMsg = { text: '확인 중 오류가 발생했습니다.', err: true };
+      state.lockMsg = mkLockMsg('확인 중 오류가 발생했습니다.', 'Something went wrong while verifying.', true);
       renderLockStatus();
     });
   }
@@ -1899,19 +2076,19 @@ select.field { padding-right: 34px; }
     var now = Date.now();
     if (g.lockUntil && now < g.lockUntil) {
       if (pin.length) recordIntrusion(pin.length, 'locked');
-      state.lockMsg = { text: '잠시 후 다시 시도하세요.', err: true };
+      state.lockMsg = mkLockMsg('잠시 후 다시 시도하세요.', 'Please try again shortly.', true);
       renderLockStatus();
       return;
     }
     if (!PIN_RE.test(pin)) {
-      state.lockMsg = { text: 'PIN은 6~12자리 숫자입니다.', err: true };
+      state.lockMsg = mkLockMsg('PIN은 6~12자리 숫자입니다.', 'PIN must be 6–12 digits.', true);
       renderLockStatus();
       return;
     }
     state.pinBusy = true;
-    state.lockMsg = { text: '확인 중…', err: false };
+    state.lockMsg = mkLockMsg('확인 중…', 'Verifying…', false);
     renderLockStatus();
-    runBusyTask('잠금 해제 키 확인 중…', function () { return tryUnlockSecret(pin, 'pin'); }).then(function (res) {
+    runBusyTask(L('잠금 해제 키 확인 중…', 'Verifying unlock key…'), function () { return tryUnlockSecret(pin, 'pin'); }).then(function (res) {
       if (res && res.meta) {
         resetGuard();
         state.pinBusy = false;
@@ -1933,12 +2110,12 @@ select.field { padding-right: 34px; }
       if (fails >= WIPE_THRESHOLD && isWipeArmed()) {
         return wipeAllData('wipe');
       }
-      state.lockMsg = { text: '비밀번호가 일치하지 않습니다.' + (cd > 0 ? ' (' + cd + '초 후 다시 시도)' : ''), err: true };
+      state.lockMsg = mkLockMsg('비밀번호가 일치하지 않습니다.' + (cd > 0 ? ' (' + cd + '초 후 다시 시도)' : ''), 'Incorrect PIN.' + (cd > 0 ? ' (try again in ' + cd + 's)' : ''), true);
       renderLockStatus();
       return null;
     }, function () {
       state.pinBusy = false;
-      state.lockMsg = { text: '확인 중 오류가 발생했습니다.', err: true };
+      state.lockMsg = mkLockMsg('확인 중 오류가 발생했습니다.', 'Something went wrong while verifying.', true);
       renderLockStatus();
     });
   }
@@ -1993,13 +2170,13 @@ select.field { padding-right: 34px; }
     var notes = itemsOfKind('note');
     if (!notes.length) {
       vaultMain.appendChild(el('div', { class: 'empty-card' }, [
-        el('div', { class: 'empty-title', text: '아직 저장된 메모가 없습니다' }),
-        el('div', { text: '새 메모는 AES-256-GCM으로 암호화되어 이 기기에만 저장됩니다.' })
+        el('div', { class: 'empty-title', text: L('아직 저장된 메모가 없습니다', 'No notes yet') }),
+        el('div', { text: L('새 메모는 AES-256-GCM으로 암호화되어 이 기기에만 저장됩니다.', 'New notes are encrypted with AES-256-GCM and stored only on this device.') })
       ]));
     } else {
       notes.forEach(function (item) {
         var card = el('button', { class: 'item-card', type: 'button', 'data-id': item._id }, [
-          el('span', { class: 'item-title', text: item.title || '(제목 없음)' }),
+          el('span', { class: 'item-title', text: item.title || L('(제목 없음)', '(Untitled)') }),
           el('span', { class: 'item-snippet', text: (item.body || '').slice(0, 90) || ' ' }),
           el('span', { class: 'item-meta', text: fmtDate(item.updatedAt || item.createdAt) })
         ]);
@@ -2007,26 +2184,26 @@ select.field { padding-right: 34px; }
         vaultMain.appendChild(card);
       });
     }
-    makeFab('+ 새 메모', function () { openNoteEditor(null); });
+    makeFab(L('+ 새 메모', '+ New Note'), function () { openNoteEditor(null); });
   }
   function renderPhotos() {
     var photos = itemsOfKind('photo');
     if (!photos.length) {
       vaultMain.appendChild(el('div', { class: 'empty-card' }, [
-        el('div', { class: 'empty-title', text: '아직 저장된 사진이 없습니다' }),
-        el('div', { text: '사진을 선택하면 암호화되어 금고 안에만 보관됩니다.' })
+        el('div', { class: 'empty-title', text: L('아직 저장된 사진이 없습니다', 'No photos yet') }),
+        el('div', { text: L('사진을 선택하면 암호화되어 금고 안에만 보관됩니다.', 'Choose a photo and it will be encrypted and kept only inside your vault.') })
       ]));
     } else {
       var grid = el('div', { class: 'photo-grid' });
       photos.forEach(function (item) {
-        var img = el('img', { src: item.dataUrl, alt: item.name || '사진' });
-        var btn = el('button', { class: 'photo-thumb', type: 'button', 'data-id': item._id, 'aria-label': item.name || '사진' }, [img]);
+        var img = el('img', { src: item.dataUrl, alt: item.name || L('사진', 'Photo') });
+        var btn = el('button', { class: 'photo-thumb', type: 'button', 'data-id': item._id, 'aria-label': item.name || L('사진', 'Photo') }, [img]);
         btn.addEventListener('click', function () { openItemDetail(item._id); });
         grid.appendChild(btn);
       });
       vaultMain.appendChild(grid);
     }
-    makeFab('+ 사진 추가', function () {
+    makeFab(L('+ 사진 추가', '+ Add Photo'), function () {
       if (!gateNewAdd()) return;
       pickFile(ALLOWED_IMAGE_MIMES.join(','), handlePhotoFile);
     });
@@ -2035,8 +2212,8 @@ select.field { padding-right: 34px; }
     var files = itemsOfKind('file');
     if (!files.length) {
       vaultMain.appendChild(el('div', { class: 'empty-card' }, [
-        el('div', { class: 'empty-title', text: '아직 저장된 파일이 없습니다' }),
-        el('div', { text: '문서·파일은 암호화되어 저장되며, 필요할 때 복호화해 내려받을 수 있습니다.' })
+        el('div', { class: 'empty-title', text: L('아직 저장된 파일이 없습니다', 'No files yet') }),
+        el('div', { text: L('문서·파일은 암호화되어 저장되며, 필요할 때 복호화해 내려받을 수 있습니다.', 'Documents and files are stored encrypted, and can be decrypted and downloaded whenever you need.') })
       ]));
     } else {
       files.forEach(function (item) {
@@ -2046,7 +2223,7 @@ select.field { padding-right: 34px; }
             el('span', { class: 'file-badge', text: ext }),
             el('span', { class: 'file-info' }, [
               el('span', { class: 'item-title', text: item.name || 'file' }),
-              el('span', { class: 'item-meta', text: fmtBytes(item.size || 0) + (item.blobId ? ' · 스트리밍 암호화' : '') + ' · ' + fmtDate(item.updatedAt || item.createdAt) })
+              el('span', { class: 'item-meta', text: fmtBytes(item.size || 0) + (item.blobId ? L(' · 스트리밍 암호화', ' · Stream-encrypted') : '') + ' · ' + fmtDate(item.updatedAt || item.createdAt) })
             ])
           ])
         ]);
@@ -2054,13 +2231,13 @@ select.field { padding-right: 34px; }
         vaultMain.appendChild(card);
       });
     }
-    makeFab('+ 파일 추가', function () {
+    makeFab(L('+ 파일 추가', '+ Add File'), function () {
       if (!gateNewAdd()) return;
       pickFile(null, handleGenericFile);
     });
     if (getBlobBridge()) {
       // v1.0.5: Android 앱에서는 10MB 상한 없는 대용량 파일을 네이티브 스트리밍 암호화로 추가할 수 있다.
-      var largeBtn = el('button', { class: 'fab-secondary', type: 'button', id: 'fabLargeBtn', text: '+ 대용량 파일', on: { click: function () { startLargeFileAdd(); } } });
+      var largeBtn = el('button', { class: 'fab-secondary', type: 'button', id: 'fabLargeBtn', text: L('+ 대용량 파일', '+ Large File'), on: { click: function () { startLargeFileAdd(); } } });
       fabHolder.appendChild(largeBtn);
     }
   }
@@ -2069,16 +2246,16 @@ select.field { padding-right: 34px; }
     var nativeBlob = !!getBlobBridge();
     if (!videos.length) {
       vaultMain.appendChild(el('div', { class: 'empty-card' }, [
-        el('div', { class: 'empty-title', text: '아직 저장된 영상이 없습니다' }),
+        el('div', { class: 'empty-title', text: L('아직 저장된 영상이 없습니다', 'No videos yet') }),
         el('div', { text: nativeBlob
-          ? '대용량 영상(수백 MB~수 GB)을 1MB 청크 AES-256-GCM으로 스트리밍 암호화해 저장하고, 금고 안에서 평문 임시 파일 없이 바로 재생합니다.'
-          : '브라우저·미니앱에서는 15MB 이하 소형 영상만 저장·재생할 수 있습니다. 대용량 스트리밍은 안드로이드 앱 전용입니다.' })
+          ? L('대용량 영상(수백 MB~수 GB)을 1MB 청크 AES-256-GCM으로 스트리밍 암호화해 저장하고, 금고 안에서 평문 임시 파일 없이 바로 재생합니다.', 'Large videos (hundreds of MB to several GB) are stream-encrypted with AES-256-GCM in 1MB chunks, and play right inside the vault with no temporary plaintext file.')
+          : L('브라우저·미니앱에서는 15MB 이하 소형 영상만 저장·재생할 수 있습니다. 대용량 스트리밍은 안드로이드 앱 전용입니다.', 'In a browser or mini-app, only small videos up to 15MB can be stored and played. Large-file streaming is Android app only.') })
       ]));
     } else {
       videos.forEach(function (item) {
         var streaming = !!item.blobId;
         var ext = (String(item.name || '').split('.').pop() || 'VID').toUpperCase().slice(0, 5);
-        var meta = fmtBytes(item.size || 0) + ' · ' + fmtDate(item.updatedAt || item.createdAt) + ' · ' + (streaming ? '스트리밍 암호화' : '금고 내 저장');
+        var meta = fmtBytes(item.size || 0) + ' · ' + fmtDate(item.updatedAt || item.createdAt) + ' · ' + (streaming ? L('스트리밍 암호화', 'Stream-encrypted') : L('금고 내 저장', 'Stored in vault'));
         var card = el('button', { class: 'item-card', type: 'button', 'data-id': item._id, 'data-kind': 'video' }, [
           el('span', { class: 'file-row' }, [
             el('span', { class: 'file-badge video-badge', text: ext }),
@@ -2093,9 +2270,9 @@ select.field { padding-right: 34px; }
       });
     }
     if (!nativeBlob) {
-      vaultMain.appendChild(el('div', { class: 'hint android-only-badge', id: 'videoAndroidOnlyBadge', text: '대용량 영상 스트리밍 암호화 저장·재생은 안드로이드 앱(LockOn APK) 전용입니다. 이 환경(브라우저·미니앱)에서는 15MB 이하 소형 영상만 저장할 수 있습니다.' }));
+      vaultMain.appendChild(el('div', { class: 'hint android-only-badge', id: 'videoAndroidOnlyBadge', text: L('대용량 영상 스트리밍 암호화 저장·재생은 안드로이드 앱(LockOn APK) 전용입니다. 이 환경(브라우저·미니앱)에서는 15MB 이하 소형 영상만 저장할 수 있습니다.', 'Large-video streaming encryption and playback are Android app (LockOn APK) only. In this environment (browser/mini-app), only small videos up to 15MB can be stored.') }));
     }
-    makeFab('+ 영상 추가', function () { startVideoAdd(); });
+    makeFab(L('+ 영상 추가', '+ Add Video'), function () { startVideoAdd(); });
   }
   function findItem(id) {
     for (var i = 0; i < state.items.length; i++) if (state.items[i]._id === id) return state.items[i];
@@ -2120,16 +2297,29 @@ select.field { padding-right: 34px; }
   function renderSecurity() {
     var wrap = el('div');
 
+    /* 0) v1.0.7 언어 설정 (KO / EN) */
+    var cLang = secCard(L('LANGUAGE · 언어', 'LANGUAGE · Language'));
+    var koLangBtn = el('button', { class: 'lang-btn' + (LANG === 'ko' ? ' active' : ''), type: 'button', id: 'langKoBtn', text: '한국어', on: { click: function () { changeLanguage('ko'); } } });
+    var enLangBtn = el('button', { class: 'lang-btn' + (LANG === 'en' ? ' active' : ''), type: 'button', id: 'langEnBtn', text: 'English', on: { click: function () { changeLanguage('en'); } } });
+    cLang.appendChild(el('div', { class: 'sec-row stack' }, [
+      el('div', { class: 'sec-info' }, [
+        el('div', { class: 'sec-label', id: 'langLabel', text: L('언어', 'Language') }),
+        el('div', { class: 'sec-desc', id: 'langDesc', text: L('앱 인터페이스 언어를 선택합니다. 변경 즉시 현재 화면에 적용되며 금고는 잠기지 않습니다.', 'Choose the app interface language. It applies to the current screen immediately without locking your vault.') })
+      ]),
+      el('div', { class: 'lang-btn-row' }, [koLangBtn, enLangBtn])
+    ]));
+    wrap.appendChild(cLang);
+
     /* 1) 패턴 잠금 (변경 / 레거시 금고 패턴 등록) */
-    var cPat = secCard('LOCK PATTERN · 잠금 패턴');
+    var cPat = secCard(L('LOCK PATTERN · 잠금 패턴', 'LOCK PATTERN'));
     var patSlot = findHeaderSlotBySalt(state.settings.patternSalt);
     var patRegistered = !!state.settings.patternSalt && patSlot >= 0;
     if (!patRegistered) state.patternEditMode = false;
     if (patRegistered && !state.patternEditMode) {
       var patBound = state.meta.headerBinding === BINDING_ALG;
-      cPat.appendChild(secRow('패턴 잠금 등록됨', '앱을 열면 이 3×3 패턴(최소 6점)으로 금고를 엽니다. 패턴 원문과 해시는 어디에도 저장되지 않고, 별도 랜덤 솔트 + PBKDF2-HMAC-SHA256(600,000회)' + (patBound ? ' + Android Keystore 기기 바인딩' : '') + '으로 같은 암호화 키(DEK)를 감쌉니다. 복구 코드는 없습니다 — 패턴을 잊으면 초기화만 가능합니다.', null));
+      cPat.appendChild(secRow(L('패턴 잠금 등록됨', 'Pattern lock enabled'), L('앱을 열면 이 3×3 패턴(최소 6점)으로 금고를 엽니다. 패턴 원문과 해시는 어디에도 저장되지 않고, 별도 랜덤 솔트 + PBKDF2-HMAC-SHA256(600,000회)' + (patBound ? ' + Android Keystore 기기 바인딩' : '') + '으로 같은 암호화 키(DEK)를 감쌉니다. 복구 코드는 없습니다 — 패턴을 잊으면 초기화만 가능합니다.', 'Open the app and unlock with this 3×3 pattern (min. 6 dots). The pattern and its hash are never stored anywhere; a separate random salt + PBKDF2-SHA256 (600,000 rounds)' + (patBound ? ' + Android Keystore Binding' : '') + ' wraps the same encryption key (DEK). No Recovery Code — Pattern Only. If you forget your pattern, only a reset is possible.'), null));
       var patMsg = el('div', { class: 'status-line', id: 'patternSetupMsg' });
-      var patChangeBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'patternChangeBtn', text: '패턴 변경' });
+      var patChangeBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'patternChangeBtn', text: L('패턴 변경', 'Change Pattern') });
       patChangeBtn.addEventListener('click', function () {
         state.patternEditMode = true;
         state.patternStage = 0;
@@ -2140,28 +2330,28 @@ select.field { padding-right: 34px; }
     } else {
       cPat.appendChild(el('div', { class: 'sec-row stack' }, [
         el('div', { class: 'sec-info' }, [
-          el('div', { class: 'sec-label', text: patRegistered ? '패턴 변경' : '3×3 패턴 등록' }),
+          el('div', { class: 'sec-label', text: patRegistered ? L('패턴 변경', 'Change Pattern') : L('3×3 패턴 등록', 'Register 3×3 Pattern') }),
           el('div', { class: 'sec-desc', text: patRegistered
-            ? '새 패턴(최소 6점)을 두 번 그려 변경합니다. 기존 패턴은 즉시 무효화됩니다. 복구 코드는 없습니다.'
-            : '최소 6개 이상의 점을 연결한 3×3 패턴을 두 번 그려 등록합니다. 패턴 자체나 해시는 저장되지 않고, 별도 랜덤 솔트 + PBKDF2-HMAC-SHA256(600,000회)' + (getNativeBridge() ? ' + Android Keystore 기기 바인딩' : '') + '으로 같은 암호화 키(DEK)를 감쌉니다. 복구 코드는 없습니다.' })
+            ? L('새 패턴(최소 6점)을 두 번 그려 변경합니다. 기존 패턴은 즉시 무효화됩니다. 복구 코드는 없습니다.', 'Draw a new pattern (min. 6 dots) twice to change it. The old pattern is invalidated immediately. No Recovery Code — Pattern Only.')
+            : L('최소 6개 이상의 점을 연결한 3×3 패턴을 두 번 그려 등록합니다. 패턴 자체나 해시는 저장되지 않고, 별도 랜덤 솔트 + PBKDF2-HMAC-SHA256(600,000회)' + (getNativeBridge() ? ' + Android Keystore 기기 바인딩' : '') + '으로 같은 암호화 키(DEK)를 감쌉니다. 복구 코드는 없습니다.', 'Draw a 3×3 pattern with at least 6 dots twice to register it. The pattern itself or its hash is never stored; a separate random salt + PBKDF2-SHA256 (600,000 rounds)' + (getNativeBridge() ? ' + Android Keystore Binding' : '') + ' wraps the same encryption key (DEK). No Recovery Code — Pattern Only.') })
         ])
       ]));
-      var patMsgEl = el('div', { class: 'status-line', id: 'patternSetupMsg', text: '새 패턴을 그려 주세요 (최소 6점).' });
-      var setupCanvas = el('canvas', { id: 'patternSetupPad', class: 'pattern-canvas', width: '300', height: '300', 'aria-label': '3×3 패턴 등록 패드' });
+      var patMsgEl = el('div', { class: 'status-line', id: 'patternSetupMsg', text: L('새 패턴을 그려 주세요 (최소 6점).', 'Draw a new pattern (min. 6 dots).') });
+      var setupCanvas = el('canvas', { id: 'patternSetupPad', class: 'pattern-canvas', width: '300', height: '300', 'aria-label': L('3×3 패턴 등록 패드', '3×3 pattern registration pad') });
       setupCanvas.style.touchAction = 'none';
       var secPad = createPatternPad(setupCanvas, {
         holdMs: 220,
         onComplete: function (str, count) {
           if (count < PATTERN_MIN_DOTS) {
             patMsgEl.className = 'status-line err';
-            patMsgEl.textContent = '보안을 위해 최소 6개의 점을 연결해 주세요.';
+            patMsgEl.textContent = L('보안을 위해 최소 6개의 점을 연결해 주세요.', 'Connect at least 6 dots for security.');
             return;
           }
           if (state.patternStage === 0) {
             state.patternStage = 1;
             state.patternFirst = str;
             patMsgEl.className = 'status-line';
-            patMsgEl.textContent = '확인을 위해 한 번 더 그려 주세요.';
+            patMsgEl.textContent = L('확인을 위해 한 번 더 그려 주세요.', 'Draw it once more to confirm.');
             return;
           }
           if (state.patternStage === 1) {
@@ -2169,24 +2359,24 @@ select.field { padding-right: 34px; }
               state.patternStage = 0;
               state.patternFirst = null;
               patMsgEl.className = 'status-line err';
-              patMsgEl.textContent = '패턴이 일치하지 않습니다. 처음부터 다시 그려 주세요.';
+              patMsgEl.textContent = L('패턴이 일치하지 않습니다. 처음부터 다시 그려 주세요.', "Patterns don't match. Please start over.");
               return;
             }
             state.patternStage = 2;
             state.patternFirst = null;
             secPad.setEnabled(false);
             patMsgEl.className = 'status-line';
-            patMsgEl.textContent = '패턴을 저장하는 중…';
-            runBusyTask('새 패턴 키 생성 중…', function () { return registerPattern(str); }).then(function () {
+            patMsgEl.textContent = L('패턴을 저장하는 중…', 'Saving pattern…');
+            runBusyTask(L('새 패턴 키 생성 중…', 'Generating new pattern key…'), function () { return registerPattern(str); }).then(function () {
               state.patternStage = 0;
               state.patternEditMode = false;
               renderVault();
-              showToast('패턴을 저장했습니다. 다음부터 앱을 열면 이 패턴으로 잠금을 해제합니다.');
+              showToast(L('패턴을 저장했습니다. 다음부터 앱을 열면 이 패턴으로 잠금을 해제합니다.', 'Pattern saved. From now on, unlock with this pattern.'));
             }, function (e) {
               state.patternStage = 0;
               secPad.setEnabled(true);
               patMsgEl.className = 'status-line err';
-              patMsgEl.textContent = (e && e.message === 'used') ? '이미 사용 중인 패턴입니다.' : '패턴 저장에 실패했습니다.';
+              patMsgEl.textContent = (e && e.message === 'used') ? L('이미 사용 중인 패턴입니다.', 'That pattern is already in use.') : L('패턴 저장에 실패했습니다.', 'Could not save the pattern.');
             });
           }
         }
@@ -2195,7 +2385,7 @@ select.field { padding-right: 34px; }
       activeSecPad = secPad;
       var patBox = el('div', { class: 'pattern-setup' }, [setupCanvas, patMsgEl]);
       if (patRegistered) {
-        var patCancelBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'patternCancelBtn', text: '취소' });
+        var patCancelBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'patternCancelBtn', text: L('취소', 'Cancel') });
         patCancelBtn.addEventListener('click', function () {
           state.patternEditMode = false;
           state.patternStage = 0;
@@ -2209,20 +2399,20 @@ select.field { padding-right: 34px; }
     wrap.appendChild(cPat);
 
     /* 2) 기기 바인딩 상태 (Android Keystore Pepper) */
-    var cBind = secCard('DEVICE BINDING · 기기 바인딩');
+    var cBind = secCard(L('DEVICE BINDING · 기기 바인딩', 'DEVICE BINDING'));
     var bindInfo = nativeBindingInfo();
     var bindOn = !!(getNativeBridge() && bindInfo.available !== false);
     var bindText = bindOn
-      ? ('Android Keystore 기기 바인딩 활성 · ' + (bindInfo.hardwareBacked ? '하드웨어 보안 영역(TEE) 사용' : '소프트웨어 키 저장소') + ' · AES-256-GCM 마스터 키로 기기 비밀값(Pepper)을 암호화해 저장하고, HMAC-SHA256 결과만 JS에 전달합니다.')
-      : 'Android Keystore 기기 바인딩 미지원 (브라우저·미니앱 모드) — 기기 바인딩 없이 WebCrypto PBKDF2-HMAC-SHA256 600,000회로 정상 동작합니다.';
+      ? L('Android Keystore 기기 바인딩 활성 · ' + (bindInfo.hardwareBacked ? '하드웨어 보안 영역(TEE) 사용' : '소프트웨어 키 저장소') + ' · AES-256-GCM 마스터 키로 기기 비밀값(Pepper)을 암호화해 저장하고, HMAC-SHA256 결과만 JS에 전달합니다.', 'Android Keystore Binding active · ' + (bindInfo.hardwareBacked ? 'Hardware-backed secure area (TEE)' : 'Software key store') + ' · A device secret (Pepper) is encrypted and stored with an AES-256-GCM master key; only the HMAC-SHA256 result is handed to JS.')
+      : L('Android Keystore 기기 바인딩 미지원 (브라우저·미니앱 모드) — 기기 바인딩 없이 WebCrypto PBKDF2-HMAC-SHA256 600,000회로 정상 동작합니다.', 'Android Keystore Binding unavailable (browser/mini-app mode) — works normally with WebCrypto PBKDF2-SHA256 (600,000 rounds) without device binding.');
     cBind.appendChild(el('div', { class: 'sec-row stack' }, [
-      el('span', { class: 'bind-badge ' + (bindOn ? 'on' : 'off'), id: 'deviceBindingBadge', text: bindOn ? '기기 바인딩 활성' : '기기 바인딩 미지원' }),
+      el('span', { class: 'bind-badge ' + (bindOn ? 'on' : 'off'), id: 'deviceBindingBadge', text: bindOn ? L('기기 바인딩 활성', 'Device Binding Active') : L('기기 바인딩 미지원', 'Device Binding Unavailable') }),
       el('div', { class: 'sec-desc', id: 'deviceBindingStatus', text: bindText })
     ]));
     wrap.appendChild(cBind);
 
     /* 3) 패턴 표시 — 패턴 선 숨기기 토글 */
-    var cDisp = secCard('PATTERN DISPLAY · 패턴 표시');
+    var cDisp = secCard(L('PATTERN DISPLAY · 패턴 표시', 'PATTERN DISPLAY'));
     var hideToggle = el('input', { type: 'checkbox', class: 'switch', id: 'hideLineToggle', checked: loadUiPref().hidePatternLine });
     hideToggle.addEventListener('change', function () {
       saveUiPref({ hidePatternLine: hideToggle.checked });
@@ -2230,13 +2420,13 @@ select.field { padding-right: 34px; }
       if (lockPad) lockPad.setHideLine(pref);
       if (lockHideLineToggle) lockHideLineToggle.checked = pref;
       if (activeSecPad) activeSecPad.setHideLine(pref);
-      showToast(pref ? '패턴 선을 숨깁니다.' : '패턴 선을 표시합니다.');
+      showToast(pref ? L('패턴 선을 숨깁니다.', 'Pattern line hidden.') : L('패턴 선을 표시합니다.', 'Pattern line shown.'));
     });
-    cDisp.appendChild(secRow('패턴 선 숨기기', '켜면 패턴 잠금 해제 중 연결선이 보이지 않고 점만 표시됩니다. (최초 설정 화면에서는 안내를 위해 선을 표시)', hideToggle));
+    cDisp.appendChild(secRow(L('패턴 선 숨기기', 'Hide pattern line'), L('켜면 패턴 잠금 해제 중 연결선이 보이지 않고 점만 표시됩니다. (최초 설정 화면에서는 안내를 위해 선을 표시)', 'When on, only the dots are shown while unlocking — the connecting line is hidden. (The initial setup screen still shows lines as a guide.)'), hideToggle));
     wrap.appendChild(cDisp);
 
     /* 3b) v1.0.6 BILLING · 무료 체험 · 이용권 (+ 저장 공간) */
-    var cStore = secCard('BILLING · 무료 체험 · 이용권');
+    var cStore = secCard(L('BILLING · 무료 체험 · 이용권', 'BILLING · FREE TRIAL · PASSES'));
     var tsNow = trialStatus();
     var bBadge = billingBadge(tsNow);
     var usedNow = vaultUsedBytes();
@@ -2248,69 +2438,69 @@ select.field { padding-right: 34px; }
     cStore.appendChild(el('div', { class: 'sec-row stack' }, [
       el('span', { class: 'pass-badge ' + bBadge.cls, id: 'billingStatusBadge', text: bBadge.text }),
       el('div', { class: 'sec-desc', id: 'billingStatusText', text: billingStatusLine(tsNow) }),
-      el('div', { class: 'sec-desc', id: 'quotaUsageText', text: '암호화 저장소 사용량: ' + fmtBytes(usedNow) + ' (사진·영상·파일 ' + itemCnt + '개)' }),
+      el('div', { class: 'sec-desc', id: 'quotaUsageText', text: L('암호화 저장소 사용량: ' + fmtBytes(usedNow) + ' (사진·영상·파일 ' + itemCnt + '개)', 'Encrypted storage used: ' + fmtBytes(usedNow) + ' (' + itemCnt + ' photos/videos/files)') }),
       el('div', { class: 'sec-desc', id: 'deviceStorageText', text: deviceStorageSummary() }),
-      el('div', { class: 'sec-desc', id: 'streamInfoText', text: '대용량 영상 스트리밍 암호화: ' + (getBlobBridge() ? 'Android 네이티브 저장소(vault_blobs) · 1MB 청크 AES-256-GCM · Range 206 로컬 재생 · 평문 임시 파일 0' : '브라우저·미니앱 모드 — 15MB 이하 소형 영상만 지원(대용량 스트리밍은 안드로이드 앱 전용)') }),
-      el('div', { class: 'sec-desc', id: 'passPriceText', text: '일주일 패스 ' + QUOTA_CONFIG.weeklyPriceLabel + ' (7일 · 자동결제 없음 · 1회성) · 평생 이용권 ' + QUOTA_CONFIG.lifetimePriceLabel + ' (1회 결제 평생 무제한 · ' + QUOTA_CONFIG.weeklySavingNote + ') · 테스트 모드(실제 과금 없음)' }),
-      el('div', { class: 'sec-desc', id: 'billingNoticeText', text: QUOTA_CONFIG.billingNotice })
+      el('div', { class: 'sec-desc', id: 'streamInfoText', text: L('대용량 영상 스트리밍 암호화: ' + (getBlobBridge() ? 'Android 네이티브 저장소(vault_blobs) · 1MB 청크 AES-256-GCM · Range 206 로컬 재생 · 평문 임시 파일 0' : '브라우저·미니앱 모드 — 15MB 이하 소형 영상만 지원(대용량 스트리밍은 안드로이드 앱 전용)'), 'Large-video streaming encryption: ' + (getBlobBridge() ? 'Android native store (vault_blobs) · AES-256-GCM Chunk Streaming (1MB) · local Range 206 playback · zero temporary plaintext files' : 'Browser/mini-app mode — small videos up to 15MB only (large streaming is Android app only)')) }),
+      el('div', { class: 'sec-desc', id: 'passPriceText', text: L('일주일 패스 ' + weeklyPriceLabel() + ' (7일 · 자동결제 없음 · 1회성) · 평생 이용권 ' + lifetimePriceLabel() + ' (1회 결제 평생 무제한 · ' + weeklySavingNote() + ') · 테스트 모드(실제 과금 없음)', '7-day pass ' + weeklyPriceLabel() + ' (7-day one-time pass · no auto-renewal) · Lifetime pass ' + lifetimePriceLabel() + ' (One-time · Lifetime · ' + weeklySavingNote() + ') · Test mode (no real charge)') }),
+      el('div', { class: 'sec-desc', id: 'billingNoticeText', text: billingNotice() })
     ]));
 
     /* 테스트용 시뮬레이션 — 체험 D-5 임박 / 만료 / 초기화 / 주간 패스 / 평생권 */
     var simGrid1 = el('div', { class: 'billing-sim-grid' }, [
-      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'simTrialD5Btn', text: '체험 D-5 임박 테스트', on: { click: function () {
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'simTrialD5Btn', text: L('체험 D-5 임박 테스트', 'Simulate trial D-5'), on: { click: function () {
         saveTrial(Date.now() - (QUOTA_CONFIG.trialDays - 5) * DAY_MS);
         savePass('');
         state.billingBannerDismissed = false;
         renderVault();
-        showToast('무료 체험 D-5 임박 상태로 설정했습니다. (테스트 모드)');
+        showToast(L('무료 체험 D-5 임박 상태로 설정했습니다. (테스트 모드)', 'Trial set to D-5 remaining. (Test mode)'));
       } } }),
-      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'simTrialExpiredBtn', text: '체험 만료 시뮬레이션', on: { click: function () {
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'simTrialExpiredBtn', text: L('체험 만료 시뮬레이션', 'Simulate trial expiry'), on: { click: function () {
         saveTrial(Date.now() - (QUOTA_CONFIG.trialDays + 1) * DAY_MS);
         savePass('');
         state.billingBannerDismissed = false;
         renderVault();
-        showToast('무료 체험이 만료된 상태로 설정했습니다. (테스트 모드)');
+        showToast(L('무료 체험이 만료된 상태로 설정했습니다. (테스트 모드)', 'Trial set to expired. (Test mode)'));
       } } }),
-      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'simTrialResetBtn', text: '체험 초기화 (D-30)', on: { click: function () {
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'simTrialResetBtn', text: L('체험 초기화 (D-30)', 'Reset trial (D-30)'), on: { click: function () {
         saveTrial(Date.now());
         state.billingBannerDismissed = false;
         renderVault();
-        showToast('무료 체험을 D-30부터 다시 시작합니다. (테스트 모드)');
+        showToast(L('무료 체험을 D-30부터 다시 시작합니다. (테스트 모드)', 'Trial restarted at D-30. (Test mode)'));
       } } })
     ]);
     cStore.appendChild(el('div', { class: 'sec-row stack' }, [
-      el('div', { class: 'sec-label', text: '무료 체험 시뮬레이션 (테스트 모드)' }),
-      el('div', { class: 'sec-desc', text: '체험 시작 시점을 조정해 D-5 임박·만료 상태를 폰에서 바로 확인합니다. 실제 과금은 없습니다.' }),
+      el('div', { class: 'sec-label', text: L('무료 체험 시뮬레이션 (테스트 모드)', 'Free trial simulation (test mode)') }),
+      el('div', { class: 'sec-desc', text: L('체험 시작 시점을 조정해 D-5 임박·만료 상태를 폰에서 바로 확인합니다. 실제 과금은 없습니다.', 'Adjust the trial start to check the D-5 warning and expired states on your phone. No real charge.') }),
       simGrid1
     ]));
     var simGrid2 = el('div', { class: 'billing-sim-grid' }, [
-      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'simWeeklyBtn', text: tsNow.pass.active && tsNow.pass.plan === 'weekly' ? '주간 패스 해제' : '테스트용 주간 패스 활성화', on: { click: function () {
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'simWeeklyBtn', text: tsNow.pass.active && tsNow.pass.plan === 'weekly' ? L('주간 패스 해제', 'Deactivate weekly pass') : L('테스트용 주간 패스 활성화', 'Activate test weekly pass'), on: { click: function () {
         var cur = passState();
-        if (cur.active && cur.plan === 'weekly') { savePass(''); showToast('테스트용 주간 패스를 해제했습니다.'); }
-        else { savePass('weekly'); showToast('테스트용 주간 패스가 활성화되었습니다. 7일 동안 새 파일을 추가할 수 있습니다.'); }
+        if (cur.active && cur.plan === 'weekly') { savePass(''); showToast(L('테스트용 주간 패스를 해제했습니다.', 'Test weekly pass deactivated.')); }
+        else { savePass('weekly'); showToast(L('테스트용 주간 패스가 활성화되었습니다. 7일 동안 새 파일을 추가할 수 있습니다.', 'Test weekly pass activated. You can add new files for 7 days.')); }
         state.billingBannerDismissed = false;
         renderVault();
       } } }),
-      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'simLifetimeBtn', text: tsNow.pass.active && tsNow.pass.plan === 'lifetime' ? '평생권 해제' : '테스트용 평생권 활성화', on: { click: function () {
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'simLifetimeBtn', text: tsNow.pass.active && tsNow.pass.plan === 'lifetime' ? L('평생권 해제', 'Deactivate lifetime pass') : L('테스트용 평생권 활성화', 'Activate test lifetime pass'), on: { click: function () {
         var cur = passState();
-        if (cur.active && cur.plan === 'lifetime') { savePass(''); showToast('테스트용 평생권을 해제했습니다.'); }
-        else { savePass('lifetime'); showToast('테스트용 평생권이 활성화되었습니다. 평생 무제한으로 새 파일을 추가할 수 있습니다.'); }
+        if (cur.active && cur.plan === 'lifetime') { savePass(''); showToast(L('테스트용 평생권을 해제했습니다.', 'Test lifetime pass deactivated.')); }
+        else { savePass('lifetime'); showToast(L('테스트용 평생권이 활성화되었습니다. 평생 무제한으로 새 파일을 추가할 수 있습니다.', 'Test lifetime pass activated. Add new files without limits for life.')); }
         state.billingBannerDismissed = false;
         renderVault();
       } } })
     ]);
     cStore.appendChild(el('div', { class: 'sec-row stack' }, [
-      el('div', { class: 'sec-label', text: '이용권 시뮬레이션 (테스트 모드)' }),
-      el('div', { class: 'sec-desc', text: '테스트용 주간 패스(7일)와 평생권을 바로 켜고 끕니다. 실제 과금은 없습니다.' }),
+      el('div', { class: 'sec-label', text: L('이용권 시뮬레이션 (테스트 모드)', 'Pass simulation (test mode)') }),
+      el('div', { class: 'sec-desc', text: L('테스트용 주간 패스(7일)와 평생권을 바로 켜고 끕니다. 실제 과금은 없습니다.', 'Toggle the test weekly pass (7 days) and lifetime pass on and off. No real charge.') }),
       simGrid2
     ]));
     wrap.appendChild(cStore);
 
     /* 4) 자동 잠금 + 자폭 */
-    var c1 = secCard('AUTO LOCK · 자동 잠금');
+    var c1 = secCard(L('AUTO LOCK · 자동 잠금', 'AUTO LOCK'));
     var idleSel = el('select', { class: 'field', id: 'idleSelect' });
     IDLE_OPTIONS.forEach(function (sec) {
-      var label = sec === 30 ? '30초' : (sec === 60 ? '1분' : '3분');
+      var label = sec === 30 ? L('30초', '30 seconds') : (sec === 60 ? L('1분', '1 minute') : L('3분', '3 minutes'));
       idleSel.appendChild(el('option', { value: String(sec), text: label, selected: state.idleSec === sec }));
     });
     idleSel.style.width = '110px';
@@ -2320,59 +2510,59 @@ select.field { padding-right: 34px; }
       if (IDLE_OPTIONS.indexOf(v) < 0) return;
       saveSettings({ idleSec: v }).then(function () {
         state.lastActivity = Date.now();
-        showToast('자동 잠금 시간을 ' + (v === 30 ? '30초' : v === 60 ? '1분' : '3분') + '으로 변경했습니다.');
+        showToast(L('자동 잠금 시간을 ' + (v === 30 ? '30초' : v === 60 ? '1분' : '3분') + '으로 변경했습니다.', 'Auto-lock time changed to ' + (v === 30 ? '30 seconds' : v === 60 ? '1 minute' : '3 minutes') + '.'));
       });
     });
-    c1.appendChild(secRow('백그라운드·유휴 자동 잠금', '앱이 백그라운드로 전환되거나 화면이 꺼지거나 이 시간 동안 입력이 없으면 즉시 잠그고, 메모리의 DEK·복호화 캐시·화면 평문을 바로 비웁니다.', idleSel));
+    c1.appendChild(secRow(L('백그라운드·유휴 자동 잠금', 'Auto-lock on background & idle'), L('앱이 백그라운드로 전환되거나 화면이 꺼지거나 이 시간 동안 입력이 없으면 즉시 잠그고, 메모리의 DEK·복호화 캐시·화면 평문을 바로 비웁니다.', 'Locks immediately when the app goes to background, the screen turns off, or there is no input for this time, and wipes the DEK, decrypted cache, and on-screen plaintext right away.'), idleSel));
     var wipeToggle = el('input', { type: 'checkbox', class: 'switch', id: 'wipeToggle', checked: state.wipeOn10 });
     wipeToggle.addEventListener('change', function () {
       saveSettings({ wipeOn10: wipeToggle.checked }).then(function () {
-        showToast(wipeToggle.checked ? '연속 10회 실패 시 자동 소거가 켜졌습니다.' : '자동 소거가 꺼졌습니다.');
+        showToast(wipeToggle.checked ? L('연속 10회 실패 시 자동 소거가 켜졌습니다.', 'Auto-wipe after 10 failed attempts is on.') : L('자동 소거가 꺼졌습니다.', 'Auto-wipe is off.'));
       });
     });
-    c1.appendChild(secRow('연속 10회 실패 시 자동 소거', '패턴을 10회 연속 틀리면 헤더와 모든 암호문을 영구 삭제합니다. 복구할 수 없으며, 꺼 두면 10회 이후에도 30분 잠금만 반복됩니다.', wipeToggle));
+    c1.appendChild(secRow(L('연속 10회 실패 시 자동 소거', 'Auto-wipe after 10 failed attempts'), L('패턴을 10회 연속 틀리면 헤더와 모든 암호문을 영구 삭제합니다. 복구할 수 없으며, 꺼 두면 10회 이후에도 30분 잠금만 반복됩니다.', 'After 10 wrong patterns in a row, the header and all ciphertext are permanently deleted. This cannot be undone; if off, only a 30-minute lock repeats after 10 attempts.'), wipeToggle));
     wrap.appendChild(c1);
 
     /* 5) 침입 로그 */
-    var c4 = secCard('INTRUSION LOG · 침입 시도 로그');
-    c4.appendChild(secRow('기록', '실패한 시도 시각과 입력 점 개수(또는 길이)만 기록합니다. 입력한 패턴·비밀번호 값 자체는 어디에도 저장하지 않습니다.', null));
+    var c4 = secCard(L('INTRUSION LOG · 침입 시도 로그', 'INTRUSION LOG'));
+    c4.appendChild(secRow(L('기록', 'Log'), L('실패한 시도 시각과 입력 점 개수(또는 길이)만 기록합니다. 입력한 패턴·비밀번호 값 자체는 어디에도 저장하지 않습니다.', 'Only the time of a failed attempt and the number of dots (or length) are recorded. The pattern or password itself is never stored anywhere.'), null));
     var logs = loadIntrusions();
     var intrList = el('div', { class: 'intr-list', id: 'intrList' });
     if (!logs.length) {
-      intrList.appendChild(el('div', { class: 'hint', text: '기록된 침입 시도가 없습니다.' }));
+      intrList.appendChild(el('div', { class: 'hint', text: L('기록된 침입 시도가 없습니다.', 'No intrusion attempts recorded.') }));
     } else {
       logs.slice(-15).reverse().forEach(function (entry) {
-        var label = entry.r === 'fail' ? '패턴 실패' : (entry.r === 'locked' ? '잠금 중 차단'
-          : (entry.r === 'pfail' ? '패턴 실패' : (entry.r === 'plocked' ? '잠금 중 차단' : '복구 코드 실패')));
+        var label = entry.r === 'fail' ? L('패턴 실패', 'Pattern failed') : (entry.r === 'locked' ? L('잠금 중 차단', 'Blocked while locked')
+          : (entry.r === 'pfail' ? L('패턴 실패', 'Pattern failed') : (entry.r === 'plocked' ? L('잠금 중 차단', 'Blocked while locked') : L('복구 코드 실패', 'Recovery code failed'))));
         var tagClass = (entry.r === 'locked' || entry.r === 'plocked') ? 'intr-tag locked' : 'intr-tag';
         intrList.appendChild(el('div', { class: 'intr-row' }, [
           el('span', { text: fmtDate(entry.t) }),
           el('span', {}, [
-            el('span', { text: (entry.len | 0) + (entry.r === 'recovery' ? '자리 · ' : '점 · ') }),
+            el('span', { text: (entry.len | 0) + (entry.r === 'recovery' ? L('자리 · ', 'digits · ') : L('점 · ', 'dots · ')) }),
             el('span', { class: tagClass, text: label })
           ])
         ]));
       });
     }
     c4.appendChild(intrList);
-    var clearBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'intrClearBtn', text: '로그 지우기' });
+    var clearBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'intrClearBtn', text: L('로그 지우기', 'Clear Log') });
     clearBtn.style.margin = '10px 15px 14px';
     clearBtn.addEventListener('click', function () {
       localStorage.removeItem(LS_INTR);
-      showToast('침입 시도 로그를 지웠습니다.');
+      showToast(L('침입 시도 로그를 지웠습니다.', 'Intrusion log cleared.'));
       renderVault();
     });
     c4.appendChild(clearBtn);
     wrap.appendChild(c4);
 
     /* 6) 암호화 백업 */
-    var c5 = secCard('ENCRYPTED BACKUP · 암호화 백업');
-    c5.appendChild(secRow('백업 내보내기 / 가져오기', '이미 AES-256-GCM으로 암호화된 헤더와 암호문만 담긴 .aegisvault 파일입니다. 패턴·평문은 포함되지 않습니다. 기기 바인딩된 백업은 같은 기기(같은 Keystore)에서만 열 수 있습니다.', null));
-    var exportBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'exportBackupBtn', text: '백업 내보내기 (.aegisvault)' });
-    var importBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'importBackupBtn', text: '백업 가져오기' });
-    exportBtn.addEventListener('click', function () { exportBackup().catch(function () { showToast('백업 내보내기에 실패했습니다.'); }); });
+    var c5 = secCard(L('ENCRYPTED BACKUP · 암호화 백업', 'ENCRYPTED BACKUP'));
+    c5.appendChild(secRow(L('백업 내보내기 / 가져오기', 'Export / Import Backup'), L('이미 AES-256-GCM으로 암호화된 헤더와 암호문만 담긴 .aegisvault 파일입니다. 패턴·평문은 포함되지 않습니다. 기기 바인딩된 백업은 같은 기기(같은 Keystore)에서만 열 수 있습니다.', 'An .aegisvault file containing only already AES-256-GCM-encrypted headers and ciphertext. It includes no pattern or plaintext. A device-bound backup can only be opened on the same device (same Keystore).'), null));
+    var exportBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'exportBackupBtn', text: L('백업 내보내기 (.aegisvault)', 'Export Backup (.aegisvault)') });
+    var importBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'importBackupBtn', text: L('백업 가져오기', 'Import Backup') });
+    exportBtn.addEventListener('click', function () { exportBackup().catch(function () { showToast(L('백업 내보내기에 실패했습니다.', 'Could not export the backup.')); }); });
     importBtn.addEventListener('click', function () {
-      openConfirm('백업 가져오기', '현재 금고의 모든 암호화 데이터가 백업 파일의 내용으로 교체됩니다. 계속할까요?', '계속', function () {
+      openConfirm(L('백업 가져오기', 'Import Backup'), L('현재 금고의 모든 암호화 데이터가 백업 파일의 내용으로 교체됩니다. 계속할까요?', "All encrypted data in the current vault will be replaced with the backup file's contents. Continue?"), L('계속', 'Continue'), function () {
         pickFile('.aegisvault,application/json', function (file) { return importBackupFile(file, { fromSetup: false }); });
       }, false);
     });
@@ -2380,12 +2570,12 @@ select.field { padding-right: 34px; }
     wrap.appendChild(c5);
 
     /* 7) 위험 구역 */
-    var c6 = secCard('DANGER ZONE · 초기화');
-    c6.appendChild(secRow('금고 초기화', '이 기기의 금고 데이터와 헤더, 침입 로그를 모두 영구 삭제합니다. 복구할 수 없습니다.', null));
-    var resetBtn = el('button', { class: 'btn btn-danger btn-sm', type: 'button', id: 'resetVaultBtn', text: '모든 금고 데이터 삭제' });
+    var c6 = secCard(L('DANGER ZONE · 초기화', 'DANGER ZONE'));
+    c6.appendChild(secRow(L('금고 초기화', 'Reset Vault'), L('이 기기의 금고 데이터와 헤더, 침입 로그를 모두 영구 삭제합니다. 복구할 수 없습니다.', 'Permanently deletes all vault data, headers, and the intrusion log on this device. This cannot be undone.'), null));
+    var resetBtn = el('button', { class: 'btn btn-danger btn-sm', type: 'button', id: 'resetVaultBtn', text: L('모든 금고 데이터 삭제', 'Delete All Vault Data') });
     resetBtn.style.margin = '0 15px 15px';
     resetBtn.addEventListener('click', function () {
-      openConfirm('금고 초기화', '모든 금고 데이터(헤더·암호문·침입 로그)를 영구 삭제합니다. 이 작업은 되돌릴 수 없습니다.', '영구 삭제', function () {
+      openConfirm(L('금고 초기화', 'Reset Vault'), L('모든 금고 데이터(헤더·암호문·침입 로그)를 영구 삭제합니다. 이 작업은 되돌릴 수 없습니다.', 'Permanently deletes all vault data (headers, ciphertext, intrusion log). This action cannot be undone.'), L('영구 삭제', 'Delete Forever'), function () {
         return wipeAllData('reset');
       }, true);
     });
@@ -2634,7 +2824,7 @@ select.field { padding-right: 34px; }
       var f = input.files && input.files[0];
       finish();
       var p = f ? Promise.resolve().then(function () { return onFile(f); }) : Promise.resolve();
-      p.catch(function () { showToast('파일을 처리하지 못했습니다.'); }).then(function () {
+      p.catch(function () { showToast(L('파일을 처리하지 못했습니다.', "Couldn't process the file.")); }).then(function () {
         if (state.pendingLockAfterPicker) {
           state.pendingLockAfterPicker = false;
           lockVault('picker');
@@ -2650,32 +2840,32 @@ select.field { padding-right: 34px; }
   }
   function handlePhotoFile(file) {
     if (!state.unlocked) return Promise.resolve();
-    if (file.size > MAX_PHOTO_BYTES) { showToast('사진은 8MB 이하만 저장할 수 있습니다.'); return Promise.resolve(); }
+    if (file.size > MAX_PHOTO_BYTES) { showToast(L('사진은 8MB 이하만 저장할 수 있습니다.', 'Photos must be 8MB or smaller.')); return Promise.resolve(); }
     var mime = String(file.type || '').toLowerCase();
-    if (ALLOWED_IMAGE_MIMES.indexOf(mime) < 0) { showToast('PNG·JPG·GIF·WebP·BMP 이미지만 사진으로 저장할 수 있습니다.'); return Promise.resolve(); }
+    if (ALLOWED_IMAGE_MIMES.indexOf(mime) < 0) { showToast(L('PNG·JPG·GIF·WebP·BMP 이미지만 사진으로 저장할 수 있습니다.', 'Only PNG, JPG, GIF, WebP, and BMP images can be stored as photos.')); return Promise.resolve(); }
     if (!ensureQuotaForSize(file.size)) return Promise.resolve();
     return readFileAsDataURL(file).then(function (dataUrl) {
-      if (!isValidImageDataUrl(dataUrl, mime)) { showToast('이미지 데이터가 올바르지 않습니다.'); return; }
+      if (!isValidImageDataUrl(dataUrl, mime)) { showToast(L('이미지 데이터가 올바르지 않습니다.', 'Invalid image data.')); return; }
       var now = Date.now();
       return saveNewItem({ kind: 'photo', name: sanitizeName(file.name || 'photo'), mime: mime, size: file.size, dataUrl: dataUrl, createdAt: now, updatedAt: now }).then(function () {
         state.tab = 'photos';
         renderVault();
-        showToast('사진을 암호화해 저장했습니다.');
+        showToast(L('사진을 암호화해 저장했습니다.', 'Photo encrypted and saved.'));
       });
     });
   }
   function handleGenericFile(file) {
     if (!state.unlocked) return Promise.resolve();
-    if (file.size > MAX_FILE_BYTES) { showToast('파일은 10MB 이하만 저장할 수 있습니다.'); return Promise.resolve(); }
+    if (file.size > MAX_FILE_BYTES) { showToast(L('파일은 10MB 이하만 저장할 수 있습니다.', 'Files must be 10MB or smaller.')); return Promise.resolve(); }
     if (!ensureQuotaForSize(file.size)) return Promise.resolve();
     return readFileAsDataURL(file).then(function (dataUrl) {
-      if (dataUrl.indexOf('data:') !== 0 || dataUrl.indexOf(';base64,') < 0) { showToast('파일 데이터가 올바르지 않습니다.'); return; }
+      if (dataUrl.indexOf('data:') !== 0 || dataUrl.indexOf(';base64,') < 0) { showToast(L('파일 데이터가 올바르지 않습니다.', 'Invalid file data.')); return; }
       var now = Date.now();
       var mime = String(file.type || 'application/octet-stream').toLowerCase().slice(0, 100) || 'application/octet-stream';
       return saveNewItem({ kind: 'file', name: sanitizeName(file.name || 'file'), mime: mime, size: file.size, dataUrl: dataUrl, createdAt: now, updatedAt: now }).then(function () {
         state.tab = 'files';
         renderVault();
-        showToast('파일을 암호화해 저장했습니다.');
+        showToast(L('파일을 암호화해 저장했습니다.', 'File encrypted and saved.'));
       });
     });
   }
@@ -2702,29 +2892,29 @@ select.field { padding-right: 34px; }
       return reloadItems();
     }).then(function () {
       renderVault();
-      showToast('삭제했습니다.');
+      showToast(L('삭제했습니다.', 'Deleted.'));
     });
   }
   function openNoteEditor(existing) {
     openModal(function (card, close) {
-      card.appendChild(el('h2', { class: 'modal-title', text: existing ? '메모 수정' : '새 비밀 메모' }));
-      card.appendChild(el('label', { class: 'field-label', text: '제목', htmlFor: 'noteTitle' }));
-      var title = el('input', { class: 'field', id: 'noteTitle', type: 'text', maxLength: 120, autoComplete: 'off', placeholder: '제목', value: existing ? (existing.title || '') : '' });
+      card.appendChild(el('h2', { class: 'modal-title', text: existing ? L('메모 수정', 'Edit Note') : L('새 비밀 메모', 'New Secret Note') }));
+      card.appendChild(el('label', { class: 'field-label', text: L('제목', 'Title'), htmlFor: 'noteTitle' }));
+      var title = el('input', { class: 'field', id: 'noteTitle', type: 'text', maxLength: 120, autoComplete: 'off', placeholder: L('제목', 'Title'), value: existing ? (existing.title || '') : '' });
       card.appendChild(title);
-      card.appendChild(el('label', { class: 'field-label', text: '내용', htmlFor: 'noteBody' }));
-      var body = el('textarea', { class: 'field', id: 'noteBody', rows: 7, maxLength: 20000, placeholder: '내용을 입력하세요', value: existing ? (existing.body || '') : '' });
+      card.appendChild(el('label', { class: 'field-label', text: L('내용', 'Content'), htmlFor: 'noteBody' }));
+      var body = el('textarea', { class: 'field', id: 'noteBody', rows: 7, maxLength: 20000, placeholder: L('내용을 입력하세요', 'Enter content'), value: existing ? (existing.body || '') : '' });
       card.appendChild(body);
       var errEl = el('div', { class: 'error-text', id: 'noteError' });
       card.appendChild(errEl);
       var row = el('div', { class: 'modal-actions' });
-      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'noteCancelBtn', text: '취소', on: { click: close } }));
-      var saveBtn = el('button', { class: 'btn btn-primary', type: 'button', id: 'noteSaveBtn', text: '암호화 저장' });
+      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'noteCancelBtn', text: L('취소', 'Cancel'), on: { click: close } }));
+      var saveBtn = el('button', { class: 'btn btn-primary', type: 'button', id: 'noteSaveBtn', text: L('암호화 저장', 'Save Encrypted') });
       row.appendChild(saveBtn);
       card.appendChild(row);
       saveBtn.addEventListener('click', function () {
         var t = title.value.trim();
         var b = body.value;
-        if (!t && !b.trim()) { errEl.textContent = '제목 또는 내용을 입력해 주세요.'; return; }
+        if (!t && !b.trim()) { errEl.textContent = L('제목 또는 내용을 입력해 주세요.', 'Enter a title or some content.'); return; }
         saveBtn.disabled = true;
         var now = Date.now();
         var payload;
@@ -2732,14 +2922,14 @@ select.field { padding-right: 34px; }
         if (existing) {
           payload = {
             kind: 'note',
-            title: t || '(제목 없음)',
+            title: t || L('(제목 없음)', '(Untitled)'),
             body: b,
             createdAt: existing.createdAt || now,
             updatedAt: now
           };
           p = updateItem(existing._id, payload);
         } else {
-          payload = { kind: 'note', title: t || '(제목 없음)', body: b, createdAt: now, updatedAt: now };
+          payload = { kind: 'note', title: t || L('(제목 없음)', '(Untitled)'), body: b, createdAt: now, updatedAt: now };
           p = saveNewItem(payload);
         }
         p.then(function () {
@@ -2747,10 +2937,10 @@ select.field { padding-right: 34px; }
           closeModal();
           state.tab = 'notes';
           renderVault();
-          showToast(existing ? '메모를 수정했습니다.' : '메모를 암호화해 저장했습니다.');
+          showToast(existing ? L('메모를 수정했습니다.', 'Note updated.') : L('메모를 암호화해 저장했습니다.', 'Note encrypted and saved.'));
         }, function () {
           saveBtn.disabled = false;
-          errEl.textContent = '저장에 실패했습니다.';
+          errEl.textContent = L('저장에 실패했습니다.', "Couldn't save.");
         });
       });
     });
@@ -2811,9 +3001,9 @@ select.field { padding-right: 34px; }
   window.__aegisSaveFileResult = function (status) {
     pickerGuardUntil = 0;
     clearPickerReturnTimer();
-    if (status === 'ok') showToast('파일을 저장했습니다.');
-    else if (status === 'cancelled') showToast('파일 저장을 취소했습니다.');
-    else showToast('파일 저장에 실패했습니다.');
+    if (status === 'ok') showToast(L('파일을 저장했습니다.', 'File saved.'));
+    else if (status === 'cancelled') showToast(L('파일 저장을 취소했습니다.', 'Save cancelled.'));
+    else showToast(L('파일 저장에 실패했습니다.', "Couldn't save the file."));
     if (state.unlocked && state.pendingLockAfterPicker) {
       state.pendingLockAfterPicker = false;
       lockVault('picker');
@@ -2827,7 +3017,7 @@ select.field { padding-right: 34px; }
       var bytes = new Uint8Array(len);
       for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
       var txt = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
-      if (txt.length > MAX_PREVIEW_CHARS) txt = txt.slice(0, MAX_PREVIEW_CHARS) + '\n… (미리보기 생략)';
+      if (txt.length > MAX_PREVIEW_CHARS) txt = txt.slice(0, MAX_PREVIEW_CHARS) + L('\n… (미리보기 생략)', '\n… (preview truncated)');
       return txt;
     } catch (e) { return null; }
   }
@@ -2837,37 +3027,37 @@ select.field { padding-right: 34px; }
     stopActiveVideo();
     openModal(function (card, close) {
       if (item.kind === 'note') {
-        card.appendChild(el('h2', { class: 'modal-title', text: item.title || '(제목 없음)' }));
-        card.appendChild(el('div', { class: 'detail-meta', text: '수정 ' + fmtDate(item.updatedAt || item.createdAt) }));
+        card.appendChild(el('h2', { class: 'modal-title', text: item.title || L('(제목 없음)', '(Untitled)') }));
+        card.appendChild(el('div', { class: 'detail-meta', text: L('수정 ', 'Updated ') + fmtDate(item.updatedAt || item.createdAt) }));
         var body = el('div', { class: 'detail-body', text: item.body || '' });
         card.appendChild(body);
         var row = el('div', { class: 'modal-actions' });
-        var editBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'detailEditBtn', text: '수정' });
-        var delBtn = el('button', { class: 'btn btn-danger btn-sm', type: 'button', id: 'detailDeleteBtn', text: '삭제' });
+        var editBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'detailEditBtn', text: L('수정', 'Edit') });
+        var delBtn = el('button', { class: 'btn btn-danger btn-sm', type: 'button', id: 'detailDeleteBtn', text: L('삭제', 'Delete') });
         row.appendChild(editBtn); row.appendChild(delBtn);
         card.appendChild(row);
         var closeRow = el('div', { class: 'modal-actions' });
-        closeRow.appendChild(el('button', { class: 'btn btn-primary btn-sm', type: 'button', id: 'detailCloseBtn', text: '닫기', on: { click: close } }));
+        closeRow.appendChild(el('button', { class: 'btn btn-primary btn-sm', type: 'button', id: 'detailCloseBtn', text: L('닫기', 'Close'), on: { click: close } }));
         card.appendChild(closeRow);
         editBtn.addEventListener('click', function () { closeModal(); openNoteEditor(item); });
         delBtn.addEventListener('click', function () {
-          openConfirm('메모 삭제', '이 메모를 금고에서 삭제할까요?', '삭제', function () { deleteItemById(item._id); }, true);
+          openConfirm(L('메모 삭제', 'Delete Note'), L('이 메모를 금고에서 삭제할까요?', 'Delete this note from your vault?'), L('삭제', 'Delete'), function () { deleteItemById(item._id); }, true);
         });
       } else {
-        var kindLabel = item.kind === 'photo' ? '사진' : (item.kind === 'video' ? '영상' : '파일');
+        var kindLabel = item.kind === 'photo' ? L('사진', 'Photo') : (item.kind === 'video' ? L('영상', 'Video') : L('파일', 'File'));
         card.appendChild(el('div', { class: 'detail-file-name', text: item.name || 'file' }));
-        card.appendChild(el('div', { class: 'detail-meta', text: kindLabel + ' · ' + fmtBytes(item.size || 0) + ' · ' + fmtDate(item.updatedAt || item.createdAt) + (item.blobId ? ' · 스트리밍 암호화 저장' : '') }));
+        card.appendChild(el('div', { class: 'detail-meta', text: kindLabel + ' · ' + fmtBytes(item.size || 0) + ' · ' + fmtDate(item.updatedAt || item.createdAt) + (item.blobId ? L(' · 스트리밍 암호화 저장', ' · Stream-encrypted storage') : '') }));
         if (item.kind === 'photo' && isValidImageDataUrl(item.dataUrl || '', item.mime || '')) {
-          card.appendChild(el('img', { class: 'detail-img', src: item.dataUrl, alt: item.name || '사진', id: 'detailImage' }));
+          card.appendChild(el('img', { class: 'detail-img', src: item.dataUrl, alt: item.name || L('사진', 'Photo'), id: 'detailImage' }));
         } else if (item.kind === 'video') {
           if (item.blobId) {
             if (getBlobBridge()) {
               var vEl = el('video', { id: 'detailVideo', class: 'detail-video', controls: true, playsinline: true, preload: 'metadata', src: blobUrlFor(item) });
               state.activeVideo = vEl;
               card.appendChild(vEl);
-              card.appendChild(el('div', { class: 'detail-video-note', id: 'detailVideoNote', text: '암호화된 .lck 영상을 1MB 청크 단위로 필요할 때만 메모리에서 복호화해 재생합니다. 평문 임시 파일은 만들지 않으며, 탐색(Seek) 시에도 해당 위치의 청크만 복호화합니다. 백그라운드 전환·잠금 시 즉시 재생을 멈추고 세션 키를 0으로 지웁니다.' }));
+              card.appendChild(el('div', { class: 'detail-video-note', id: 'detailVideoNote', text: L('암호화된 .lck 영상을 1MB 청크 단위로 필요할 때만 메모리에서 복호화해 재생합니다. 평문 임시 파일은 만들지 않으며, 탐색(Seek) 시에도 해당 위치의 청크만 복호화합니다. 백그라운드 전환·잠금 시 즉시 재생을 멈추고 세션 키를 0으로 지웁니다.', 'The encrypted .lck video is decrypted in memory in 1MB chunks only as needed. No temporary plaintext file is created, and seeking decrypts only the chunk at that position. Playback stops immediately and the session key is zeroed on background or lock.') }));
             } else {
-              card.appendChild(el('div', { class: 'detail-video-note', id: 'detailVideoNote', text: '이 대용량 스트리밍 영상은 안드로이드 앱(LockOn APK)에서만 재생할 수 있습니다. 이 환경에서는 영상 데이터에 접근할 수 없습니다.' }));
+              card.appendChild(el('div', { class: 'detail-video-note', id: 'detailVideoNote', text: L('이 대용량 스트리밍 영상은 안드로이드 앱(LockOn APK)에서만 재생할 수 있습니다. 이 환경에서는 영상 데이터에 접근할 수 없습니다.', 'This large streamed video can only be played in the Android app (LockOn APK). The video data is not accessible in this environment.') }));
             }
           } else if (item.dataUrl) {
             try {
@@ -2877,43 +3067,43 @@ select.field { padding-right: 34px; }
               var vSmall = el('video', { id: 'detailVideo', class: 'detail-video', controls: true, playsinline: true, preload: 'metadata', src: vUrl });
               state.activeVideo = vSmall;
               card.appendChild(vSmall);
-              card.appendChild(el('div', { class: 'detail-video-note', id: 'detailVideoNote', text: '금고 안에 암호화 저장된 소형 영상(15MB 이하)입니다. 재생을 위해 이 기기 메모리에 임시 ObjectURL을 만들고, 모달을 닫거나 잠기면 즉시 해제합니다.' }));
+              card.appendChild(el('div', { class: 'detail-video-note', id: 'detailVideoNote', text: L('금고 안에 암호화 저장된 소형 영상(15MB 이하)입니다. 재생을 위해 이 기기 메모리에 임시 ObjectURL을 만들고, 모달을 닫거나 잠기면 즉시 해제합니다.', "A small video (up to 15MB) stored encrypted in the vault. A temporary ObjectURL is created in this device's memory for playback and released as soon as you close the dialog or lock.") }));
             } catch (e) {}
           }
         } else {
           var mime = String(item.mime || '');
           if (item.kind === 'file' && item.blobId) {
-            card.appendChild(el('div', { class: 'detail-video-note', id: 'detailBlobFileNote', text: '대용량 스트리밍 암호화 파일입니다. 복호화 다운로드로 원하는 위치에 저장할 수 있습니다.' }));
+            card.appendChild(el('div', { class: 'detail-video-note', id: 'detailBlobFileNote', text: L('대용량 스트리밍 암호화 파일입니다. 복호화 다운로드로 원하는 위치에 저장할 수 있습니다.', 'A large stream-encrypted file. Use Decrypt & Download to save it wherever you want.') }));
           } else if (ALLOWED_IMAGE_MIMES.indexOf(mime) >= 0 && /^data:image\//.test(item.dataUrl || '')) {
-            card.appendChild(el('img', { class: 'detail-img', src: item.dataUrl, alt: item.name || '이미지', id: 'detailImage' }));
+            card.appendChild(el('img', { class: 'detail-img', src: item.dataUrl, alt: item.name || L('이미지', 'Image'), id: 'detailImage' }));
           } else if (mime.indexOf('text/') === 0 || mime === 'application/json' || mime === 'application/xml' || mime === 'application/javascript') {
             var preview = decodeTextPreview(item.dataUrl || '');
             if (preview !== null) {
-              card.appendChild(el('div', { class: 'detail-section-label', text: '내용 미리보기 (복호화됨 · 텍스트로만 표시)' }));
+              card.appendChild(el('div', { class: 'detail-section-label', text: L('내용 미리보기 (복호화됨 · 텍스트로만 표시)', 'Content Preview (decrypted · text only)') }));
               card.appendChild(el('div', { class: 'detail-body', id: 'fileTextPreview', text: preview }));
             }
           }
         }
         var row2 = el('div', { class: 'modal-actions' });
-        var dlBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'detailDownloadBtn', text: item.blobId ? '복호화 다운로드 (스트리밍)' : '복호화 다운로드' });
-        var delBtn2 = el('button', { class: 'btn btn-danger btn-sm', type: 'button', id: 'detailDeleteBtn', text: '삭제' });
+        var dlBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'detailDownloadBtn', text: item.blobId ? L('복호화 다운로드 (스트리밍)', 'Decrypt & Download (stream)') : L('복호화 다운로드', 'Decrypt & Download') });
+        var delBtn2 = el('button', { class: 'btn btn-danger btn-sm', type: 'button', id: 'detailDeleteBtn', text: L('삭제', 'Delete') });
         row2.appendChild(dlBtn); row2.appendChild(delBtn2);
         card.appendChild(row2);
         var closeRow2 = el('div', { class: 'modal-actions' });
-        closeRow2.appendChild(el('button', { class: 'btn btn-primary btn-sm', type: 'button', id: 'detailCloseBtn', text: '닫기', on: { click: close } }));
+        closeRow2.appendChild(el('button', { class: 'btn btn-primary btn-sm', type: 'button', id: 'detailCloseBtn', text: L('닫기', 'Close'), on: { click: close } }));
         card.appendChild(closeRow2);
         dlBtn.addEventListener('click', function () {
           if (item.blobId) { startBlobExport(item); return; }
           try {
             var dlBlob = dataUrlToBlob(item.dataUrl);
             downloadBlob(dlBlob, item.name || 'file', dlBlob.type).then(function (r) {
-              if (r && r.via === 'native') showToast('저장할 위치를 선택하세요.');
-              else showToast('복호화한 파일을 내려받기로 전달했습니다.');
-            }, function () { showToast('다운로드에 실패했습니다.'); });
-          } catch (e) { showToast('다운로드에 실패했습니다.'); }
+              if (r && r.via === 'native') showToast(L('저장할 위치를 선택하세요.', 'Choose where to save.'));
+              else showToast(L('복호화한 파일을 내려받기로 전달했습니다.', 'Decrypted file sent to downloads.'));
+            }, function () { showToast(L('다운로드에 실패했습니다.', 'Download failed.')); });
+          } catch (e) { showToast(L('다운로드에 실패했습니다.', 'Download failed.')); }
         });
         delBtn2.addEventListener('click', function () {
-          openConfirm('삭제', '이 ' + (item.kind === 'photo' ? '사진' : (item.kind === 'video' ? '영상' : '파일')) + '을 금고에서 삭제할까요?', '삭제', function () { deleteItemById(item._id); }, true);
+          openConfirm(L('삭제', 'Delete'), L('이 ' + (item.kind === 'photo' ? '사진' : (item.kind === 'video' ? '영상' : '파일')) + '을 금고에서 삭제할까요?', 'Delete this ' + (item.kind === 'photo' ? 'photo' : (item.kind === 'video' ? 'video' : 'file')) + ' from your vault?'), L('삭제', 'Delete'), function () { deleteItemById(item._id); }, true);
         });
       }
     });
@@ -3067,18 +3257,18 @@ select.field { padding-right: 34px; }
     };
   }
   function billingBadge(ts) {
-    if (ts.status === 'weekly') return { text: '주간 패스 D-' + ts.pass.remainDays, cls: 'weekly' };
-    if (ts.status === 'lifetime') return { text: '평생 이용권', cls: 'lifetime' };
-    if (ts.status === 'expired') return { text: '체험 종료', cls: 'expired' };
-    if (ts.status === 'ending') return { text: '무료 체험 D-' + ts.remainDays, cls: 'ending' };
-    return { text: '무료 체험 D-' + ts.remainDays, cls: 'trial' };
+    if (ts.status === 'weekly') return { text: L('주간 패스 D-' + ts.pass.remainDays, 'Weekly pass D-' + ts.pass.remainDays), cls: 'weekly' };
+    if (ts.status === 'lifetime') return { text: L('평생 이용권', 'Lifetime Pass'), cls: 'lifetime' };
+    if (ts.status === 'expired') return { text: L('체험 종료', 'Trial ended'), cls: 'expired' };
+    if (ts.status === 'ending') return { text: L('무료 체험 D-' + ts.remainDays, 'Free trial D-' + ts.remainDays), cls: 'ending' };
+    return { text: L('무료 체험 D-' + ts.remainDays, 'Free trial D-' + ts.remainDays), cls: 'trial' };
   }
   function billingStatusLine(ts) {
-    if (ts.status === 'lifetime') return '평생 이용권 활성 — 만료 없이 모든 사진·영상·파일을 무제한으로 추가할 수 있습니다.';
-    if (ts.status === 'weekly') return '주간 패스 D-' + ts.pass.remainDays + ' 남음 — ' + ts.pass.remainDays + '일 후 만료되며, 만료 후에는 새 파일 추가만 다시 제한됩니다. (자동결제 없음 · 1회성 · 테스트 모드)';
-    if (ts.status === 'expired') return '무료 체험이 종료되었습니다 — 새 사진·영상·파일 추가 시 이용권이 필요합니다. 기존 파일의 열람·영상 재생·다운로드·삭제와 메모는 평생 무료입니다.';
-    if (ts.status === 'ending') return '무료 체험 D-' + ts.remainDays + ' 남음 — 곧 종료됩니다. 지금 추가한 파일도 종료 후 평생 무료로 열람·재생·다운로드할 수 있습니다.';
-    return '무료 체험 D-' + ts.remainDays + ' 남음 — 체험 기간 동안 용량 제한 없이 모든 사진·영상·파일을 추가할 수 있습니다.';
+    if (ts.status === 'lifetime') return L('평생 이용권 활성 — 만료 없이 모든 사진·영상·파일을 무제한으로 추가할 수 있습니다.', 'Lifetime Pass active — add photos, videos, and files without limits, with no expiry.');
+    if (ts.status === 'weekly') return L('주간 패스 D-' + ts.pass.remainDays + ' 남음 — ' + ts.pass.remainDays + '일 후 만료되며, 만료 후에는 새 파일 추가만 다시 제한됩니다. (자동결제 없음 · 1회성 · 테스트 모드)', 'Weekly pass · D-' + ts.pass.remainDays + ' left — expires in ' + ts.pass.remainDays + ' days; after expiry only adding new files is limited again. (No auto-renewal · one-time · test mode)');
+    if (ts.status === 'expired') return L('무료 체험이 종료되었습니다 — 새 사진·영상·파일 추가 시 이용권이 필요합니다. 기존 파일의 열람·영상 재생·다운로드·삭제와 메모는 평생 무료입니다.', 'Your free trial has ended — adding new photos, videos, or files requires a pass. Viewing, playing, downloading, and deleting existing files, and notes, remain free for life.');
+    if (ts.status === 'ending') return L('무료 체험 D-' + ts.remainDays + ' 남음 — 곧 종료됩니다. 지금 추가한 파일도 종료 후 평생 무료로 열람·재생·다운로드할 수 있습니다.', 'Free trial · D-' + ts.remainDays + ' left — ending soon. Files you add now stay free to view, play, and download for life after it ends.');
+    return L('무료 체험 D-' + ts.remainDays + ' 남음 — 체험 기간 동안 용량 제한 없이 모든 사진·영상·파일을 추가할 수 있습니다.', 'Free trial · D-' + ts.remainDays + ' left — add photos, videos, and files with no size limit during the trial.');
   }
   function vaultUsedBytes() {
     var sum = 0;
@@ -3133,50 +3323,50 @@ select.field { padding-right: 34px; }
   function openPassModal(reason) {
     var ts = trialStatus();
     openModal(function (card, close) {
-      card.appendChild(el('div', { class: 'modal-sub', text: 'LOCKON PASS · 이용권 선택 (테스트 모드)' }));
-      var title = reason === 'weekly_expired' ? '주간 패스가 만료되었습니다'
-        : ((reason === 'expired' || reason === 'trial_ended') ? '무료 체험이 종료되었습니다' : 'LockOn 이용권 안내');
+      card.appendChild(el('div', { class: 'modal-sub', text: L('LOCKON PASS · 이용권 선택 (테스트 모드)', 'LOCKON PASS · CHOOSE A PASS (TEST MODE)') }));
+      var title = reason === 'weekly_expired' ? L('주간 패스가 만료되었습니다', 'Your weekly pass has expired')
+        : ((reason === 'expired' || reason === 'trial_ended') ? L('무료 체험이 종료되었습니다', 'Your free trial has ended') : L('LockOn 이용권 안내', 'LockOn Passes'));
       card.appendChild(el('h2', { class: 'modal-title', id: 'passModalTitle', text: title }));
       var intro = (ts.status === 'trial' || ts.status === 'ending')
-        ? '무료 체험이 D-' + ts.remainDays + ' 남아 있습니다. 종료 후에도 기존 파일은 평생 무료로 열람·재생·다운로드할 수 있습니다.'
-        : '기존에 저장한 사진·영상·메모·파일의 열람·영상 재생·다운로드·삭제는 평생 무료로 계속 사용할 수 있습니다. 새 사진·영상·파일을 추가하려면 이용권을 선택해 주세요.';
+        ? L('무료 체험이 D-' + ts.remainDays + ' 남아 있습니다. 종료 후에도 기존 파일은 평생 무료로 열람·재생·다운로드할 수 있습니다.', 'Your free trial has D-' + ts.remainDays + ' left. After it ends, existing files stay free to view, play, and download for life.')
+        : L('기존에 저장한 사진·영상·메모·파일의 열람·영상 재생·다운로드·삭제는 평생 무료로 계속 사용할 수 있습니다. 새 사진·영상·파일을 추가하려면 이용권을 선택해 주세요.', 'Viewing, playing, downloading, and deleting your existing photos, videos, notes, and files stays free for life. Choose a pass to add new photos, videos, or files.');
       card.appendChild(el('p', { class: 'modal-text', id: 'passModalText', text: intro }));
       /* 선택지 1: 일주일 패스 */
       card.appendChild(el('div', { class: 'pass-option', id: 'passWeeklyOption' }, [
         el('div', { class: 'pass-option-head' }, [
-          el('span', { class: 'pass-option-name', text: '일주일 패스' }),
-          el('span', { class: 'pass-option-price', id: 'passWeeklyPrice', text: QUOTA_CONFIG.weeklyPriceLabel })
+          el('span', { class: 'pass-option-name', text: L('일주일 패스', '7-Day Pass') }),
+          el('span', { class: 'pass-option-price', id: 'passWeeklyPrice', text: weeklyPriceLabel() })
         ]),
-        el('div', { class: 'pass-option-desc', id: 'passWeeklyDesc', text: '7일 단기 이용 · 자동결제 없음 · 1회성' })
+        el('div', { class: 'pass-option-desc', id: 'passWeeklyDesc', text: L('7일 단기 이용 · 자동결제 없음 · 1회성', '7-day one-time pass · no auto-renewal') })
       ]));
       /* 선택지 2: 평생 이용권 (추천) */
       card.appendChild(el('div', { class: 'pass-option recommended', id: 'passLifetimeOption' }, [
         el('div', { class: 'pass-option-head' }, [
-          el('span', { class: 'pass-option-name', text: '평생 이용권' }),
-          el('span', { class: 'pass-rec-tag', id: 'passLifetimeRecTag', text: '추천' })
+          el('span', { class: 'pass-option-name', text: L('평생 이용권', 'Lifetime Pass') }),
+          el('span', { class: 'pass-rec-tag', id: 'passLifetimeRecTag', text: L('추천', 'RECOMMENDED') })
         ]),
         el('div', { class: 'pass-option-head' }, [
-          el('span', { class: 'pass-option-name', text: '1회 결제 · 평생 무제한' }),
-          el('span', { class: 'pass-option-price', id: 'passLifetimePrice', text: QUOTA_CONFIG.lifetimePriceLabel })
+          el('span', { class: 'pass-option-name', text: L('1회 결제 · 평생 무제한', 'One-time · Lifetime') }),
+          el('span', { class: 'pass-option-price', id: 'passLifetimePrice', text: lifetimePriceLabel() })
         ]),
-        el('div', { class: 'pass-option-desc', id: 'passLifetimeDesc', text: '한 번 결제로 평생 무제한 · ' + QUOTA_CONFIG.weeklySavingNote + ' (' + QUOTA_CONFIG.weeklyPriceKo + ' × 7.7)' })
+        el('div', { class: 'pass-option-desc', id: 'passLifetimeDesc', text: L('한 번 결제로 평생 무제한 · ' + weeklySavingNote() + ' (' + QUOTA_CONFIG.weeklyPriceKo + ' × 7.7)', 'One-time payment, unlimited for life · ' + weeklySavingNote() + ' (' + QUOTA_CONFIG.weeklyPriceUs + ' × 11)') })
       ]));
-      card.appendChild(el('p', { class: 'pass-notice', id: 'passTestNotice', text: '실제 과금 없는 테스트 모드입니다. 이 테스트 버전은 INTERNET 권한이 없어 결제가 진행되지 않으며, 실제 출시 시 Google Play 결제·영수증 서버 검증으로 체험 시간 우회를 막습니다.' }));
+      card.appendChild(el('p', { class: 'pass-notice', id: 'passTestNotice', text: L('실제 과금 없는 테스트 모드입니다. 이 테스트 버전은 INTERNET 권한이 없어 결제가 진행되지 않으며, 실제 출시 시 Google Play 결제·영수증 서버 검증으로 체험 시간 우회를 막습니다.', 'Test mode — no real charge. This test build has Zero Internet Permission, so no payment is processed; the real release will use Google Play billing and server-side receipt verification to prevent trial-time bypass.') }));
       var row = el('div', { class: 'modal-actions' });
-      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'passCloseBtn', text: '닫기', on: { click: close } }));
-      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'passWeeklyBtn', text: '테스트용 주간 패스 활성화', on: { click: function () {
+      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'passCloseBtn', text: L('닫기', 'Close'), on: { click: close } }));
+      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'passWeeklyBtn', text: L('테스트용 주간 패스 활성화', 'Activate test weekly pass'), on: { click: function () {
         savePass('weekly');
         state.billingBannerDismissed = false;
         closeModal();
         renderVault();
-        showToast('테스트용 주간 패스가 활성화되었습니다. 7일 동안 새 파일을 추가할 수 있습니다. (테스트 모드 · 실제 과금 없음)');
+        showToast(L('테스트용 주간 패스가 활성화되었습니다. 7일 동안 새 파일을 추가할 수 있습니다. (테스트 모드 · 실제 과금 없음)', 'Test weekly pass activated. You can add new files for 7 days. (Test mode · no real charge)'));
       } } }));
-      row.appendChild(el('button', { class: 'btn btn-primary', type: 'button', id: 'passLifetimeBtn', text: '테스트용 평생권 활성화', on: { click: function () {
+      row.appendChild(el('button', { class: 'btn btn-primary', type: 'button', id: 'passLifetimeBtn', text: L('테스트용 평생권 활성화', 'Activate test lifetime pass'), on: { click: function () {
         savePass('lifetime');
         state.billingBannerDismissed = false;
         closeModal();
         renderVault();
-        showToast('테스트용 평생권이 활성화되었습니다. 평생 무제한으로 새 파일을 추가할 수 있습니다. (테스트 모드 · 실제 과금 없음)');
+        showToast(L('테스트용 평생권이 활성화되었습니다. 평생 무제한으로 새 파일을 추가할 수 있습니다. (테스트 모드 · 실제 과금 없음)', 'Test lifetime pass activated. Add new files without limits for life. (Test mode · no real charge)'));
       } } }));
       card.appendChild(row);
     });
@@ -3186,24 +3376,30 @@ select.field { padding-right: 34px; }
     q = q || quotaState();
     var pct = Math.min(999, Math.floor(q.ratio * 100));
     openModal(function (card, close) {
-      card.appendChild(el('div', { class: 'modal-sub', text: 'LOCKON PRO · 무료 한도 안내 (테스트 모드)' }));
-      var title = reason === 'over' ? '무료 한도 100MB를 넘어 추가할 수 없습니다'
-        : (reason === 'limit' ? '무료 저장 공간 100MB를 모두 사용했습니다' : 'LockOn Pro에서 무제한으로');
+      card.appendChild(el('div', { class: 'modal-sub', text: L('LOCKON PRO · 무료 한도 안내 (테스트 모드)', 'LOCKON PRO · FREE LIMIT (TEST MODE)') }));
+      var title = reason === 'over' ? L('무료 한도 100MB를 넘어 추가할 수 없습니다', 'This would exceed the 100MB free limit')
+        : (reason === 'limit' ? L('무료 저장 공간 100MB를 모두 사용했습니다', "You've used all 100MB of free storage") : L('LockOn Pro에서 무제한으로', 'Go unlimited with LockOn Pro'));
       card.appendChild(el('h2', { class: 'modal-title', id: 'proModalTitle', text: title }));
-      var body = '현재 무료 한도 100MB 중 ' + fmtBytes(q.used) + ' (' + pct + '%) 사용 중입니다. '
+      var body = L('현재 무료 한도 100MB 중 ' + fmtBytes(q.used) + ' (' + pct + '%) 사용 중입니다. '
         + (reason === 'over' && q.addSize ? '이 항목(' + fmtBytes(q.addSize) + ')을 더하면 무료 한도를 넘습니다. ' : '')
         + '새 파일(사진·영상·파일)을 더 추가하려면 Pro가 필요합니다. '
         + '가격: ' + QUOTA_CONFIG.proPriceLabel + '. '
         + '결제 연동 전 테스트 버전(테스트 모드)이라 실제 과금 없이 아래 [테스트용 Pro 활성화]로 바로 테스트할 수 있습니다. '
-        + '이미 저장된 파일의 열람·영상 재생·다운로드·삭제는 한도와 관계없이 평생 무료입니다.';
+        + '이미 저장된 파일의 열람·영상 재생·다운로드·삭제는 한도와 관계없이 평생 무료입니다.',
+        'Using ' + fmtBytes(q.used) + ' (' + pct + '%) of the 100MB free limit. '
+        + (reason === 'over' && q.addSize ? 'Adding this item (' + fmtBytes(q.addSize) + ') would exceed the free limit. ' : '')
+        + 'Pro is required to add more new files (photos, videos, files). '
+        + 'Price: ' + QUOTA_CONFIG.proPriceLabel + '. '
+        + 'This is a pre-billing test version (test mode), so you can test right away with [Activate test Pro] below with no real charge. '
+        + 'Viewing, playing, downloading, and deleting already saved files stays free for life, regardless of the limit.');
       card.appendChild(el('p', { class: 'modal-text', id: 'proModalText', text: body }));
       var row = el('div', { class: 'modal-actions' });
-      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'proCloseBtn', text: '닫기', on: { click: close } }));
-      row.appendChild(el('button', { class: 'btn btn-primary', type: 'button', id: 'proActivateTestBtn', text: '테스트용 Pro 활성화', on: { click: function () {
+      row.appendChild(el('button', { class: 'btn btn-ghost', type: 'button', id: 'proCloseBtn', text: L('닫기', 'Close'), on: { click: close } }));
+      row.appendChild(el('button', { class: 'btn btn-primary', type: 'button', id: 'proActivateTestBtn', text: L('테스트용 Pro 활성화', 'Activate test Pro'), on: { click: function () {
         savePass('lifetime');
         closeModal();
         renderVault();
-        showToast('테스트용 Pro가 활성화되었습니다. (테스트 모드 · 실제 과금 없음)');
+        showToast(L('테스트용 Pro가 활성화되었습니다. (테스트 모드 · 실제 과금 없음)', 'Test Pro activated. (Test mode · no real charge)'));
       } } }));
       card.appendChild(row);
     });
@@ -3222,21 +3418,21 @@ select.field { padding-right: 34px; }
       var ts = trialStatus();
       if (ts.status === 'lifetime') return;
       if (state.billingBannerDismissed) return;
-      var closeBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'billingBannerClose', text: '닫기', 'aria-label': '이용권 안내 닫기', on: { click: function () { state.billingBannerDismissed = true; renderVault(); } } });
+      var closeBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'billingBannerClose', text: L('닫기', 'Close'), 'aria-label': L('이용권 안내 닫기', 'Close pass info'), on: { click: function () { state.billingBannerDismissed = true; renderVault(); } } });
       if (ts.status === 'weekly') {
-        appendBanner('주간 패스 D-' + ts.pass.remainDays + ' 남음 · 새 사진·영상·파일을 자유롭게 추가할 수 있어요', 'pass', [closeBtn]);
+        appendBanner(L('주간 패스 D-' + ts.pass.remainDays + ' 남음 · 새 사진·영상·파일을 자유롭게 추가할 수 있어요', 'Weekly pass · D-' + ts.pass.remainDays + ' left · add new photos, videos, and files freely'), 'pass', [closeBtn]);
         return;
       }
       if (ts.status === 'trial') return; /* D-30 ~ D-8: 방해 배너 없음 */
       if (ts.status === 'ending') {
-        appendBanner('무료 체험이 ' + ts.remainDays + '일 남았어요 · 종료 후에도 기존 파일은 평생 무료 열람', '', [
-          el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'billingInfoBtn', text: '이용권 안내', on: { click: function () { openPassModal('info'); } } }),
+        appendBanner(L('무료 체험이 ' + ts.remainDays + '일 남았어요 · 종료 후에도 기존 파일은 평생 무료 열람', 'Free trial: ' + ts.remainDays + ' days left · existing files stay free to view for life'), '', [
+          el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'billingInfoBtn', text: L('이용권 안내', 'Pass Info'), on: { click: function () { openPassModal('info'); } } }),
           closeBtn
         ]);
         return;
       }
-      appendBanner('무료 체험이 종료되었습니다 · 기존 파일은 평생 무료로 열람·재생·다운로드할 수 있고, 새 파일 추가 시 이용권이 필요합니다', 'reached', [
-        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'billingInfoBtn', text: '이용권 보기', on: { click: function () { openPassModal('expired'); } } }),
+      appendBanner(L('무료 체험이 종료되었습니다 · 기존 파일은 평생 무료로 열람·재생·다운로드할 수 있고, 새 파일 추가 시 이용권이 필요합니다', 'Your free trial has ended · existing files stay free to view, play, and download for life; adding new files requires a pass'), 'reached', [
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'billingInfoBtn', text: L('이용권 보기', 'View Passes'), on: { click: function () { openPassModal('expired'); } } }),
         closeBtn
       ]);
       return;
@@ -3249,25 +3445,28 @@ select.field { padding-right: 34px; }
     if (state.billingBannerDismissed && !reached) return;
     var pct = Math.min(999, Math.floor(q.ratio * 100));
     var text = reached
-      ? '무료 한도 100MB를 모두 사용했습니다 (' + fmtBytes(q.used) + ' · ' + pct + '%). 기존 파일의 열람·영상 재생·다운로드·삭제는 계속 무료이며, 새 파일 추가 시 Pro 안내가 표시됩니다.'
-      : '무료 한도 100MB 중 ' + fmtBytes(q.used) + ' (' + pct + '%) 사용 중 · Pro에서 무제한';
+      ? L('무료 한도 100MB를 모두 사용했습니다 (' + fmtBytes(q.used) + ' · ' + pct + '%). 기존 파일의 열람·영상 재생·다운로드·삭제는 계속 무료이며, 새 파일 추가 시 Pro 안내가 표시됩니다.', "You've used all 100MB of the free limit (" + fmtBytes(q.used) + ' · ' + pct + '%). Existing files stay free to view, play, download, and delete; adding new files shows Pro info.')
+      : L('무료 한도 100MB 중 ' + fmtBytes(q.used) + ' (' + pct + '%) 사용 중 · Pro에서 무제한', 'Using ' + fmtBytes(q.used) + ' of the 100MB free limit (' + pct + '%) · Unlimited with Pro');
     appendBanner(text, reached ? 'reached' : '', [
-      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'quotaProBtn', text: 'Pro 안내', on: { click: function () { openProModal(reached ? 'limit' : 'info', quotaState()); } } }),
-      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'quotaWarnClose', text: '닫기', 'aria-label': '무료 한도 안내 닫기', on: { click: function () { state.billingBannerDismissed = true; renderVault(); } } })
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'quotaProBtn', text: L('Pro 안내', 'Pro Info'), on: { click: function () { openProModal(reached ? 'limit' : 'info', quotaState()); } } }),
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'quotaWarnClose', text: L('닫기', 'Close'), 'aria-label': L('무료 한도 안내 닫기', 'Close free limit notice'), on: { click: function () { state.billingBannerDismissed = true; renderVault(); } } })
     ], { banner: 'quotaWarnBanner', text: 'quotaWarnText' });
   }
   function deviceStorageSummary() {
     var nb = getBlobBridge();
-    if (!nb || typeof nb.getStorageInfo !== 'function') return '기기 여유 공간: 브라우저·미니앱 모드에서는 표시할 수 없습니다.';
+    if (!nb || typeof nb.getStorageInfo !== 'function') return L('기기 여유 공간: 브라우저·미니앱 모드에서는 표시할 수 없습니다.', 'Device free space: not available in browser/mini-app mode.');
     try {
       var info = nb.getStorageInfo();
       if (typeof info === 'string') info = JSON.parse(info);
-      if (!info || typeof info !== 'object') return '기기 여유 공간을 읽지 못했습니다.';
+      if (!info || typeof info !== 'object') return L('기기 여유 공간을 읽지 못했습니다.', "Couldn't read device free space.");
       var free = Number(info.freeBytes), used = Number(info.vaultUsedBytes);
-      return '기기 여유 공간 ' + (isFinite(free) && free > 0 ? fmtBytes(free) : '알 수 없음')
+      return L('기기 여유 공간 ' + (isFinite(free) && free > 0 ? fmtBytes(free) : '알 수 없음')
         + ' · 암호화 저장소 실제 사용 ' + (isFinite(used) && used >= 0 ? fmtBytes(used) : '0 B')
-        + (info.blobCount !== undefined ? ' (암호화 파일 ' + Number(info.blobCount || 0) + '개)' : '');
-    } catch (e) { return '기기 여유 공간을 읽지 못했습니다.'; }
+        + (info.blobCount !== undefined ? ' (암호화 파일 ' + Number(info.blobCount || 0) + '개)' : ''),
+        'Device free space ' + (isFinite(free) && free > 0 ? fmtBytes(free) : 'Unknown')
+        + ' · Encrypted store actually used ' + (isFinite(used) && used >= 0 ? fmtBytes(used) : '0 B')
+        + (info.blobCount !== undefined ? ' (' + Number(info.blobCount || 0) + ' encrypted files)' : ''));
+    } catch (e) { return L('기기 여유 공간을 읽지 못했습니다.', "Couldn't read device free space."); }
   }
   /* ---------- 영상·대용량 파일 추가 (네이티브 스트리밍 / 소형 영상 폴백) ---------- */
   function startBlobImport(kind) {
@@ -3282,12 +3481,12 @@ select.field { padding-right: 34px; }
     var res;
     try { res = nb.pickImportBlob(state.pendingBlobKind, maxBytes); } catch (e) { res = 'error'; }
     if (res === 'started') {
-      showBusy(kind === 'file' ? '파일 암호화 준비 중…' : '영상 암호화 준비 중…', 'AES-256-GCM · 1MB 청크 스트리밍 · 평문 임시 파일 0');
-      showToast(kind === 'file' ? '암호화할 파일을 선택하세요.' : '암호화할 영상을 선택하세요.');
+      showBusy(kind === 'file' ? L('파일 암호화 준비 중…', 'Preparing to encrypt file…') : L('영상 암호화 준비 중…', 'Preparing to encrypt video…'), L('AES-256-GCM · 1MB 청크 스트리밍 · 평문 임시 파일 0', 'AES-256-GCM · 1MB chunk streaming · zero temporary plaintext files'));
+      showToast(kind === 'file' ? L('암호화할 파일을 선택하세요.', 'Choose a file to encrypt.') : L('암호화할 영상을 선택하세요.', 'Choose a video to encrypt.'));
     } else {
       pickerGuardUntil = 0;
       state.pendingBlobKind = null;
-      showToast(res === 'locked' ? '금고 세션이 잠겨 있습니다. 다시 잠금 해제해 주세요.' : (kind === 'file' ? '파일 선택기를 열지 못했습니다.' : '영상 선택기를 열지 못했습니다.'));
+      showToast(res === 'locked' ? L('금고 세션이 잠겨 있습니다. 다시 잠금 해제해 주세요.', 'The vault session is locked. Please unlock again.') : (kind === 'file' ? L('파일 선택기를 열지 못했습니다.', "Couldn't open the file picker.") : L('영상 선택기를 열지 못했습니다.', "Couldn't open the video picker.")));
     }
     return true;
   }
@@ -3301,39 +3500,39 @@ select.field { padding-right: 34px; }
     if (!state.unlocked) return;
     if (startBlobImport('file')) return;
     if (!gateNewAdd()) return;
-    showToast('대용량 스트리밍 파일은 안드로이드 앱 전용입니다.');
+    showToast(L('대용량 스트리밍 파일은 안드로이드 앱 전용입니다.', 'Large-file streaming is Android app only.'));
   }
   function handleSmallVideoFile(file) {
     if (!state.unlocked || !file) return Promise.resolve();
     var mime = String(file.type || '').toLowerCase();
-    if (mime.indexOf('video/') !== 0) { showToast('영상 파일만 영상 탭에 저장할 수 있습니다.'); return Promise.resolve(); }
-    if (file.size > MAX_SMALL_VIDEO_BYTES) { showToast('15MB를 넘는 영상은 안드로이드 앱에서 대용량 스트리밍 암호화로 저장할 수 있습니다.'); return Promise.resolve(); }
+    if (mime.indexOf('video/') !== 0) { showToast(L('영상 파일만 영상 탭에 저장할 수 있습니다.', 'Only video files can be stored in the Videos tab.')); return Promise.resolve(); }
+    if (file.size > MAX_SMALL_VIDEO_BYTES) { showToast(L('15MB를 넘는 영상은 안드로이드 앱에서 대용량 스트리밍 암호화로 저장할 수 있습니다.', 'Videos over 15MB can be stored with large-file streaming encryption in the Android app.')); return Promise.resolve(); }
     if (!ensureQuotaForSize(file.size)) return Promise.resolve();
     return readFileAsDataURL(file).then(function (dataUrl) {
-      if (dataUrl.indexOf('data:') !== 0 || dataUrl.indexOf(';base64,') < 0) { showToast('영상 데이터가 올바르지 않습니다.'); return; }
+      if (dataUrl.indexOf('data:') !== 0 || dataUrl.indexOf(';base64,') < 0) { showToast(L('영상 데이터가 올바르지 않습니다.', 'Invalid video data.')); return; }
       var now = Date.now();
       return saveNewItem({ kind: 'video', name: sanitizeName(file.name || 'video'), mime: mime, size: file.size, dataUrl: dataUrl, createdAt: now, updatedAt: now }).then(function () {
         state.tab = 'videos';
         renderVault();
-        showToast('영상을 암호화해 저장했습니다.');
+        showToast(L('영상을 암호화해 저장했습니다.', 'Video encrypted and saved.'));
       });
     });
   }
   function startBlobExport(item) {
     var nb = getBlobBridge();
-    if (!nb || !item || !item.blobId) { showToast('이 기기에서는 대용량 파일을 내보낼 수 없습니다.'); return; }
+    if (!nb || !item || !item.blobId) { showToast(L('이 기기에서는 대용량 파일을 내보낼 수 없습니다.', "Large files can't be exported on this device.")); return; }
     pickerGuardUntil = Date.now() + 120000; // SAF 저장 창이 열린 동안 자동 재잠금 예외
     var res;
     try { res = nb.exportBlob(item.blobId, sanitizeName(item.name || 'file'), String(item.mime || 'application/octet-stream')); } catch (e) { res = 'error'; }
     if (res === 'started') {
-      showBusy('복호화 저장 준비 중…', 'AES-256-GCM · 1MB 청크 스트리밍');
-      showToast('저장할 위치를 선택하세요.');
+      showBusy(L('복호화 저장 준비 중…', 'Preparing decrypted export…'), L('AES-256-GCM · 1MB 청크 스트리밍', 'AES-256-GCM · 1MB chunk streaming'));
+      showToast(L('저장할 위치를 선택하세요.', 'Choose where to save.'));
     } else {
       pickerGuardUntil = 0;
       hideBusy();
-      if (res === 'not_found') showToast('암호화된 데이터를 찾을 수 없습니다.');
-      else if (res === 'locked') showToast('금고 세션이 잠겨 있습니다. 다시 잠금 해제해 주세요.');
-      else showToast('다운로드에 실패했습니다.');
+      if (res === 'not_found') showToast(L('암호화된 데이터를 찾을 수 없습니다.', 'Encrypted data not found.'));
+      else if (res === 'locked') showToast(L('금고 세션이 잠겨 있습니다. 다시 잠금 해제해 주세요.', 'The vault session is locked. Please unlock again.'));
+      else showToast(L('다운로드에 실패했습니다.', 'Download failed.'));
     }
   }
   window.__aegisBlobProgress = function (payload) {
@@ -3344,7 +3543,7 @@ select.field { padding-right: 34px; }
       var read = Number(p.read) || 0;
       var pct = total > 0 ? Math.min(100, Math.floor(read / total * 100)) : 0;
       if (busyActive) {
-        busyLabel = (p.op === 'export' ? '복호화 저장 중… ' : '암호화 저장 중… ') + pct + '%';
+        busyLabel = (p.op === 'export' ? L('복호화 저장 중… ', 'Decrypting & saving… ') : L('암호화 저장 중… ', 'Encrypting & saving… ')) + pct + '%';
         if (busyText) busyText.textContent = busyLabel + ' ' + ((Date.now() - busyStart) / 1000).toFixed(1) + 's';
       }
     } catch (e) {}
@@ -3378,12 +3577,12 @@ select.field { padding-right: 34px; }
         state.pendingBlobKind = null;
         state.tab = kind === 'video' ? 'videos' : 'files';
         renderVault();
-        showToast(kind === 'video' ? '영상을 암호화해 저장했습니다.' : '파일을 암호화해 저장했습니다.');
+        showToast(kind === 'video' ? L('영상을 암호화해 저장했습니다.', 'Video encrypted and saved.') : L('파일을 암호화해 저장했습니다.', 'File encrypted and saved.'));
         finishBlobPickerLock();
       }, function () {
         try { getBlobBridge().deleteBlob(res.blobId); } catch (e) {}
         state.pendingBlobKind = null;
-        showToast('저장 정보를 기록하지 못했습니다.');
+        showToast(L('저장 정보를 기록하지 못했습니다.', "Couldn't record the saved file info."));
         finishBlobPickerLock();
       });
       return;
@@ -3392,7 +3591,7 @@ select.field { padding-right: 34px; }
     if (res.status === 'quota_exceeded') {
       if (QUOTA_CONFIG.mode === 'trial') {
         /* 체험(trial) 모드에서는 maxBytes = 0(기기 여유 공간 한도)으로 전달하므로 quota_exceeded = 기기 저장 공간 부족 */
-        showToast('기기 저장 공간이 부족해 저장하지 못했습니다.');
+        showToast(L('기기 저장 공간이 부족해 저장하지 못했습니다.', 'Not enough device storage to save.'));
         finishBlobPickerLock();
         return;
       }
@@ -3403,12 +3602,12 @@ select.field { padding-right: 34px; }
       return;
     }
     if (res.status === 'cancelled') {
-      showToast(kind === 'video' ? '영상 선택을 취소했습니다.' : '파일 선택을 취소했습니다.');
+      showToast(kind === 'video' ? L('영상 선택을 취소했습니다.', 'Video selection cancelled.') : L('파일 선택을 취소했습니다.', 'File selection cancelled.'));
       finishBlobPickerLock();
       return;
     }
     if (res.status === 'locked') {
-      showToast('금고 세션이 잠겨 있습니다. 다시 잠금 해제해 주세요.');
+      showToast(L('금고 세션이 잠겨 있습니다. 다시 잠금 해제해 주세요.', 'The vault session is locked. Please unlock again.'));
       finishBlobPickerLock();
       return;
     }
@@ -3418,7 +3617,7 @@ select.field { padding-right: 34px; }
       finishBlobPickerLock();
       return;
     }
-    showToast('암호화 저장에 실패했습니다.');
+    showToast(L('암호화 저장에 실패했습니다.', 'Encryption failed while saving.'));
     finishBlobPickerLock();
   };
   window.__aegisBlobExportResult = function (payload) {
@@ -3428,11 +3627,11 @@ select.field { padding-right: 34px; }
     var res = payload;
     try { if (typeof res === 'string') res = JSON.parse(res); } catch (e) { res = null; }
     var status = res && typeof res === 'object' ? res.status : res;
-    if (status === 'ok') showToast('파일을 저장했습니다.');
-    else if (status === 'cancelled') showToast('파일 저장을 취소했습니다.');
-    else if (status === 'locked') showToast('금고 세션이 잠겨 있습니다. 다시 잠금 해제해 주세요.');
-    else if (status === 'not_found') showToast('암호화된 데이터를 찾을 수 없습니다.');
-    else showToast('파일 저장에 실패했습니다.');
+    if (status === 'ok') showToast(L('파일을 저장했습니다.', 'File saved.'));
+    else if (status === 'cancelled') showToast(L('파일 저장을 취소했습니다.', 'Save cancelled.'));
+    else if (status === 'locked') showToast(L('금고 세션이 잠겨 있습니다. 다시 잠금 해제해 주세요.', 'The vault session is locked. Please unlock again.'));
+    else if (status === 'not_found') showToast(L('암호화된 데이터를 찾을 수 없습니다.', 'Encrypted data not found.'));
+    else showToast(L('파일 저장에 실패했습니다.', "Couldn't save the file."));
     finishBlobPickerLock();
   };
 
@@ -3463,7 +3662,7 @@ select.field { padding-right: 34px; }
       var json = JSON.stringify(bundle, null, 2);
       var blob = new Blob([json], { type: 'application/json' });
       return downloadBlob(blob, 'aegis-vault-' + dateStamp() + '.aegisvault', 'application/json').then(function (r) {
-        showToast(r && r.via === 'native' ? '저장할 위치를 선택하세요.' : '암호화 백업 파일을 내보냈습니다. (.aegisvault)');
+        showToast(r && r.via === 'native' ? L('저장할 위치를 선택하세요.', 'Choose where to save.') : L('암호화 백업 파일을 내보냈습니다. (.aegisvault)', 'Encrypted backup file exported. (.aegisvault)'));
         return bundle;
       });
     });
@@ -3525,10 +3724,10 @@ select.field { padding-right: 34px; }
         closeModal(true);
         if (state.unlocked) lockVault('import');
         else openLockScreen();
-        showToast('암호화 백업을 가져왔습니다.');
+        showToast(L('암호화 백업을 가져왔습니다.', 'Encrypted backup imported.'));
       });
     }).catch(function (e) {
-      showToast(e && e.message === 'format' ? '유효한 .aegisvault 백업 파일이 아닙니다.' : '백업 파일을 읽지 못했습니다.');
+      showToast(e && e.message === 'format' ? L('유효한 .aegisvault 백업 파일이 아닙니다.', 'Not a valid .aegisvault backup file.') : L('백업 파일을 읽지 못했습니다.', "Couldn't read the backup file."));
     });
   }
 
@@ -3538,9 +3737,11 @@ select.field { padding-right: 34px; }
   // 최초 설정 패드 (설정 2회 확인 중에는 항상 선을 보여 준다)
   setupPad = createPatternPad(setupPadCanvas, {
     holdMs: 220,
-    onStart: function () { if (!state.setupBusy && state.setupStage === 0) setSetupMsg('보안을 위해 최소 6개의 점을 연결해 주세요.', false); },
+    onStart: function () { if (!state.setupBusy && state.setupStage === 0) setSetupMsg(L('보안을 위해 최소 6개의 점을 연결해 주세요.', 'Connect at least 6 dots for security.'), false); },
     onComplete: handleSetupPatternComplete
   });
+  wireLangSwitch(setupLangSwitch);
+  wireLangSwitch(lockLangSwitch);
 
   // 잠금 화면 패드
   lockPad = createPatternPad(patternPadCanvas, {
@@ -3562,7 +3763,7 @@ select.field { padding-right: 34px; }
       var pref = !!lockHideLineToggle.checked;
       saveUiPref({ hidePatternLine: pref });
       if (lockPad) lockPad.setHideLine(pref);
-      showToast(pref ? '패턴 선을 숨깁니다.' : '패턴 선을 표시합니다.');
+      showToast(pref ? L('패턴 선을 숨깁니다.', 'Pattern line hidden.') : L('패턴 선을 표시합니다.', 'Pattern line shown.'));
     });
   }
 
@@ -3689,7 +3890,8 @@ select.field { padding-right: 34px; }
       metaNull: !state.meta,
       pendingLockAfterPicker: !!state.pendingLockAfterPicker,
       doorOpen: !!state.doorOpen,
-      modalOpen: !!state.modalOpen
+      modalOpen: !!state.modalOpen,
+      lang: LANG
     };
   };
 
@@ -3712,6 +3914,11 @@ select.field { padding-right: 34px; }
 
   /* ---------- boot ---------- */
   function boot() {
+    LANG = detectLang();
+    try { localStorage.setItem(LS_LANG, LANG); } catch (e) {}
+    try { document.documentElement.lang = LANG; } catch (e) {}
+    applyStaticI18n();
+    updateLangSwitches();
     migrateLegacyStorage();
     updateClocks();
     setInterval(updateClocks, 1000);
