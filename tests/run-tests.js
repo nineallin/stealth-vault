@@ -513,6 +513,7 @@ async function main() {
     assert(html.includes("BINDING_ALG = 'keystore-hmac-sha256-v1'"), 'binding algorithm constant');
     assert(html.includes('Android Keystore'), 'Keystore device-binding wording in UI/code');
     assert(html.includes('lockHideLineToggle') && html.includes('setupNoRecoveryNotice'), 'pad-bottom hide-line toggle + notice elements present');
+    assert(html.includes('setupPad.setHideLine(false)'), 'setup (2x confirm) pad always shows connecting line');
 
     // 런타임: 잠금 화면·보안 탭에 복구 코드 UI 없음
     const nb = makeNativeBridge(PEPPER);
@@ -959,6 +960,22 @@ async function main() {
       assertEq(await cryptoMapForSecret(app, PAT_STR, { pepper: PEPPER }), null, 'old pattern no longer decrypts any header');
       const pat2Map = await cryptoMapForSecret(app, PAT2_STR, { pepper: PEPPER });
       assert(!!pat2Map && pat2Map.meta.type === 'pattern', 'new pattern decrypts its header');
+
+      // 패드 하단(잠금 화면) 선 숨기기 토글 — 같은 av_ui boolean에 저장
+      assert(app.byId('lockHideLineToggle') !== null, 'pad-bottom hide-line toggle present on lock screen');
+      assertEq(app.byId('lockHideLineToggle').checked, false, 'lock screen hide-line toggle default off');
+      app.byId('lockHideLineToggle').checked = true;
+      app.byId('lockHideLineToggle').dispatchEvent(new app.window.Event('change', { bubbles: true }));
+      assertEq(uiPrefOf(app).hidePatternLine, true, 'lock screen toggle persists hidePatternLine ON');
+      await app.unlockWithPattern(PAT2);
+      app.clickEl(app.byId('doorSkipBtn'));
+      await waitFor(() => !app.isVisible('doorOverlay'), 3000, 'door skipped 2');
+      app.switchTab('security');
+      await waitFor(() => app.byId('hideLineToggle'), 3000, 'security hide toggle after unlock');
+      assertEq(app.byId('hideLineToggle').checked, true, 'security tab toggle reflects pad-bottom toggle');
+      app.byId('hideLineToggle').checked = false;
+      app.byId('hideLineToggle').dispatchEvent(new app.window.Event('change', { bubbles: true }));
+      assertEq(app.window.localStorage.getItem('av_ui'), null, 'toggle OFF clears av_ui preference');
 
       // 잠금 → 옛 패턴 거부 → 새 패턴 성공
       await app.lock();
