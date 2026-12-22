@@ -78,6 +78,9 @@ function bootApp(opts = {}) {
           });
         } catch (e) {}
       }
+      if (opts.nativeBridge) {
+        try { window.LockOnNative = opts.nativeBridge; } catch (e) { errors.push('nativeBridge define failed: ' + e.message); }
+      }
       if (opts.seedLocal && typeof opts.seedLocal === 'object') {
         for (const k of Object.keys(opts.seedLocal)) {
           try { window.localStorage.setItem(k, String(opts.seedLocal[k])); } catch (e) {}
@@ -136,21 +139,26 @@ function bootApp(opts = {}) {
     window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, clientX: up.x, clientY: up.y }));
   }
 
-  /** 최초 실행: 패턴 2회 확인 → 복구 코드 화면 → 동의 → [금고 시작하기] → 금고 진입. 반환: 복구 코드 */
+  /** 최초 실행: 패턴 2회 확인 → (v1.0.4) 바로 금고 생성·문 열림 / (v1.0.3 레거시 fixture) 복구 코드 화면 → [금고 시작하기]. 반환: 레거시 복구 코드(신버전은 null) */
   async function setupVault(dots, opts2 = {}) {
     await waitFor(() => byId('setupScreen') && !byId('setupScreen').classList.contains('hidden'), 6000, 'setup screen');
     drawPattern(dots, { canvas: byId('setupPad') });
     await waitFor(() => byId('setupTitle') && byId('setupTitle').textContent.includes('한 번 더'), 5000, 'setup confirm stage');
     drawPattern(dots, { canvas: byId('setupPad') });
-    await waitFor(() => byId('revealScreen') && !byId('revealScreen').classList.contains('hidden'), 25000, 'recovery reveal screen');
-    const code = byId('recoveryRevealCode').textContent.trim();
-    if (opts2.stopAtReveal) return code;
-    if (byId('recoveryStartBtn').disabled !== true) throw new Error('recoveryStartBtn should be disabled before ack');
-    byId('recoveryAck').checked = true;
-    byId('recoveryAck').dispatchEvent(new window.Event('change', { bubbles: true }));
-    clickEl(byId('recoveryStartBtn'));
-    await waitFor(() => byId('vaultScreen') && !byId('vaultScreen').classList.contains('hidden'), 5000, 'vault opened after setup');
-    return code;
+    const hasReveal = !!byId('revealScreen');
+    if (hasReveal) {
+      await waitFor(() => byId('revealScreen') && !byId('revealScreen').classList.contains('hidden'), 25000, 'recovery reveal screen');
+      const code = byId('recoveryRevealCode').textContent.trim();
+      if (opts2.stopAtReveal) return code;
+      if (byId('recoveryStartBtn').disabled !== true) throw new Error('recoveryStartBtn should be disabled before ack');
+      byId('recoveryAck').checked = true;
+      byId('recoveryAck').dispatchEvent(new window.Event('change', { bubbles: true }));
+      clickEl(byId('recoveryStartBtn'));
+      await waitFor(() => byId('vaultScreen') && !byId('vaultScreen').classList.contains('hidden'), 5000, 'vault opened after setup');
+      return code;
+    }
+    await waitFor(() => byId('vaultScreen') && !byId('vaultScreen').classList.contains('hidden'), 25000, 'vault opened after setup (v1.0.4)');
+    return null;
   }
 
   async function unlockWithPattern(dots, timeout = 25000) {
@@ -316,14 +324,42 @@ function bootApp(opts = {}) {
     });
   }
   function cleanup() { try { dom.window.close(); } catch (e) {} }
+  function probe() { return typeof window.__aegisProbe === 'function' ? window.__aegisProbe() : null; }
+  function skipDoor() {
+    if (byId('doorSkipBtn') && byId('doorOverlay') && !byId('doorOverlay').classList.contains('hidden')) clickEl(byId('doorSkipBtn'));
+  }
 
   return {
     dom, window, document, errors, consoleErrors, dialogs,
     $, $$, byId, clickEl, setValue, isVisible, makeFile, setPickerFile, toastText,
     drawPattern, setupVault, unlockWithPattern, lock, clickLockPin, submitRecoveryCode,
     createLegacyVaultOldHtml, switchTab, addNote, addPhoto, addFile,
-    dumpStorage, storageSearchText, seedIdb, getDownloads, getBlobForUrl, readBlob, cleanup, sleep, waitFor
+    dumpStorage, storageSearchText, seedIdb, getDownloads, getBlobForUrl, readBlob, cleanup, sleep, waitFor,
+    probe, skipDoor
   };
 }
 
-module.exports = { bootApp, waitFor, sleep, HTML_PATH };
+/** Android Keystore 브리지(window.LockOnNative) 목업 — Node HMAC-SHA256(pepper, input) */
+function makeNativeBridge(pepper, opts = {}) {
+  const nodeCrypto = require('node:crypto');
+  const pepperBuf = Buffer.from(pepper || 'TEST_PEPPER_32BYTES_0123456789', 'utf8');
+  const calls = { derive: [], save: [], info: 0, available: 0 };
+  const bridge = {
+    isKeystoreAvailable() { calls.available++; if (opts.available === false) return false; if (opts.availabilityError) throw new Error('keystore unavailable'); return true; },
+    keystoreBindingInfo() { calls.info++; return JSON.stringify({ available: opts.available !== false, algorithm: 'AES-256-GCM', hmac: 'HMAC-SHA256', hardwareBacked: opts.hardwareBacked !== false, keyAlias: 'lockon_device_master_key' }); },
+    deriveBinding(input) {
+      calls.derive.push(String(input));
+      if (opts.deriveError) throw new Error('keystore derive error');
+      if (opts.deriveNull) return null;
+      return nodeCrypto.createHmac('sha256', pepperBuf).update(String(input), 'utf8').digest('base64');
+    },
+    saveDocument(filename, mime, base64Data) {
+      calls.save.push({ filename: String(filename), mime: String(mime), base64Data: String(base64Data || '') });
+      if (opts.saveReturn) return opts.saveReturn;
+      return 'started';
+    }
+  };
+  return { bridge, calls };
+}
+
+module.exports = { bootApp, makeNativeBridge, waitFor, sleep, HTML_PATH };
